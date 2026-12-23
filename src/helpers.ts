@@ -139,7 +139,7 @@ export class ElfWorker {
   swing = { x: 0, z: 0, vx: 0, vz: 0, y: 0, turn: 0 };
   constructor(public i: number) { this.mesh = elf(i); }
   step(dt: number, size: number, wall: THREE.Object3D, busy: boolean, clock: number) {
-    const m = this.mesh, scale = Math.min(1.9, Math.max(0.6, size * 0.2)), before = this.time / ELF_TURN;
+    const m = this.mesh, scale = Math.min(1.25, Math.max(0.42, size * 0.13)), before = this.time / ELF_TURN;
     this.time += dt;
     let cut: Cut[] = [], t = this.time / ELF_TURN, high = 0, out = 0.5;
     if (!busy) { this.time = 0; t = 0; out = 1.6; }

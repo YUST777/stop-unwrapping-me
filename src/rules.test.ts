@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
+import { BOOST, BOSS, CELLS, LEVELS, OLD_TOOLS, SANTA, bossHit, cookiePrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
 import { play } from "./sim";
-import { GOALS, freshCounts, headline, steal } from "./goals";
+import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
 import { sliceAt } from "./wheel";
 
@@ -46,11 +46,14 @@ test("Krampus never takes more than a third", () => {
   expect(stolen).toBeLessThanOrEqual(300.001);
   expect(steal(0, 0, 1)).toBe(0);
 });
-test("achievements start locked and can all be reached", () => {
-  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false, santa: 0 }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, bosses: 4, storms: 1, cocoa: 1, pets: 10, santa: SANTA, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
-  expect(GOALS.filter((g) => g.done(none)).length).toBe(0);
-  expect(GOALS.every((g) => g.done(all))).toBe(true);
+test("trophies start locked and can all be reached", () => {
+  const rest = { ripped: 0, owned: 1, levels: TOOLS.map(() => 0), team: HELPERS.map(() => 0), cat: 0, chair: 0, santa: 0, played: 0, won: 0 }, none = { ...freshCounts(), ...rest };
+  const all = { ...none, ...Object.fromEntries(Object.keys(freshCounts()).map((k) => [k, 1e7])), ripped: 999_999, owned: TOOLS.length, levels: TOOLS.map(() => LEVELS), team: HELPERS.map((h) => h.max), cat: 1, chair: 1, santa: SANTA, played: 4000, won: GOALS.length - 1 } as typeof none;
+  expect(GOALS.filter((g) => reached(g, none))).toEqual([]);
+  expect(GOALS.filter((g) => !reached(g, all))).toEqual([]);
   expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length);
+  expect(new Set(GOALS.map((g) => g.name)).size).toBe(GOALS.length);
+  console.log(GOALS.length, "trophies");
 });
 test("the news never repeats at once", () => {
   for (const roll of [0, 0.3, 0.999]) { const a = headline(0, "", roll); expect(headline(0, a, roll)).not.toBe(a); }

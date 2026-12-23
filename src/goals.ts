@@ -1,36 +1,74 @@
-import { SANTA, TOOLS } from "./rules";
+import { HELPERS, type Helper, SANTA, TOOLS, type Tool } from "./rules";
 /** What the game counts. Everything here is saved. */
-export const freshCounts = () => ({ cookies: 0, perfect: 0, burnt: 0, beaten: 0, videos: 0, bosses: 0, storms: 0, cocoa: 0, pets: 0 });
-export type Counts = ReturnType<typeof freshCounts>;
-type Now = Counts & { ripped: number; owned: number; hired: number; chair: boolean; santa: number };
-/** Achievements, like in Cookie Clicker. Each one makes the kitten stronger. */
-export const GOALS: { id: string; name: string; how: string; done: (n: Now) => boolean }[] = [
-  { id: "tickle", name: "It tickles", how: "Rip 100 layers", done: (n) => n.ripped >= 100 },
-  { id: "tools", name: "Toy collector", how: "Own 3 tools", done: (n) => n.owned >= 3 },
-  { id: "boss", name: "Small boss", how: "Hire 3 helpers", done: (n) => n.hired >= 3 },
-  { id: "cookie", name: "Sweet tooth", how: "Catch a golden cookie", done: (n) => n.cookies >= 1 },
-  { id: "lawn", name: "Get off my lawn", how: "Beat Krampus", done: (n) => n.beaten >= 1 },
-  { id: "chair", name: "Taking a break", how: "Buy the fire chair", done: (n) => n.chair },
-  { id: "chef", name: "Chef", how: "Roast a perfect marshmallow", done: (n) => n.perfect >= 1 },
-  { id: "coal", name: "Charcoal", how: "Burn a marshmallow", done: (n) => n.burnt >= 1 },
-  { id: "scroll", name: "Doomscroller", how: "Watch 8 videos", done: (n) => n.videos >= 8 },
-  { id: "10k", name: "Paper cut", how: "Rip 10,000 layers", done: (n) => n.ripped >= 10_000 },
-  { id: "100k", name: "Paper storm", how: "Rip 100,000 layers", done: (n) => n.ripped >= 100_000 },
-  { id: "all", name: "Christmas union", how: "Hire every helper", done: (n) => n.hired >= 12 },
-  { id: "monster", name: "Cookie monster", how: "Catch 10 golden cookies", done: (n) => n.cookies >= 10 },
-  { id: "fear", name: "Krampus fears you", how: "Beat Krampus 5 times", done: (n) => n.beaten >= 5 },
-  { id: "half", name: "Half the present", how: "Rip 500,000 layers", done: (n) => n.ripped >= 500_000 },
-  { id: "box", name: "Full toolbox", how: "Own every tool", done: (n) => n.owned >= TOOLS.length },
-  { id: "big", name: "Boss of the boss", how: "Beat a mini boss", done: (n) => n.bosses >= 1 },
-  { id: "bigger", name: "Garden hero", how: "Beat 4 mini bosses", done: (n) => n.bosses >= 4 },
-  { id: "storm", name: "Bad weather, good cookies", how: "Stand in a cookie storm", done: (n) => n.storms >= 1 },
-  { id: "cocoa", name: "Peace talks", how: "Calm the present with cocoa", done: (n) => n.cocoa >= 1 },
-  { id: "friend", name: "Best friend", how: "Pet the kitten for 10 seconds", done: (n) => n.pets >= 10 },
-  { id: "claus", name: "Final Claus", how: "Feed Santa until he is full", done: (n) => n.santa >= SANTA },
+const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0 };
+/** Layers ripped by each tool and each helper, like `by_saw` and `by_elf`. */
+export type By = `by_${Tool["id"] | Helper["id"]}`;
+export type Counts = typeof plain & Record<By, number>;
+export const freshCounts = (): Counts => ({ ...plain, ...(Object.fromEntries([...TOOLS, ...HELPERS].map((t) => [`by_${t.id}`, 0])) as Record<By, number>) });
+type Now = Counts & { ripped: number; owned: number; levels: number[]; team: number[]; cat: number; chair: number; santa: number; played: number; won: number };
+/** The groups on the trophy board. */
+export const GROUPS = ["Ripping", "Tools", "Helpers", "Cookies", "Bad guys", "By the fire", "Money", "Garden", "Secrets"] as const;
+export type Goal = { id: string; name: string; how: string; group: (typeof GROUPS)[number]; get: (n: Now) => number; need: number; /** The picture: a tool, a helper or something else. */ art: string };
+const full = (n: number) => n.toLocaleString("en-US");
+/** One thing to do more and more often. `how` gets the number, and "id" keeps old saves valid. */
+const ladder = (group: Goal["group"], art: string, key: string, get: Goal["get"], how: (n: string) => string, ...steps: [need: number, name: string, id?: string][]): Goal[] => steps.map(([need, name, id]) => ({ id: id ?? `${key}${need}`, name, how: how(full(need)), group, get, need, art }));
+const TOOL_NAMES: Record<Tool["id"], [string, string, string]> = {
+  hands: ["Finger food", "Paper fingers", "Bare-handed legend"], scissors: ["Snip snip", "Barber of the garden", "Edward who?"], saw: ["Brrrm", "Lumberjack", "The noise complaint"],
+  cane: ["Sweet return", "Candy ninja", "It always comes back"], deer: ["Oh deer", "Red nose, red alert", "The whole herd"], snow: ["Brain freeze", "Snow day", "Winter is here"],
+  rocket: ["Ooh! Aah!", "Early New Year", "Rocket scientist"], train: ["All aboard", "Express delivery", "No brakes"], sleigh: ["Ho", "Ho ho", "Ho ho ho"],
+};
+/** Early tools are weak and you use them for a short time, so they need less. */
+const MASTERY: Partial<Record<Tool["id"], number[]>> = { hands: [50, 300, 1500], scissors: [50, 400, 2000], saw: [200, 3000, 12_000], cane: [200, 3000, 15_000], deer: [200, 4000, 20_000] };
+const HELPER_NAMES: Record<Helper["id"], [string, string, string, string]> = { elf: ["Little helper", "Elf academy", "Tiny hands, big holes", "Elf and safety"], snowman: ["Do you want to hire one?", "Snow team", "Cold blooded", "Avalanche"], bear: ["Bear with me", "Two is a pair", "Unbearable", "Polar express"] };
+export const GOALS: Goal[] = [
+  ...ladder("Ripping", "hands", "r", (n) => n.ripped, (n) => (n === "1" ? "Rip one layer" : `Rip ${n} layers`), [1, "The first layer"], [100, "It tickles", "tickle"], [1000, "Just getting started"], [5000, "Paper trail"], [10_000, "Paper cut", "10k"], [25_000, "Wrap star"], [50_000, "Rip van Winkle"], [100_000, "Paper storm", "100k"], [250_000, "A quarter of nothing"], [500_000, "Half the present", "half"], [750_000, "Downhill from here"], [900_000, "Nearly naked"], [990_000, "It is getting small"], [999_999, "One left"]),
+  ...ladder("Ripping", "hands", "sides", (n) => n.sides, (n) => (n === "1" ? "Finish one side" : `Finish ${n} sides`), [1, "Clean side"], [25, "Every side has a story"], [100, "On all sides"], [500, "Side hustle"], [2000, "Square dance"]),
+  ...ladder("Ripping", "hands", "special", (n) => n.special, (n) => (n === "1" ? "Finish a gold paper" : `Finish ${n} gold papers`), [1, "Shiny!"], [10, "Gold digger"], [50, "Only the good paper"]),
+  ...TOOLS.flatMap((t) => ladder("Tools", t.id, `by_${t.id}`, (n) => n[`by_${t.id}`], (n) => `Rip ${n} layers with: ${t.name}`, ...(MASTERY[t.id] ?? [200, 5000, 40_000]).map((need, i): [number, string] => [need, TOOL_NAMES[t.id][i]]))),
+  ...ladder("Tools", "saw", "owned", (n) => n.owned, (n) => `Own ${n} tools`, [3, "Toy collector", "tools"], [6, "Tool time"], [TOOLS.length, "Full toolbox", "box"]),
+  ...ladder("Tools", "rocket", "up", (n) => n.levels.reduce((a, b) => a + b, 0), (n) => (n === "1" ? "Make a tool stronger" : `Make tools stronger ${n} times`), [1, "A bit better"], [10, "Sharper"], [25, "Overkill"], [TOOLS.length * 5, "Nothing left to improve"]),
+  ...ladder("Tools", "saw", "max", (n) => Math.max(...n.levels), () => "Bring one tool to full power", [5, "My favourite"]),
+  ...ladder("Tools", "rocket", "shots", (n) => n.shots, (n) => `Throw or shoot ${n} times`, [50, "Warm up"], [500, "Trigger happy"], [3000, "Post office of doom"]),
+  ...HELPERS.flatMap((h, k) => [...ladder("Helpers", h.id, `team_${h.id}`, (n) => n.team[k], (n) => (n === "1" ? `Hire a helper: ${h.name}` : `Fill the team: ${n} of ${h.name}`), [1, HELPER_NAMES[h.id][0]], [h.max, HELPER_NAMES[h.id][1]]), ...ladder("Helpers", h.id, `by_${h.id}`, (n) => n[`by_${h.id}`], (n) => `Let them rip ${n} layers: ${h.name}`, [1000, HELPER_NAMES[h.id][2]], [50_000, HELPER_NAMES[h.id][3]])]),
+  ...ladder("Helpers", "elf", "hired", (n) => n.team.reduce((a, b) => a + b, 0), (n) => `Hire ${n} helpers`, [3, "Small boss", "boss"], [HELPERS.reduce((n, h) => n + h.max, 0), "Christmas union", "all"]),
+  ...ladder("Helpers", "kitten", "cat", (n) => n.cat, () => "Adopt the kitten", [1, "Cat person"]),
+  ...ladder("Helpers", "kitten", "pets", (n) => n.pets, (n) => `Pet the kitten for ${n} seconds`, [10, "Best friend", "friend"], [60, "Purr machine"], [300, "The kitten owns you"]),
+  ...ladder("Cookies", "cookie", "cookies", (n) => n.cookies, (n) => `Catch ${n} golden ${n === "1" ? "cookie" : "cookies"}`, [1, "Sweet tooth", "cookie"], [10, "Cookie monster", "monster"], [25, "Crumbs everywhere"], [77, "Lucky sevens"]),
+  ...ladder("Cookies", "cookie", "storms", (n) => n.storms, (n) => (n === "1" ? "Stand in a cookie storm" : `Stand in ${n} cookie storms`), [1, "Bad weather, good cookies", "storm"], [7, "Storm chaser"]),
+  ...ladder("Cookies", "cookie", "rain", (n) => n.rain, (n) => `Catch ${n} falling cookies`, [20, "Open wide"], [150, "Vacuum cleaner"]),
+  ...ladder("Cookies", "hands", "frenzies", (n) => n.frenzies, (n) => `Get ${n} rip ${n === "1" ? "frenzy" : "frenzies"}`, [1, "One swipe"], [10, "Out of control"]),
+  ...ladder("Cookies", "red", "red", (n) => n.red, (n) => `Eat ${n} red ${n === "1" ? "cookie" : "cookies"}`, [1, "Looks fine to me"], [10, "Iron stomach"]),
+  ...ladder("Cookies", "red", "jackpots", (n) => n.jackpots, () => "Win a red jackpot", [1, "Worth the risk"]),
+  ...ladder("Bad guys", "krampus", "beaten", (n) => n.beaten, (n) => `Beat Krampus ${n === "1" ? "" : `${n} times`}`.trim(), [1, "Get off my lawn", "lawn"], [5, "Krampus fears you", "fear"], [20, "He should change jobs"]),
+  ...ladder("Bad guys", "krampus", "stolen", (n) => n.stolen, (n) => `Get $${n} back from his sack`, [5000, "Finders keepers"], [100_000, "Bank robber robber"]),
+  ...ladder("Bad guys", "snowman", "bosses", (n) => n.bosses, (n) => (n === "1" ? "Beat a mini boss" : `Beat ${n} mini bosses`), [1, "Boss of the boss", "big"], [4, "Garden hero", "bigger"], [10, "Who is next?"]),
+  ...ladder("Bad guys", "krampus", "clean", (n) => n.clean, () => "Beat a boss without being hit by coal", [1, "Not a scratch"]),
+  ...ladder("Bad guys", "krampus", "coal", (n) => n.coal, (n) => `Get hit by coal ${n} times`, [5, "On the naughty list"]),
+  ...ladder("By the fire", "santa", "chair", (n) => n.chair, () => "Buy the fire chair", [1, "Taking a break", "chair"]),
+  ...ladder("By the fire", "santa", "sat", (n) => n.sat, (n) => `Sit by the fire for ${n} seconds`, [60, "Cozy"], [600, "The chair knows you"]),
+  ...ladder("By the fire", "santa", "perfect", (n) => n.perfect, (n) => (n === "1" ? "Roast a perfect marshmallow" : `Roast ${n} perfect marshmallows`), [1, "Chef", "chef"], [10, "Golden brown"]),
+  ...ladder("By the fire", "santa", "burnt", (n) => n.burnt, (n) => (n === "1" ? "Burn a marshmallow" : `Burn ${n} marshmallows`), [1, "Charcoal", "coal"], [10, "Fire department"]),
+  ...ladder("By the fire", "santa", "videos", (n) => n.videos, (n) => `Watch ${n} videos`, [8, "Doomscroller", "scroll"], [50, "Just one more"]),
+  ...ladder("By the fire", "santa", "santa", (n) => n.santa, (n) => (n === "1" ? "Feed Santa" : `Feed Santa ${n} times`), [1, "Milk and cookies"], [5, "Bigger belly"], [SANTA, "Final Claus", "claus"]),
+  ...ladder("By the fire", "santa", "cocoa", (n) => n.cocoa, (n) => (n === "1" ? "Calm the present with cocoa" : `Calm the present ${n} times`), [1, "Peace talks", "cocoa"], [3, "World peace"]),
+  ...ladder("Money", "present", "money", (n) => n.money, (n) => `Earn $${n} in total`, [100, "Pocket money"], [1000, "Paper route"], [10_000, "Paid in paper"], [100_000, "Big wrapper"], [500_000, "Half a millionaire"], [1_000_000, "Millionaire"], [2_000_000, "Richer than Santa"]),
+  ...ladder("Garden", "present", "hops", (n) => n.hops, (n) => (n === "1" ? "See the present jump" : `See the present jump ${n} times`), [1, "It can do that?!"], [10, "Kangaroo"]),
+  ...ladder("Garden", "present", "sneezes", (n) => n.sneezes, (n) => (n === "1" ? "Get sneezed on" : `Get sneezed on ${n} times`), [1, "Bless you"], [6, "Call a doctor"]),
+  ...ladder("Garden", "deer", "walked", (n) => n.walked, (n) => `Walk ${n} metres`, [500, "Fresh air"], [3000, "Snow shoes"], [10_000, "Marathon, almost"]),
+  ...ladder("Garden", "present", "played", (n) => n.played / 60, (n) => `Play for ${n} minutes`, [10, "Just looking"], [30, "Dinner can wait"], [60, "What day is it?"]),
+  ...ladder("Garden", "present", "won", (n) => n.won, (n) => `Win ${n} trophies`, [10, "Shelf"], [40, "Bigger shelf"], [80, "Trophy room"]),
+  ...ladder("Secrets", "secret", "moon", (n) => n.moon, () => "Look at the moon for a while", [4, "Moon watcher"]),
+  ...ladder("Secrets", "secret", "snowman", (n) => n.snowman, () => "Visit the snowman family", [1, "Good neighbour"]),
+  ...ladder("Secrets", "secret", "still", (n) => n.still, () => "Do nothing for two minutes", [120, "It asked nicely"]),
+  ...ladder("Secrets", "secret", "quiet", (n) => n.quiet, () => "Turn the sound off", [1, "Silent night"]),
+  ...ladder("Secrets", "secret", "broke", (n) => n.broke, () => "Spend your last dollar", [1, "Living on the edge"]),
+  ...ladder("Secrets", "secret", "eve", (n) => n.eve, () => "Play on Christmas Eve or Christmas Day", [1, "Shouldn't you be with family?"]),
 ];
+export const reached = (g: Goal, n: Now) => g.get(n) >= g.need;
 export const KITTEN = 400;
-/** The kitten adds 2% money for every achievement. */
-export const purr = (kitten: boolean, goals: number) => (kitten ? 1 + goals * 0.02 : 1);
+/** The kitten adds half a percent money for every trophy. */
+export const PURR = 0.005;
+export const purr = (kitten: boolean, goals: number) => (kitten ? 1 + goals * PURR : 1);
 
 /** Krampus is a wrinkler: he eats your money, but gives it back with interest when you hit him three times. */
 export const THIEF = { hits: 3, back: 1.2, rate: 0.02 };

@@ -31,7 +31,7 @@ export function play() {
     left -= gain;
     trail.push([left, time]);
     // Special paper pays more, and catching half of the golden cookies means x3 money for about 4% of the time.
-    const purse = cash + gain * 1.25 * purr(true, 4 + (15 * (TOTAL - left)) / TOTAL);
+    const purse = cash + gain * 1.25 * purr(true, 20 + (80 * (TOTAL - left)) / TOTAL);
     cash = purse;
     const next = HELPERS.findIndex((h, k) => hired[k] < h.max && cash >= hirePrice(h, hired[k]));
     if (owned < TOOLS.length && cash >= TOOLS[owned].price) (cash -= TOOLS[owned++].price, bought.push(Math.round(time)), x = 0, y = 0.05);

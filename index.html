@@ -15,22 +15,22 @@
       button { font: 600 17px Fredoka, sans-serif; color: var(--ink); background: var(--cream); border: 0; border-radius: 14px; cursor: pointer; }
       button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
       /* The screen has three places. Top left: your numbers. Top middle: one message or the boss. Bottom: tools and one tip. */
-      #top { position: fixed; top: 16px; left: 20px; pointer-events: none; text-shadow: 0 2px 6px #000b; font-weight: 600; }
-      #left { font-size: clamp(34px, 3.9vw, 50px); line-height: 1; font-variant-numeric: tabular-nums; transform-origin: 0 50%; }
-      #top span { font-size: 16px; opacity: 0.85; }
-      #track { width: 210px; height: 7px; margin: 7px 0 9px; border-radius: 7px; background: #1a0c22a6; overflow: hidden; }
-      #whole { height: 100%; border-radius: 7px; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
-      #money { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
-      #cash { font-size: 30px; color: var(--gold); } #gain { font-size: 19px; color: #a9ec9c; }
-      #boost { display: grid; justify-items: start; gap: 5px; margin-top: 8px; text-shadow: none; } #boost b { padding: 3px 11px 4px; border-radius: 8px; background: var(--gold); color: var(--ink); font-size: 16px; font-weight: 600; } #boost .clot { background: #e2604f; color: #fff; } #boost .frenzy { background: #86dd7c; }
+      /* The numbers are written on a gift tag, like the one on the present. */
+      #top { position: fixed; top: 16px; left: 16px; pointer-events: none; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+      #sheet { position: relative; width: 262px; padding: 11px 18px 13px 40px; background: var(--cream); clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 26px), 0 26px); }
+      #sheet::before { content: ""; position: absolute; left: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #2a1c3d; box-shadow: 0 0 0 3px var(--gold); }
+      #paper { position: relative; width: max-content; } #paper > i { position: absolute; inset: 6px -5px -5px 5px; background: #2a0f1e80; clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 26px), 0 26px); }
+      #left { font-size: 38px; line-height: 1; transform-origin: 0 50%; }
+      #sheet p { font-size: 15px; font-weight: 400; line-height: 1.2; }
+      #track { height: 10px; margin: 7px 0 8px; border-radius: 10px; background: #3a1a2024; overflow: hidden; }
+      #whole { height: 100%; background: repeating-linear-gradient(115deg, var(--red) 0 9px, #e8604f 9px 14px); width: 0; min-width: 6px; border-radius: 10px; }
+      #money { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+      #money svg { flex: none; width: 25px; height: 25px; } #cash { font-size: 25px; line-height: 1; } #gain { font-size: 16px; color: #2b7a3a; }
+      #boost { display: grid; justify-items: start; gap: 5px; margin-top: 13px; } #boost b { padding: 3px 11px 4px; border-radius: 8px; background: var(--gold); color: var(--ink); font-size: 16px; font-weight: 600; } #boost .clot { background: #e2604f; color: #fff; } #boost .frenzy { background: #86dd7c; }
       #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 44vw); pointer-events: none; text-align: center; }
       #boss { width: 100%; padding: 8px 14px 11px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
       #boss div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
       #line { max-width: 100%; padding: 7px 18px 8px; border-radius: 12px; background: #1d1230c7; line-height: 1.25; opacity: 0; transition: opacity 0.25s; text-wrap: balance; } #line b { display: block; font-size: 21px; font-weight: 600; color: var(--gold); } #line b:empty { display: none; } #line span { font-size: 17px; }
-      #volume { position: fixed; right: 16px; top: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 14px; color: var(--ink); background: var(--cream); border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 8px 0 4px #2a0f1e66; }
-      #volume svg { width: 24px; height: 24px; }
-      #volume input { width: 96px; accent-color: var(--red); cursor: pointer; }
-      #volume input:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
       #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(320px, 82vw); padding: 11px 18px; background: #fffaf0; color: var(--ink); border-radius: 20px; font-size: 21px; line-height: 1.25; font-weight: 600; text-align: center; box-shadow: 0 6px 0 #2a0f1e3d; pointer-events: none; opacity: 0; }
       /* Sitting by the fire: only the numbers stay, and only just. */
       #tools, #shop { transition: opacity 0.8s; } body.chill :is(#tools, #shop) { opacity: 0; pointer-events: none; }
@@ -49,7 +49,21 @@
       #tools .can { background: #2f8a45; }
       #shop { position: fixed; right: 18px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 10px; font-size: 17px; color: var(--cream); background: #1d1230b8; }
       #shop.can { background: #2f8a45; }
-      body.locked #volume { display: none; }
+      #trophies { position: fixed; right: 18px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 52px); display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 10px; font-size: 16px; color: var(--cream); background: #1d1230b8; transition: background 0.3s, color 0.3s; }
+      #trophies svg { width: 20px; height: 20px; fill: var(--gold); } #trophies.new { background: var(--gold); color: var(--ink); } #trophies.new svg { fill: var(--ink); }
+      body.chill #trophies { opacity: 0; pointer-events: none; }
+      #board { width: min(1080px, 94vw); height: min(800px, 92dvh); padding: 0; background: var(--cream); border-radius: 22px; text-align: left; } #board[open] { display: flex; flex-direction: column; }
+      #board header { display: flex; align-items: center; gap: 20px; padding: 18px 24px 14px; } #board h2 { font-size: 27px; line-height: 1.1; color: var(--red); } #board p { font-size: 16px; } #board form { margin-left: auto; } #board form button { padding: 9px 18px; background: var(--red); color: var(--cream); }
+      #board > div { overflow-y: auto; padding: 0 24px 24px; touch-action: pan-y; } #board h3 { margin: 16px 0 8px; font-size: 19px; } #board h3 small { font-size: 15px; font-weight: 400; opacity: 0.7; }
+      #board ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 8px; padding: 0; list-style: none; }
+      #board li { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 12px; background: #ead9cb; font-size: 14px; line-height: 1.25; } #board li.won { background: #ffd977; }
+      #board :is(img, i) { flex: none; width: 44px; height: 44px; object-fit: contain; } #board i { display: grid; place-items: center; border-radius: 50%; background: #3a1a2026; font-style: normal; font-size: 22px; } #board li:not(.won) img { filter: grayscale(1) opacity(0.55); }
+      #board span { flex: 1; min-width: 0; } #board b { display: block; font-size: 16px; font-weight: 600; } #board u { display: block; height: 5px; margin-top: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--red) calc(var(--p) * 100%), #3a1a2026 0); }
+      #gear { position: fixed; right: 16px; top: 16px; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 15px 0 11px; font-size: 16px; } #gear svg { width: 22px; height: 22px; }
+      body.locked #gear { display: none; }
+      #volume { display: grid; grid-template-columns: 28px 1fr 3em; align-items: center; gap: 12px; margin: 22px 0 24px; font-size: 18px; font-variant-numeric: tabular-nums; }
+      #volume svg { width: 28px; height: 28px; } #volume input { width: 100%; height: 30px; accent-color: var(--red); cursor: pointer; touch-action: none; }
+      #settings .row { gap: 24px; } #settings button { padding: 10px 20px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 7px 0 4px #2a0f1e40; } #settings .main { background: var(--red); color: var(--cream); border-color: var(--cream); box-shadow: 0 0 0 4px var(--red), 0 7px 0 4px #2a0f1e40; }
       #wheel { position: fixed; inset: 0; display: grid; place-items: center; background: #150a2899; }
       #wheel svg:not(#hand) { grid-area: 1 / 1; width: min(66vmin, 450px); overflow: visible; filter: drop-shadow(0 8px 0 #1a080c80); }
       #wheel g { cursor: pointer; transform-origin: 50% 50%; transition: transform 0.1s; }
@@ -96,23 +110,49 @@
       #end h2 { font-size: clamp(32px, 5vw, 46px); margin-bottom: 10px; }
       #time { display: block; font-size: 62px; font-weight: 600; line-height: 1.15; }
       #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
-      body:not(.live) :is(#top, #mid, #tools, #shop, #tip, #dot, #bubble) { visibility: hidden; }
+      body:not(.live) :is(#top, #mid, #tools, #shop, #trophies, #tip, #dot, #bubble) { visibility: hidden; }
       @media (max-width: 700px) {
-        #top { left: 14px; } #cash { font-size: 25px; } #track { width: 150px; } #mid { top: 150px; width: 92vw; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
-        #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #volume input { width: 72px; } #volume { right: 12px; top: 12px; }
+        #top { left: 10px; top: 10px; } #sheet { width: 212px; } #left { font-size: 30px; } #cash { font-size: 21px; } #mid { top: 150px; width: 92vw; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
+        #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #gear { right: 12px; top: 12px; } #gear span { display: none; } #gear { padding: 0 10px; }
         #tools { gap: 4px; max-width: 98vw; } #tools button { width: 40px; height: 48px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 74px; height: 66px; } #tools .on img { width: 46px; height: 42px; } #tools :is(.locked, .can) { width: 60px; } #tools kbd { display: none; } #tip { font-size: 15px; bottom: 92px; }
-        #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
+        #trophies { right: 12px; bottom: 176px; font-size: 14px; } #trophies kbd { display: none; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
       }
     </style>
   </head>
   <body>
     <div id="lens"></div>
-    <div id="top"><div id="left">1,000,000</div><span>layers left</span><div id="track"><div id="whole"></div></div><div id="money"><div id="cash">$0</div><div id="gain"></div></div><div id="boost"></div></div>
+    <div id="top"><div id="paper"><i></i><div id="sheet"><div id="left">1,000,000</div><p>layers left</p><div id="track"><div id="whole"></div></div><div id="money"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98a1c" /><circle cx="12" cy="11.500" r="9" fill="#f4c04a" /><path d="M12 5.500l1.800 3.900 4.200.5-3.100 2.900.8 4.200-3.700-2.100L8.300 17l.8-4.200L6 9.900l4.200-.5z" fill="#fff3df" /></svg><div id="cash">$0</div><div id="gain"></div></div></div></div><div id="boost"></div></div>
     <div id="mid"><div id="boss" hidden><p><b></b><span></span></p><div><i></i></div></div><div id="line" role="status"><b></b><span></span></div></div>
     <div id="bubble" role="status"></div>
     <div id="dot" style="display: none"></div>
     <div id="tools"></div>
     <div id="tip" style="display: none"></div>
+    <button id="trophies" aria-label="Trophies"><kbd>T</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2h4v3a5 5 0 0 1-5 5 5.500 5.500 0 0 1-4 3v3h4v4H7v-4h4v-3a5.500 5.500 0 0 1-4-3 5 5 0 0 1-5-5V4h4zM4 6v1a3 3 0 0 0 2 3V6zm14 0v4a3 3 0 0 0 2-3V6z" /></svg><span></span></button>
+      <dialog id="card" aria-labelledby="cardtitle">
+        <div class="tag">
+          <svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
+          <h2 id="cardtitle">How to play</h2>
+          <ul>
+            <li><b>Hold, drag</b>to rip</li>
+            <li><b>WASD</b>to walk</li>
+            <li><b>1 to 9</b>to change tool</li>
+            <li><b>E</b>to make a tool stronger</li>
+            <li><b>Q</b>to hire a helper</li>
+            <li><b>Click</b>golden cookies and Krampus</li>
+            <li><b>Tab</b>hold it for the wheel: tools, helpers, everything</li>
+            <li><b>T</b>for trophies</li>
+            <li><b>Esc</b>for settings, <b style="width:auto">M</b>for sound</li>
+          </ul>
+          <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself.</p>
+          <form method="dialog"><button id="close">Close</button></form>
+        </div>
+      </dialog>
+    <button id="gear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 1.500h4l.6 3 1.900.8 2.600-1.700 2.800 2.800-1.700 2.600.8 1.900 3 .6v4l-3 .6-.8 1.900 1.700 2.600-2.800 2.800-2.600-1.700-1.900.8-.6 3h-4l-.6-3-1.900-.8-2.600 1.700-2.800-2.800 1.700-2.600-.8-1.900-3-.6v-4l3-.6.8-1.900L2.100 6.400l2.800-2.800 2.600 1.700 1.900-.8zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill="currentColor" fill-rule="evenodd" /></svg><span>Settings</span></button>
+    <dialog id="settings" aria-labelledby="settingstitle"><div class="tag"><svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg><h2 id="settingstitle">Settings</h2>
+      <label id="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M16.5 8.5q3 3.500 0 7M19.500 5.500q5 6.500 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Volume" /><output></output></label>
+      <form method="dialog" class="row"><button type="button" id="help">How to play</button><button class="main">Keep ripping</button></form>
+    </div></dialog>
+    <dialog id="board"><header><span><h2></h2><p></p></span><form method="dialog"><button>Back to ripping</button></form></header><div tabindex="0"></div></dialog>
     <button id="shop"><kbd>Tab</kbd>Wheel</button>
     <div id="wheel" hidden><div></div><svg id="hand" viewBox="0 0 34 34"><path d="M3 2v25l7-6 5 11 6-3-5-10h10z" style="fill:#fff;stroke:#2a0f1e;stroke-width:2.5;stroke-linejoin:round"/></svg></div>
     <div id="menu">
@@ -143,24 +183,6 @@
       <p>One present. A million layers. It has asked you very nicely to go home.</p>
       <button id="play">Unwrap it</button>
       <div class="row"><button id="howto">How to play</button><button id="fresh" hidden>Start over</button></div>
-      <dialog id="card" aria-labelledby="cardtitle">
-        <div class="tag">
-          <svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
-          <h2 id="cardtitle">How to play</h2>
-          <ul>
-            <li><b>Hold, drag</b>to rip</li>
-            <li><b>WASD</b>to walk</li>
-            <li><b>1 to 6</b>to change tool</li>
-            <li><b>E</b>to make a tool stronger</li>
-            <li><b>Q</b>to hire a helper</li>
-            <li><b>Click</b>golden cookies and Krampus</li>
-            <li><b>Tab</b>hold it for the wheel: tools, helpers, everything</li>
-            <li><b>M</b>for sound</li>
-          </ul>
-          <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself.</p>
-          <form method="dialog"><button id="close">Close</button></form>
-        </div>
-      </dialog>
     </div>
     <div id="end" hidden>
       <div class="tag">
@@ -168,7 +190,6 @@
         <h2>Merry Christmas!</h2>You ripped a million layers in<span id="time"></span>and then wrapped them all back up.<br /><button id="again">Unwrap it again</button>
       </div>
     </div>
-    <label id="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M16.5 8.5q3 3.500 0 7M19.500 5.500q5 6.500 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Volume" /></label>
     <script type="module" src="/src/main.ts"></script>
     <script type="module" src="/src/menu.ts"></script>
   </body>

@@ -13,7 +13,7 @@ import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
 import { type Boss, bosses, krampus, kitten, moveKitten, moveKrampus } from "./creatures";
-import { GOALS, KITTEN, THIEF, freshCounts, headline, purr, steal } from "./goals";
+import { type By, GOALS, GROUPS, KITTEN, PURR, THIEF, freshCounts, headline, purr, reached, steal } from "./goals";
 import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -223,7 +223,7 @@ class Sheet {
 const sheets = Array.from({ length: 5 }, () => new Sheet());
 
 // ---------------------------------------------------------------- tools in your hand
-const grip = new THREE.Group(), models = heldTools(), icons = thumbnails([...models, ...portraits()]);
+const grip = new THREE.Group(), models = heldTools(), impModel = krampus(), clausModel = sittingSanta(), icons = thumbnails([...models, ...portraits(), goldenCookie(), goldenCookie(true), impModel, clausModel]);
 camera.add(grip);
 grip.scale.setScalar(0.78);
 grip.add(...models);
@@ -414,11 +414,15 @@ function letGo() {
   }
   pull = null;
 }
+/** Who rips right now, for the trophies. */
+let by: By = "by_hands";
 function earn(layers: number, pays: number) {
   if (phase !== "play") return 0;
   const n = Math.min(left - 1, layers), money = n * pays * richness();
   left -= n;
   cash += money;
+  counts[by] += n;
+  counts.money += money;
   let next: (typeof MILESTONES)[number] | undefined;
   while (mile < MILESTONES.length && left <= MILESTONES[mile][0]) next = MILESTONES[mile++];
   if (next) {
@@ -439,6 +443,8 @@ function trick(kind: Trick) {
   if (phase !== "play" || boss) return;
   const s = size(), mid = present.position.clone().setY(s * 0.8), toMe = me.clone().sub(mid).setY(0).normalize();
   surprise = rand(70, 115);
+  if (kind === "hop") counts.hops++;
+  if (kind === "sneeze") counts.sneezes++;
   if (kind === "hop") {
     letGo();
     const spots = [[0, 0], [-8, 2], [8, 2], [0, -8.5], [-7, -7], [7, -7], [0, 8]].map(([x, z]) => V(x, 0, z)).filter((p) => p.distanceTo(present.position) > 5 && Math.hypot(p.x - me.x, p.z - me.z) > s / 2 + 5);
@@ -465,6 +471,8 @@ function finishSide(w: Wall, t = using()) {
   const money = earn(sideBonus(t), w.top.pays);
   if (phase !== "play") return;
   gained(money, "SIDE DONE");
+  counts.sides++;
+  if (w.top.pays > 1) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
   sheets.sort((a, b) => b.t - a.t)[0].drop(w, s);
@@ -505,6 +513,7 @@ function rip(dt: number) {
       p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
       speed = metres / dt;
       idle = 0;
+      by = `by_${t.id}`;
       earn(layersFor(fresh, t), w.top.pays);
       if (!ripped) (ripped = true, hint(), say("first", true), tell("first"));
       if (fresh) pain = Math.max(pain, 0.7);
@@ -550,6 +559,7 @@ function fire() {
   const foe = aimBoss(), hit = foe ? undefined : look();
   if (!foe && (!hit || !reaches(hit.object.userData.wall))) return;
   wait = t.wait;
+  counts.shots++;
   idle = 0;
   kick = 1;
   blastAge = 0;
@@ -587,6 +597,7 @@ function burst(kind: Kind, at: THREE.Vector3, n: THREE.Vector3, colors: string[]
 function blast(w: Wall, x: number, y: number, kind: Kind) {
   const t = using(TOOLS.findIndex((k) => k.id === kind)), wide = Math.min(2.2, t.width / size());
   burst(kind, onWall(w, x, y), normalOf(w), w.top.colors);
+  by = `by_${kind}`;
   earn(layersFor(w.tear(x, y, x, y, wide), t), w.top.pays);
   pain = 1;
   squash = Math.max(squash, kind === "snow" ? 0.35 : 0.7);
@@ -835,12 +846,14 @@ function helpersWork(dt: number) {
     const w = walls[k === 1 ? [0, 1, 0, 3][i] : k === 2 ? i * 2 : i % 4], t = { ...best, power: best.power * HELPERS[k].power }, n = normalOf(w), c = w.top.colors;
     for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
+      by = `by_${HELPERS[k].id}`;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
       if (fresh) earn(layersFor(fresh, t), w.top.pays);
       const much = k === 1 ? 14 : Math.random() < 0.35 ? 1 : 0;
       for (let j = 0; j < much; j++) scrap(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-3, 3), rand(0, 4), rand(-3, 3))), rand(0.08, 0.26), j % 3 ? c[j % c.length] : "#ffffff");
       if (k === 1) puff(500, 0.12, 0.08, 200);
     }
+    by = `by_${HELPERS[k].id}`;
     if (phase === "play" && w.side.part >= 1) finishSide(w, t);
   }));
 }
@@ -856,10 +869,10 @@ function slices(): Slice[] {
       : { name: i === owned ? t.name : "???", about: i === owned ? ABOUT[t.id] : "Buy the tool before it first", note: dollars(t.price), look: i === owned && cash >= t.price ? "can" : "locked" }),
     { name: `Stronger ${TOOLS[tool].name}`, about: "A third more layers with every pull", note: full ? "full" : dollars(cost), look: !full && cash >= cost ? "can" : "locked", pips: [level, LEVELS] },
     ...HELPERS.map((h, k): Slice => ({ name: h.name, about: h.about, note: team[k].length < h.max ? dollars(hirePrice(h, team[k].length)) : "full team", look: canHire(k) ? "can" : "locked", pips: [team[k].length, h.max] })),
-    { name: "Kitten", about: "2% more money for every achievement", note: cat ? `+${won.size * 2}%` : dollars(KITTEN), look: cat ? "ready" : cash >= KITTEN ? "can" : "locked", pips: [won.size, GOALS.length] },
+    { name: "Kitten", about: `${PURR * 100}% more money for every trophy`, note: cat ? `+${Math.round(won.size * PURR * 100)}%` : dollars(KITTEN), look: cat ? "ready" : cash >= KITTEN ? "can" : "locked", pips: [won.size, GOALS.length] },
   ];
 }
-const wheel = new Wheel($("#wheel"), [...icons.slice(0, TOOLS.length), ARROW, ...icons.slice(TOOLS.length)], (i) => {
+const wheel = new Wheel($("#wheel"), [...icons.slice(0, TOOLS.length), ARROW, ...icons.slice(TOOLS.length, TOOLS.length + 4)], (i) => {
   if (i < TOOLS.length) choose(i);
   else if (i === TOOLS.length) upgrade();
   else if (i - TOOLS.length - 1 < HELPERS.length) hire(i - TOOLS.length - 1);
@@ -920,16 +933,17 @@ function catchCookie() {
   return true;
 }
 /** The same bonus again makes it longer, a different one works next to it. */
-const start = (kind: Boost) => { boosts[kind] = Math.min(60, boosts[kind] + LASTS[kind]); };
+const start = (kind: Boost) => { if (kind === "frenzy") counts.frenzies++; boosts[kind] = Math.min(60, boosts[kind] + LASTS[kind]); };
 const cookieGlow = (at: THREE.Vector3, color: string, many: number) => { for (let i = 0; i < many; i++) sparks.add(at, V(rand(-5, 5), rand(-1, 6), rand(-5, 5)), color, rand(0.3, 0.6), rand(0.6, 1.4)); };
 function eat() {
   const red = cookie === wrath;
   cookieGlow(cookie.position.clone(), red ? "#ff4a3c" : "#ffd05a", 40);
   gone();
-  counts.cookies++;
+  if (red) counts.red++;
+  else counts.cookies++;
   if (red) {
     const bad = redPrize(Math.random(), cash, owned);
-    if (bad.kind === "jackpot") (cash += bad.cash, gained(bad.cash, "RED JACKPOT"), toast("Red jackpot!", "The red cookie paid a lot"), jingle());
+    if (bad.kind === "jackpot") (counts.jackpots++, cash += bad.cash, gained(bad.cash, "RED JACKPOT"), toast("Red jackpot!", "The red cookie paid a lot"), jingle());
     else {
       if (bad.kind === "ruin") (cash -= bad.cash, toast("Rotten cookie", `You lost $${bad.cash.toLocaleString("en-US")}`));
       else (start("clot"), toast("Sticky cookie", "Half money for a moment"));
@@ -968,6 +982,7 @@ function pour(dt: number) {
     if (caught) {
       const money = Math.max(1, Math.round(goalPrice(owned) * 0.012));
       cash += money;
+      counts.rain++;
       gained(money, "RAIN COOKIE");
       cookieGlow(p, "#ffd05a", 7);
       bell(rand(1500, 2600), 0.06);
@@ -981,7 +996,7 @@ const goldenCookieCopy = () => { const c = golden.clone(); c.visible = true; ret
 const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, ...counts, pets: petting });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
   const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money" };
@@ -1002,7 +1017,7 @@ function cookies(dt: number) {
 }
 
 // ---------------------------------------------------------------- Krampus, the kitten, achievements and news
-const imp = krampus(), puss = kitten(), HOME = V(-20, 0, -9);
+const imp = impModel, puss = kitten(), HOME = V(-20, 0, -9);
 let impSits = false, impIn = 150, impHits = 0, impHurt = 0, impAway = 0;
 imp.visible = puss.visible = false;
 imp.scale.setScalar(0.68);
@@ -1047,6 +1062,7 @@ function hitThief() {
 function payBack() {
   const money = Math.round(stolen * THIEF.back) + Math.round(goalPrice(owned) * 0.02);
   cash += money;
+  counts.stolen += Math.round(stolen);
   stolen = 0;
   impAway = 0.01;
   counts.beaten++;
@@ -1140,28 +1156,84 @@ function pet(dt: number) {
   head.rotation.x -= kneel * 0.3;
   head.rotation.z += Math.sin(clock * 3.4) * 0.3 * kneel;
 }
-let checkIn = 0, newsIn = 6, news = "";
+let checkIn = 0, newsIn = 6, news = "", wonName = "", wonAge = 9, shownTrophy = "";
+const progress = () => ({ ...counts, ripped: TOTAL - left, owned, levels, team: team.map((l) => l.length), cat: +cat, chair: +chair, santa: santaLevel, played, won: won.size });
+const MOON = V(0.5, 0.42, -0.75).normalize();
+/** Small things that nobody tells you about. */
+function secrets(dt: number) {
+  if (camera.getWorldDirection(V()).dot(MOON) > 0.985) counts.moon += dt;
+  if (Math.hypot(me.x - 15, me.z + 18) < 3.6) counts.snowman = 1;
+  if (down) counts.still = 0;
+  else counts.still += dt;
+  if (cash < 1 && owned > 1) counts.broke = 1;
+}
+{ const d = new Date(); if (d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25)) counts.eve = 1; }
+
+// The trophy board. The game stands still while you read.
+const board = $<HTMLDialogElement>("#board");
+const ART: Record<string, string> = { ...Object.fromEntries([...TOOLS, ...HELPERS, { id: "kitten" }, { id: "cookie" }, { id: "red" }, { id: "krampus" }, { id: "santa" }].map((t, i) => [t.id, icons[i]])) };
+function openBoard() {
+  if (!live || board.open || wheel.open) return;
+  document.exitPointerLock?.();
+  letGo();
+  down = false;
+  keys.clear();
+  const now = progress(), list = board.querySelector("div")!;
+  board.querySelector("h2")!.textContent = `${won.size} of ${GOALS.length} trophies`;
+  board.querySelector("p")!.textContent = cat ? `Your kitten turns them into ${Math.round(won.size * PURR * 1000) / 10}% more money.` : "Adopt the kitten, and every trophy gives you more money.";
+  list.replaceChildren(...GROUPS.map((group) => {
+    const mine = GOALS.filter((g) => g.group === group), box = document.createElement("section");
+    box.innerHTML = `<h3>${group} <small>${mine.filter((g) => won.has(g.id)).length} / ${mine.length}</small></h3><ul>${mine.map((g) => {
+      const done = won.has(g.id), hidden = group === "Secrets" && !done, part = done ? 1 : hidden ? 0 : Math.min(1, g.get(now) / g.need);
+      return `<li class="${done ? "won" : ""}">${ART[g.art] ? `<img src="${ART[g.art]}" alt="">` : `<i>${g.art === "secret" ? "?" : "★"}</i>`}<span><b>${hidden ? "Secret" : g.name}</b>${hidden ? "Find it yourself" : g.how}${done || hidden ? "" : `<u style="--p:${part}"></u>`}</span></li>`;
+    }).join("")}</ul>`;
+    return box;
+  }));
+  board.showModal();
+  list.scrollTop = 0;
+}
+board.onclose = () => back();
+/** Esc frees the mouse, so it also opens the settings. The game stands still behind it. */
+const settings = $<HTMLDialogElement>("#settings"), howto = $<HTMLDialogElement>("#card");
+const paused = () => board.open || settings.open || howto.open;
+function openSettings() {
+  if (paused()) return;
+  document.exitPointerLock?.();
+  letGo();
+  down = false;
+  keys.clear();
+  settings.showModal();
+}
+settings.onclose = () => { if (!howto.open) back(); };
+$("#gear").onclick = openSettings;
+$("#help").onclick = () => { howto.showModal(); settings.close(); };
+$("#trophies").onclick = openBoard;
 /** Looks for new achievements twice a second, and changes the headline. */
 function goals(dt: number) {
   if ((newsIn -= dt) < 0) {
     newsIn = 15;
     news = headline(TOTAL - left, news, Math.random());
   }
+  if ((wonAge += dt) > 3 && wonName) wonName = "";
+  const label = wonName || `${won.size} / ${GOALS.length}`, b = $("#trophies");
+  if (label !== shownTrophy) (shownTrophy = label, b.lastElementChild!.textContent = label, b.classList.toggle("new", !!wonName));
   if ((checkIn -= dt) > 0 || phase !== "play") return;
   checkIn = 0.5;
-  const now = { ...counts, ripped: TOTAL - left, owned, hired: team.reduce((n, l) => n + l.length, 0), chair, santa: santaLevel }, next = GOALS.find((g) => !won.has(g.id) && g.done(now));
+  const now = progress(), next = GOALS.find((g) => !won.has(g.id) && reached(g, now));
   if (!next) return;
-  // One at a time, so each card can be read.
-  checkIn = 3.4;
+  // One at a time, so each name can be read. It shows on the trophy button, never in the middle of the screen.
+  checkIn = 2.4;
   won.add(next.id);
+  recorder?.note("message", `trophy ${next.name}`);
   joy = 1;
-  toast(next.name, `${next.how}${cat ? ". Kitten +2%" : ""}`);
+  wonName = next.name;
+  wonAge = 0;
   [784, 1047, 1319].forEach((f, i) => setTimeout(() => bell(f, 0.07), i * 80));
 }
 
 // ---------------------------------------------------------------- the mini boss
 const crew = bosses();
-let boss: { is: Boss; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number } | null = null, bossIn: number = BOSS.every, met = 0;
+let boss: { is: Boss; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean } | null = null, bossIn: number = BOSS.every, met = 0;
 crew.forEach((b) => { b.mesh.visible = false; scene.add(b.mesh); });
 const bossMiddle = () => (boss ? boss.is.mesh.position.clone().setY(boss.is.tall * 0.5) : present.position.clone().setY(2));
 /** True when you point at the boss. He is much taller than wide, so three balls stand for his body. */
@@ -1175,7 +1247,7 @@ function callBoss() {
   // He stands on your side of the garden, next to the present.
   const flip = Math.random() < 0.5 ? -1 : 1, home = V(present.position.x + Math.sin(a + flip * 0.75) * (s * 1.42 + 3.5), 0, present.position.z + Math.cos(a + flip * 0.75) * (s * 1.42 + 3.5));
   if (Math.hypot(home.x, home.z) > 19) home.multiplyScalar(19 / Math.hypot(home.x, home.z));
-  boss = { is: crew[met++ % crew.length], life: BOSS.life, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), away: 0 };
+  boss = { is: crew[met++ % crew.length], life: BOSS.life, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), away: 0, hit: false };
   boss.is.mesh.position.copy(boss.home).setY(26);
   boss.is.mesh.visible = true;
   if (cookie.visible) gone();
@@ -1190,6 +1262,7 @@ function hurtBoss(seconds: number) {
   const money = Math.round((goalPrice(owned) * BOSS.prize) / 10) * 10, at = bossMiddle();
   boss.away = 0.01;
   counts.bosses++;
+  if (!boss.hit) counts.clean++;
   cash += money;
   gained(money, "BOSS BEATEN");
   start("frenzy");
@@ -1223,6 +1296,8 @@ function stepCoal(dt: number) {
   const lost = Math.floor(cash * 0.03);
   cash -= lost;
   recorder?.note("message", "coal hit");
+  counts.coal++;
+  if (boss) boss.hit = true;
   push.copy(away.lengthSq() > 0.01 ? away.normalize() : V(Math.sin(yaw), 0, Math.cos(yaw))).multiplyScalar(11);
   shake = 1.4;
 }
@@ -1308,7 +1383,7 @@ function temper(dt: number) {
 }
 
 // ---------------------------------------------------------------- Santa by the fire
-const claus = sittingSanta();
+const claus = clausModel;
 let clausSize = 0, clausJoy = 0;
 claus.position.copy(SANTA_SPOT);
 claus.rotation.y = Math.atan2(-SANTA_SPOT.x * 0.3 + FIRE_SPOT.x * 0.3 - SANTA_SPOT.x * 0.2, FIRE_SPOT.z * 0.3 - SANTA_SPOT.z * 0.5);
@@ -1390,7 +1465,7 @@ function screen(dt: number) {
   if (text !== before || !$("#left").textContent) $("#left").textContent = text;
   $("#left").style.transform = `scale(${1 + pop * 0.07})`;
   $("#cash").textContent = `$${Math.floor(shownCash + 0.01).toLocaleString("en-US")}`;
-  $("#whole").style.transform = `scaleX(${1 - left / TOTAL})`;
+  $("#whole").style.width = `${(1 - left / TOTAL) * 100}%`;
   const canUp = levels[tool] < LEVELS && cash >= upgradePrice(tool, levels[tool]), next = HELPERS.findLastIndex((_, k) => canHire(k));
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / TOOLS[owned].price) * 50) / 50 : 0;
@@ -1399,7 +1474,7 @@ function screen(dt: number) {
   if (key !== shownKey) {
     shownKey = key;
     $("#tools").style.display = phase === "play" ? "" : "none";
-    $("#shop").style.display = phase === "play" && ripped ? "" : "none";
+    $("#shop").style.display = $("#trophies").style.display = phase === "play" && ripped ? "" : "none";
     $("#shop").classList.toggle("can", canUp || next >= 0 || cash >= (TOOLS[owned]?.price ?? 1e9));
     buttons.forEach((b, i) => {
       const can = i === owned && saved >= 1;
@@ -1436,6 +1511,7 @@ let shadowAt = 0, swing = 0, swingSpeed = 0, side = 0, mood: Mood = "happy";
 function step(dt: number) {
   // Time runs slowly while you choose.
   if (wheel.open) dt *= 0.2;
+  if (live && paused()) dt = 0;
   clock += dt;
   const s = size(), home = present.position;
   wait -= dt;
@@ -1460,6 +1536,8 @@ function step(dt: number) {
     if (sitting && (walk.lengthSq() || phase !== "play")) stand();
     if (walk.lengthSq()) {
       me.addScaledVector(walk.normalize(), dt * 6);
+      counts.walked += dt * 6;
+      counts.still = 0;
       if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) puff(1100, 0.09, 0.12);
     }
     // Phones have no walking keys, so the player keeps a good distance by itself.
@@ -1499,6 +1577,8 @@ function step(dt: number) {
     pet(dt);
     goals(dt);
     idleSeat = sitting ? idleSeat + dt : 0;
+    if (sitting) counts.sat += dt;
+    if (phase === "play") secrets(dt);
     const eaten = chill.step(dt, clock, sitting && down);
     if (eaten) taste(eaten);
     ending(dt);
@@ -1603,7 +1683,7 @@ const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
 window.addEventListener("wheel", (e) => { if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
-document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); });
+document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); if (!locked && live && !wheel.open && document.hasFocus() && (phase === "play" || phase === "last")) openSettings(); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
   // The right button opens the wheel, too.
@@ -1636,6 +1716,8 @@ window.addEventListener("keydown", (e) => {
   if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
   if (live && e.code === "KeyF") sit();
   if (live && e.code === "KeyE") upgrade();
+  if (live && e.code === "KeyT") return board.open ? board.close() : openBoard();
+  if (live && paused()) return;
   if (live && e.code === "KeyR") feed();
   if (live && e.code === "KeyC") cocoa();
   if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; else hire(); }
@@ -1643,11 +1725,12 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("keyup", (e) => { keys.delete(e.code); if (e.code === "Tab") wheel.close(true); });
 const volume = $<HTMLInputElement>("#volume input");
-volume.oninput = () => { setVolume(+volume.value); setNarratorVolume(+volume.value); try { localStorage.setItem(`${SAVE}-volume`, volume.value); } catch { /* Private windows cannot save. */ } };
+volume.oninput = () => { $("#volume output").textContent = `${Math.round(+volume.value * 100)}%`; setVolume(+volume.value); setNarratorVolume(+volume.value); try { localStorage.setItem(`${SAVE}-volume`, volume.value); } catch { /* Private windows cannot save. */ } };
 try { volume.value = localStorage.getItem(`${SAVE}-volume`) ?? "0.6"; } catch { /* Keep the normal volume. */ }
 setVolume(+volume.value);
 setNarratorVolume(+volume.value);
-const quiet = () => { volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
+$("#volume output").textContent = `${Math.round(+volume.value * 100)}%`;
+const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
 if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
 hint();
@@ -1707,7 +1790,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
   more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
