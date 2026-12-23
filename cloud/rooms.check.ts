@@ -1,4 +1,4 @@
-/** Checks a running room server: bunx wrangler dev in this folder, then bun server/rooms.check.ts */
+/** Checks a running room server: bunx wrangler dev in this folder, then bun cloud/rooms.check.ts */
 const at = process.argv[2] ?? "http://localhost:8787", wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const must = (ok: unknown, what: string) => { if (!ok) throw new Error(what); console.log("ok", what); };
 const kit = JSON.stringify({ left: 1000, cash: 5 });

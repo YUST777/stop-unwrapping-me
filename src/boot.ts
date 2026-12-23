@@ -19,14 +19,13 @@ loading.then((g) => { game = g; document.body.classList.add("ready"); }, (e) => 
 play.onclick = async () => {
   startSound();
   setVolume(loud());
-  const fresh = !old && !seen();
   $("#menu").inert = true;
-  if (fresh) await tell(loud());
+  if (!old && !seen()) await tell();
   if (!game) (play.textContent = "Wrapping it…", play.classList.add("busy"));
-  (await loading).begin(fresh);
+  (await loading).begin();
 };
 $("#howto").onclick = () => card.showModal();
-$("#watch").onclick = () => { card.close(); startSound(); tell(loud()); };
+$("#watch").onclick = () => { card.close(); startSound(); setVolume(loud()); tell(); };
 // A button that needs the game waits for it.
 $("#menu").addEventListener("click", early, true);
 $("#gear").addEventListener("click", early, true);

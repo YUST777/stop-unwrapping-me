@@ -185,9 +185,9 @@ export const cookiePrize = (roll: number, helpers: boolean, goal: number): Prize
 /** What Santa drops from the sky. It is always good. */
 export const dropPrize = (roll: number, helpers: boolean): Exclude<Boost, "clot"> => (roll < 0.35 ? "power" : roll < 0.55 ? "gold" : roll < 0.7 ? "frenzy" : roll < 0.85 || !helpers ? "storm" : "rush");
 
-/** Red cookies come while the present is angry. More than half of them are good, but the bad ones hurt. */
-export const redPrize = (roll: number, cash: number, goal: number): { kind: "jackpot" | "ruin"; cash: number } | { kind: "clot" } =>
-  roll < 0.55 ? { kind: "jackpot", cash: Math.round(goal * 0.3) } : roll < 0.8 ? { kind: "ruin", cash: Math.floor(cash * 0.15) } : { kind: "clot" };
+/** Red cookies come while the present is angry. More than half of them are sweet, the others are sticky. They never cost money: a prize for a stake would be gambling. */
+export const redPrize = (roll: number, goal: number): { kind: "sweet"; cash: number } | { kind: "clot" } =>
+  roll < 0.55 ? { kind: "sweet", cash: Math.round(goal * 0.3) } : { kind: "clot" };
 
 /** From half of the layers on the present is angry: its paper pays more, but bad things happen more often. Cocoa calms it. */
 export const ANGRY = { from: 500_000, pays: 1.25, calm: 240 };
@@ -213,7 +213,7 @@ export const BOSSES: { id: string; name: string; weak?: Tool["id"]; how: string;
   { id: "tree", name: "Mad Christmas Tree", weak: "saw", how: "Only the chainsaw cuts it", seconds: 0.62, gift: { name: "Wild branches", about: "Your tool rips 70% wider", color: "#5fe08a" } },
   { id: "tangle", name: "The Tangle", weak: "scissors", how: "Only scissors cut the cable", seconds: 0.62, gift: { name: "Live wire", about: "Your tool rips twice as strong", color: "#7fe0ff" } },
   { id: "golem", name: "Fire Golem", weak: "snow", how: "Only snow puts him out", seconds: 1, gift: { name: "Fire speed", about: "Your tool works 80% faster", color: "#ff7a2a" } },
-  { id: "frosty", name: "Big Frosty", weak: "fire", how: "Only fire melts him", seconds: 1, gift: { name: "Deep freeze", about: "The paper cracks: half a side is enough", color: "#bfe6ff" } },
+  { id: "frosty", name: "Old Snowbeard", weak: "fire", how: "Only fire melts him", seconds: 1, gift: { name: "Deep freeze", about: "The paper cracks: half a side is enough", color: "#bfe6ff" } },
   { id: "nut", name: "Iron Nutcracker", weak: "rocket", how: "Only fireworks crack him", seconds: 1, gift: { name: "Marching orders", about: "Helpers work 2.5 times as fast", color: "#ff6a5a" } },
 ];
 /** Seconds that the power of a boss stays with you. */

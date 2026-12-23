@@ -22,7 +22,7 @@ export const LINES = {
   moon: ["Put. The moon. BACK."],
   globe: ["Why is the snow globe looking at me?"],
   elf: ["Elves?! I thought we were FRIENDS!", "Another one? They bite!", "Stop giving them money!", "This is a workplace now?!", "I can hear them giggling."],
-  snowman: ["Frosty?! You were my NEIGHBOUR!", "Snowballs? That's just mean.", "I hope you melt."],
+  snowman: ["The snowman?! You were my NEIGHBOUR!", "Snowballs? That's just mean.", "I hope you melt."],
   bear: ["Is that... a BEAR?!", "TWO bears?! Who sells bears?!"],
   flyer: ["Those scissors have EYES!", "They come in swarms now?!"],
   ginger: ["Hey! You smell nice. HEY! Get off!", "Crumbs! Crumbs EVERYWHERE!"],

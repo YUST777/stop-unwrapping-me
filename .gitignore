@@ -3,3 +3,4 @@ dist
 playlogs
 .env.local
 .wrangler
+.env

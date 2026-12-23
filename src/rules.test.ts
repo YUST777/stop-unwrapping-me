@@ -114,8 +114,13 @@ test("trophies start locked and can all be reached", () => {
 test("the news never repeats at once", () => {
   for (const roll of [0, 0.3, 0.999]) { const a = headline(0, "", roll); expect(headline(0, a, roll)).not.toBe(a); }
 });
-test("a red cookie never takes more than you have", () => {
-  for (const roll of [0, 0.6, 0.9]) { const p = redPrize(roll, 100, 3); if (p.kind === "ruin") expect(p.cash).toBeLessThanOrEqual(100); }
+test("a red cookie never costs money", () => {
+  for (let roll = 0; roll < 1; roll += 0.01) { const p = redPrize(roll, 100); if (p.kind === "sweet") expect(p.cash).toBeGreaterThan(0); }
+});
+test("the game uses no names of others, no gambling words and no recordings", async () => {
+  const all = await Promise.all([...new Bun.Glob("**/*").scanSync("src")].map(async (f) => [f, /\.(ts|css)$/.test(f) && !f.endsWith(".test.ts") ? await Bun.file(`src/${f}`).text() : ""]));
+  expect(all.filter(([f]) => /\.(mp3|wav|ogg|m4a)$/.test(f))).toEqual([]);
+  for (const [f, text] of [...all, ["index.html", await Bun.file("index.html").text()], ["texts.json", await Bun.file("submission/texts.json").text()]]) expect([f, text.match(/big frosty|rudolph|tiktok|gifttok|monopoly|polar express|cookie monster|toy story|\bjackpot\b|casino|roulette|elevenlabs|pages\.dev/i)?.[0]]).toEqual([f, undefined]);
 });
 test("every throwing tool can beat a boss in time", () => {
   const best = TOOLS[TOOLS.length - 1], tool = (id: string) => TOOLS.find((t) => t.id === id)!;

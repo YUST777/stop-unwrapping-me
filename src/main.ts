@@ -9,7 +9,6 @@ import { ALONE, saveOf } from "./keys";
 import { ICONS, PICTURES } from "./pictures";
 import { Lobby } from "./lobby";
 import { BACK, type Life, remark } from "./remarks";
-import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
 import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
@@ -404,7 +403,7 @@ const using = (i = tool) => {
 };
 /** The power you took from the last boss, and how long it stays. */
 const aura = { id: "", t: 0 }, has = (id: string) => aura.t > 0 && aura.id === id;
-/** Under the power of Big Frosty the paper cracks, so a side falls off much sooner. */
+/** Under the power of Old Snowbeard the paper cracks, so a side falls off much sooner. */
 const bare1 = (w: Wall) => w.side.part >= (has("frosty") ? 0.55 : 1);
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
@@ -448,8 +447,6 @@ function speak(text: string) {
   letters = 0;
   hush = 2.4;
   if (teller) quietFor = 0;
-  if (teller) narrate(words);
-  else hushNarrator();
   if (!teller) $("#bubble").textContent = words;
 }
 /** The narrator waits until the present has finished talking. */
@@ -471,10 +468,15 @@ function say(group: keyof typeof LINES, important = false) {
 }
 function talk(dt: number) {
   if (letters < words.length) {
-    letters += dt * (teller ? narratorPace() : 26);
+    letters += dt * (teller ? 19 : 26);
     syllable -= dt;
     const c = words[Math.min(words.length - 1, Math.floor(letters))];
-    if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
+    if (teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
+      // The narrator hums his words, low and slow.
+      syllable = 0.15;
+      const f = 128 + (c.toLowerCase().charCodeAt(0) % 7) * 9;
+      tone(f, f * rand(0.88, 1.06), 0.16, 0.07, "triangle", 0.12);
+    } else if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
       syllable = 0.08;
       const loud = c === c.toUpperCase() && /[A-Z]/.test(c), f = (loud ? 640 : 460) + (c.toLowerCase().charCodeAt(0) % 9) * 24 + (BIG - size()) * 16;
       tone(f, f * rand(0.86, 1.22), 0.085, loud ? 0.13 : 0.085, "triangle", 0.1);
@@ -1253,11 +1255,10 @@ function eat() {
   if (red) counts.red++;
   else counts.cookies++;
   if (red) {
-    const bad = redPrize(Math.random(), cash, goal());
-    if (bad.kind === "jackpot") (counts.jackpots++, cash += bad.cash, gained(bad.cash, "RED JACKPOT"), toast("Red jackpot!", "The red cookie paid a lot"), jingle());
+    const bad = redPrize(Math.random(), goal());
+    if (bad.kind === "sweet") (counts.jackpots++, cash += bad.cash, gained(bad.cash, "SWEET INSIDE"), toast("Sweet inside!", "It only looked angry"), jingle());
     else {
-      if (bad.kind === "ruin") (cash -= bad.cash, toast("Rotten cookie", `You lost ${dollars(bad.cash)}`));
-      else (start("clot"), toast("Sticky cookie", "Half money for a moment"));
+      start("clot"), toast("Sticky cookie", "Half money for a moment");
       shake = 0.7;
       [330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, f * 0.94, 0.24, 0.12, "sawtooth", 0.3), i * 130));
     }
@@ -1265,7 +1266,7 @@ function eat() {
   }
   jingle();
   const prize = cookiePrize(Math.random(), team.some((l) => l.length), goal());
-  if (prize.kind === "luck") return (cash += prize.cash, gained(prize.cash, "LUCKY COOKIE"));
+  if (prize.kind === "luck") return (cash += prize.cash, gained(prize.cash, "GOLDEN COOKIE"));
   start(prize.kind);
   if (prize.kind === "storm") (counts.storms++, toast("COOKIE STORM", "Hold the mouse and catch them all"));
   if (prize.kind === "frenzy") frenzy();
@@ -2431,11 +2432,11 @@ function slider(name: string, use: (v: number) => void) {
   set();
   return input;
 }
-const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
+const volume = slider("volume", setVolume);
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
-if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself. Narrator voice made with ElevenLabs.";
+if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself.";
 hint();
 if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = (e) => {
@@ -2445,8 +2446,8 @@ $("#fresh").onclick = (e) => {
 };
 const lobby = new Lobby(scene), from = { at: V(), turn: new THREE.Quaternion() };
 let enter = 1;
-/** Leaves the menu. `told` means that the intro has just said hello. */
-export function begin(told = false) {
+/** Leaves the menu. */
+export function begin() {
   if (live) return;
   startSound();
   setMusic(Math.min(6, owned));
@@ -2461,7 +2462,7 @@ export function begin(told = false) {
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
   hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
-  if (!told) speak(`*${STORY.start}`);
+  speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }
 /** Prepares the first picture while the menu already works. */

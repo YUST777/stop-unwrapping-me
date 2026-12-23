@@ -8,8 +8,10 @@ export type Fight = [state: number, which: number, life: number, max: number, t:
 export type At = { id: number; x: number; z: number; yaw: number; hold: boolean; n: number; cuts: Cut[]; done: boolean; tool?: number; lv?: number; owned?: number; shots?: Shot[]; hit?: number; boss?: Fight };
 type News = ({ t: "hi"; id: number; left: number; done: boolean; who: number[] }) | { t: "join" | "leave"; id: number } | ({ t: "at" } & At);
 
-/** Where the room server lives. Verse8 builds without our .env file, so the address is here, too. An empty VITE_ROOMS takes the button away. */
-export const SERVER: string = import.meta.env?.VITE_ROOMS ?? "https://stop-unwrapping-me.pages.dev";
+/** Where the rooms live: on Verse8 always on Verse8's own game server, anywhere else at VITE_ROOMS. Without both there is no button. */
+const VERSE: string = import.meta.env?.VITE_AGENT8_VERSE ?? "";
+export const SERVER: string = VERSE || (import.meta.env?.VITE_ROOMS ?? "");
+const verse = () => import("./verse");
 export const NAMES = ["Red", "Green", "Blue", "Gold"];
 
 /** What a friend's computer sent becomes a save on this one, so only plain numbers and short words may pass. */
@@ -34,6 +36,12 @@ export async function findRoom() {
   if (!code) return;
   try {
     if (!SERVER) throw 0;
+    if (VERSE) {
+      const kit = await (await verse()).kitOf(code);
+      if (kit === null) room.problem = `There is no room ${code.slice(0, 6)}. Check the code.`;
+      else { room.kit = tidy(kit); room.code = code; }
+      return;
+    }
     const r = await fetch(`${SERVER}/room/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(6000) });
     if (r.status === 404) room.problem = `There is no room ${code.slice(0, 6)}. Check the code.`;
     else if (!r.ok) throw 0;
@@ -49,6 +57,7 @@ export function visit(code: string) {
   location.href = u.href.replace("test=", "test");
 }
 export async function makeRoom(save: string): Promise<string> {
+  if (VERSE) return (await verse()).openRoom(tidy(save));
   const r = await fetch(`${SERVER}/room`, { method: "POST", body: tidy(save), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("no room");
   return (await r.json()).code;
@@ -65,36 +74,41 @@ export class Link {
   id = 9;
   done = false;
   ready = false;
-  private ws?: WebSocket;
+  private say?: (text: string) => void;
   private tries = 0;
   private sent = "";
   private sentAt = 0;
   private me = crypto.randomUUID();
   constructor(private code: string, private hear: Hear) { this.connect(); }
   private connect() {
-    const ws = (this.ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/room/${this.code}/ws?me=${this.me}`));
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data) as News;
-      if (m.t === "hi") { this.tries = 0; this.ready = true; this.sent = ""; this.id = m.id; this.hear.hi(m.left, m.done, m.who, m.id); }
-      else if (m.t === "at") this.hear.at(m);
-      else this.hear[m.t](m.id);
-    };
-    ws.onclose = (e) => {
-      const was = this.ready;
-      this.ready = false;
-      if (e.code === 4001) return this.hear.lost("This room is full. You rip alone here");
-      if (e.code === 4004) return this.hear.lost("This room is gone. You rip alone here");
-      if (was) this.hear.lost("Connection lost. Trying again");
-      setTimeout(() => this.connect(), Math.min(10_000, 800 * 2 ** this.tries++));
-    };
+    if (VERSE) return void verse().then((v) => v.join(this.code, (m) => this.heard(m as News), (code) => this.closed(code))).then((say) => (this.say = say), () => this.closed());
+    const ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/room/${this.code}/ws?me=${this.me}`);
+    this.say = (text) => { if (ws.readyState === WebSocket.OPEN) ws.send(text); };
+    ws.onmessage = (e) => this.heard(JSON.parse(e.data) as News);
+    ws.onclose = (e) => this.closed(e.code);
+  }
+  private heard(m: News) {
+    if (m.t === "hi") { this.tries = 0; this.ready = true; this.sent = ""; this.id = m.id; this.hear.hi(m.left, m.done, m.who, m.id); }
+    else if (m.t === "at") this.hear.at(m);
+    else this.hear[m.t](m.id);
+  }
+  private closed(code = 0) {
+    const was = this.ready;
+    this.ready = false;
+    this.say = undefined;
+    if (code === 4001) return this.hear.lost("This room is full. You rip alone here");
+    if (code === 4004) return this.hear.lost("This room is gone. You rip alone here");
+    if (code === 4400) return this.hear.lost("This room is open in another window. You rip alone here");
+    if (was) this.hear.lost("Connection lost. Trying again");
+    setTimeout(() => this.connect(), Math.min(10_000, 800 * 2 ** this.tries++));
   }
   /** Call it in every frame: it sends about six times a second while something changes, and every two seconds as a sign of life. */
   send(now: number, at: { x: number; z: number; yaw: number; hold: boolean; tool: number; lv: number; owned: number }, boss?: Fight) {
-    if (!this.ready || this.ws?.readyState !== WebSocket.OPEN || now - this.sentAt < 160) return;
+    if (!this.ready || !this.say || now - this.sentAt < 160) return;
     const key = `${at.x.toFixed(1)} ${at.z.toFixed(1)} ${at.yaw.toFixed(1)} ${at.hold} ${at.tool} ${at.lv} ${at.owned}`;
     if (key === this.sent && !this.owe && !this.cuts.length && !this.done && !this.shots.length && !this.hit && !boss?.[0] && now - this.sentAt < 2000) return;
     const round = (n: number) => Math.round(n * 1000) / 1000;
-    this.ws.send(JSON.stringify({ x: round(at.x), z: round(at.z), yaw: round(at.yaw), hold: at.hold, n: this.owe || undefined, cuts: this.cuts.length ? this.cuts.slice(-12).map((c) => c.map((n) => round(n ?? 0))) : undefined, done: this.done || undefined, tool: at.tool, lv: at.lv, owned: at.owned, shots: this.shots.length ? this.shots.slice(-8).map((s) => s.map(round)) : undefined, hit: this.hit ? round(this.hit) : undefined, boss: boss?.map(round) }));
+    this.say(JSON.stringify({ x: round(at.x), z: round(at.z), yaw: round(at.yaw), hold: at.hold, n: this.owe || undefined, cuts: this.cuts.length ? this.cuts.slice(-12).map((c) => c.map((n) => round(n ?? 0))) : undefined, done: this.done || undefined, tool: at.tool, lv: at.lv, owned: at.owned, shots: this.shots.length ? this.shots.slice(-8).map((s) => s.map(round)) : undefined, hit: this.hit ? round(this.hit) : undefined, boss: boss?.map(round) }));
     this.sent = key;
     this.sentAt = now;
     this.owe = 0;

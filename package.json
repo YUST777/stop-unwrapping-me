@@ -10,6 +10,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@agent8/gameserver": "^2.0.1",
     "@fontsource/fredoka": "^5.3.1",
     "motion": "^15.0.3",
     "three": "^0.187.0"
