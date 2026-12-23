@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { creases, lastPaper, makePapers, type Paper } from "./papers";
+import { FX, creases, lastPaper, makePapers, type Paper } from "./papers";
 import { Side, WALL } from "./rules";
 import { ball } from "./world";
 
@@ -15,6 +15,19 @@ const noise = () => {
   return t;
 };
 const JAG = `float jag(vec2 p, float s) { vec2 q = p * s * 0.55; return texture2D(uNoise, q * vec2(0.05, 0.13)).r * 0.5 + texture2D(uNoise, q * vec2(0.17, 0.4)).g * 0.32 + texture2D(uNoise, q * 0.8).b * 0.18 - 0.5; }`;
+
+/** Moving light on special papers: glitter, fairy lights, northern lights, rainbow foil and ice. */
+const SHOW = `vec3 show(vec3 c, float fx, vec2 p) {
+  vec2 q = p * uSize;
+  float side = dot(normalize(vViewPosition), normalize(cross(vT, vB)));
+  if (fx < 0.5) return c;
+  if (fx < 1.5) { vec4 n = texture2D(uNoise, floor(q * 22.0) / 128.0 + 0.004); vShine = vec3(1.0, 0.82, 0.86) * pow(max(0.0, sin(n.r * 40.0 + uTime * (1.0 + n.g * 3.0) + side * 30.0)), 24.0) * step(0.55, n.b) * 1.6; return c; }
+  if (fx < 2.5) { float hot = smoothstep(0.35, 0.8, max(c.r, max(c.g, c.b))); vShine = c * hot * (0.35 + 1.5 * pow(0.5 + 0.5 * sin(uTime * 3.0 + floor(q.x * 1.8) * 2.1 + floor(q.y * 0.9) * 1.7), 2.0)); return c; }
+  if (fx < 3.5) { float w = sin(q.x * 0.9 + uTime * 0.6 + sin(q.y * 0.35 + uTime * 0.4) * 1.6), v = sin(q.x * 0.55 - uTime * 0.45 + sin(q.y * 0.5) * 1.2); vShine = (vec3(0.1, 0.95, 0.6) * pow(max(0.0, w), 3.0) + vec3(0.55, 0.22, 1.0) * pow(max(0.0, v), 3.0)) * (0.45 + 0.35 * sin(q.x * 9.0 + uTime)) * 0.9; return c; }
+  if (fx < 4.5) { vec3 hue = 0.5 + 0.5 * cos(6.2832 * (q.x * 0.09 + q.y * 0.13 + side * 1.6 + uTime * 0.08 + vec3(0.0, 0.33, 0.67))); vShine = hue * c * 0.3; return c * mix(vec3(1.0), hue * 1.5, 0.75); }
+  if (fx < 5.5) { vShine = vec3(0.5, 0.8, 1.0) * pow(1.0 - abs(side), 2.0) * 0.5 + c * 0.06; return c; }
+  return c;
+}`;
 
 /** One wall of the present: today's paper, the next paper under it, and a picture of what is torn. */
 export class Wall {
@@ -32,12 +45,12 @@ export class Wall {
     this.tex = new THREE.CanvasTexture(this.mask);
     this.tex.generateMipmaps = false;
     this.tex.minFilter = THREE.LinearFilter;
-    this.uniforms = { uTop: { value: null }, uUnder: { value: null }, uMask: { value: this.tex }, uNoise: { value: gift.noise }, uTile: { value: 3 }, uUnderTile: { value: 3 }, uSize: { value: 11 } };
+    this.uniforms = { uTop: { value: null }, uUnder: { value: null }, uMask: { value: this.tex }, uNoise: { value: gift.noise }, uTile: { value: 3 }, uUnderTile: { value: 3 }, uSize: { value: 11 }, uFx: { value: 0 }, uUnderFx: { value: 0 }, uTime: gift.time };
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, normalMap: gift.bumps, normalScale: new THREE.Vector2(0.5, 0.5), envMap: gift.shine, envMapIntensity: 0.35 });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPaper; varying vec3 vT, vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaper = uv; vT = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); vB = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vPaper; varying vec3 vT, vB; uniform sampler2D uTop, uUnder, uMask, uNoise; uniform float uTile, uUnderTile, uSize;\n${JAG}`)
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vPaper; varying vec3 vT, vB; uniform sampler2D uTop, uUnder, uMask, uNoise; uniform float uTile, uUnderTile, uSize, uFx, uUnderFx, uTime;\nvec3 vShine;\n${JAG}\n${SHOW}`)
         .replace("#include <map_fragment>", `
         float e = 0.035 / uSize, rough = jag(vPaper, uSize);
         float torn = texture2D(uMask, vPaper).r + rough * 0.62;
@@ -45,9 +58,14 @@ export class Wall {
         float cover = texture2D(uMask, vPaper + vec2(e, e * 2.6)).r + rough * 0.62;
         vec3 under = texture2D(uUnder, vPaper * vec2(1.0, ${WALL}) * uUnderTile).rgb * mix(0.3, 1.0, smoothstep(0.3, 1.0, cover)) * mix(0.72, 1.0, smoothstep(0.42, 0.85, torn));
         vec3 upper = texture2D(uTop, vPaper * vec2(1.0, ${WALL}) * uTile).rgb * mix(1.0, 1.22, smoothstep(0.12, 0.36, torn));
+        // Special papers move and shine by themselves. The paper below shows it too.
+        vShine = vec3(0.0);
+        if (torn <= 0.36) upper = show(upper, uFx, vPaper);
+        else if (torn > 0.46) { under = show(under, uUnderFx, vPaper); vShine *= 0.6; }
         diffuseColor.rgb = torn > 0.46 ? under : torn > 0.36 ? vec3(0.93, 0.87, 0.78) : upper;
         // Dirt and shade gather at the bottom of a wall.
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.22, vPaper.y));`)
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vShine;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         // Torn edges curl up, so they catch the light.
         vec2 slope = vec2(texture2D(uMask, vPaper + vec2(e, 0.0)).r - texture2D(uMask, vPaper - vec2(e, 0.0)).r, texture2D(uMask, vPaper + vec2(0.0, e)).r - texture2D(uMask, vPaper - vec2(0.0, e)).r);
@@ -77,6 +95,8 @@ export class Wall {
     this.top = top;
     u.uTop.value = top.map;
     u.uUnder.value = under.map;
+    u.uFx.value = FX[top.fx];
+    u.uUnderFx.value = FX[under.fx];
     u.uTile.value = this.depth ? u.uUnderTile.value : Math.max(1, Math.round(size / 4.5));
     u.uUnderTile.value = Math.max(1, Math.round(size / 4.5));
     const m = this.mesh.material;
@@ -150,6 +170,8 @@ export class Gift {
   last = lastPaper();
   bumps = creases();
   noise = noise();
+  /** The game clock, for papers that move. */
+  time = { value: 0 };
   walls: Wall[];
   faces: Record<Mood, THREE.Texture>;
   face: THREE.MeshStandardMaterial;

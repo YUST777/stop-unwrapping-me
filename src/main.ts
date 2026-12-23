@@ -471,16 +471,43 @@ function trick(kind: Trick) {
     for (let i = 0; i < 130; i++) { const c = gift.papers[i % gift.papers.length].colors; scrap(mid.clone().add(V(rand(-1, 1), rand(-2, 0.5), rand(-1, 1)).multiplyScalar(s / 3)), toMe.clone().multiplyScalar(rand(7, 17)).add(V(rand(-5, 5), rand(1, 7), rand(-5, 5))), rand(0.12, 0.4), c[i % c.length]); }
   }
 }
+const seen = new Set<string>();
+let showAt = 0;
+/** What a special paper does when its side is finished. */
+function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
+  // At the end many sides finish every second, so the show is not allowed to pile up.
+  if (fx === "none" || clock < showAt) return;
+  showAt = clock + 0.5;
+  const s = size(), n = normalOf(w), all = (many: number, colors: string[], big: number, life: number) => { for (let i = 0; i < many; i++) sparks.add(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(0.5, 5)).add(V(rand(-2, 2), rand(-1, 4), rand(-2, 2))), colors[i % colors.length], rand(0.3, 1) * big, rand(0.6, 1) * life); };
+  if (fx === "glitter") (all(60, ["#ffd9e4", "#ff7aa0", "#ffd36b"], 0.35, 2), [2093, 2637, 3136, 3951].forEach((f, i) => setTimeout(() => bell(f, 0.04), i * 45)));
+  if (fx === "aurora") (all(46, ["#6ff0c0", "#b98cff", "#7fd4ff"], 0.8, 2.2), [523, 784, 1175].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 120)));
+  if (fx === "rainbow") (all(80, ["#ff6b6b", "#ffd36b", "#7dff9a", "#6bd0ff", "#c58bff"], 0.7, 1.8), jingle());
+  if (fx === "ice") { for (let i = 0; i < 40; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 7)).add(V(rand(-3, 3), rand(0, 5), rand(-3, 3))), rand(0.08, 0.3), i % 3 ? "#cdeefb" : "#ffffff"); [3200, 2700, 3900, 2300].forEach((f, i) => setTimeout(() => tone(f, f * 0.8, 0.16, 0.05, "triangle", 0.7), i * 40)); }
+  if (fx === "lights") (all(40, ["#ffcf5e", "#ff5a4a", "#5fd08a", "#6db8ff"], 0.6, 1.4), boosts.power = Math.max(boosts.power, 8));
+  if (fx === "ginger" && cookieAge < 0 && !boss) bake(true);
+  if (fx === "cracker") {
+    all(70, FIRE, 0.7, 1.2);
+    boom(0.7);
+    shake = 1;
+    // The holes grow a moment later, so one bang never starts the next one in the same step.
+    setTimeout(() => {
+      if (phase !== "play") return;
+      for (const o of walls) if (o !== w) for (let i = 0; i < 3; i++) { const x = rand(0.15, 0.85), y = rand(0.2, 0.85); earn(layersFor(o.tear(x, y, x, y, Math.min(0.6, 2.6 / s)), t), o.top.pays); if (phase !== "play") return; sparks.add(onWall(o, x, y).addScaledVector(normalOf(o), 0.5), V(), "#ffb45e", 3, 0.3); if (i === 2 && o.side.part >= 1) finishSide(o, t); }
+      puff(500, 0.3, 0.5, 120, 0.5);
+    }, 180);
+  }
+}
 function finishSide(w: Wall, t = using()) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
   const money = earn(sideBonus(t), w.top.pays);
   if (phase !== "play") return;
   gained(money, "SIDE DONE");
   counts.sides++;
-  if (w.top.pays > 1) counts.special++;
+  if (w.top.name) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
   sheets.sort((a, b) => b.t - a.t)[0].drop(w, s);
+  const done = w.top.fx;
   w.depth++;
   w.fresh(s);
   if (pull?.wall === w) letGo();
@@ -491,8 +518,10 @@ function finishSide(w: Wall, t = using()) {
   puff(800, 0.35, 0.3, 260, 0.4);
   tone(120, 45, 0.3, 0.3);
   [660, 880, 1320].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 60));
-  if (w.top.pays > 1 && w.top.name) toast(w.top.name);
+  // The name of a paper shows the first time only.
+  if (w.top.name && !seen.has(w.top.name)) (seen.add(w.top.name), toast(w.top.name, w.top.about));
   say(w.top.kind === "foil" ? "gold" : "side");
+  finale(w, done, t);
 }
 function rip(dt: number) {
   speed = 0;
@@ -536,7 +565,9 @@ function rip(dt: number) {
         if (Math.random() < 0.3) scrap(onWall(w, p.x, p.y), n.clone().multiplyScalar(rand(1, 3)).add(V(rand(-1, 1), rand(0, 2), 0)), rand(0.05, 0.14), c[0]);
         if (p.ribbon.length > 14) { const { x, y } = p; letGo(); pull = { wall: w, x, y, dir: new THREE.Vector2(dx, dy).normalize(), point: V() }; }
       }
-      if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
+      if (w.top.fx === "ice") { if (Math.random() < 0.35) tone(rand(2200, 4200), rand(1500, 2400), 0.06, 0.05, "triangle", 0.5); }
+      else if (w.top.fx === "glitter" || w.top.fx === "rainbow") { if (Math.random() < 0.5) sparks.add(onWall(w, p.x, p.y).addScaledVector(n, 0.1), n.clone().multiplyScalar(rand(0.5, 2)).add(V(rand(-1, 1), rand(-1, 1.5), 0)), c[1 + Math.floor(Math.random() * (c.length - 1))], rand(0.12, 0.35), 0.9); }
+      else if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
       if (phase === "last") { if (w.side.part * DONE > 0.5) toOpen(); }
       else if (w.side.part >= 1) finishSide(w);
     }
@@ -671,12 +702,12 @@ function toLast() {
   save();
   letGo();
   tool = 0;
-  walls.forEach((w) => { w.depth = 0; w.fresh(2, gift.last, gift.papers[6]); });
+  walls.forEach((w) => { w.depth = 0; w.fresh(2, gift.last, gift.papers[8]); });
   setMusic(0);
   speak(`*${STORY.last}`);
   waiting.push(ENDING.last);
   hint(touch ? "The last layer. Rub it slowly." : "The last layer. Walk up and rip it slowly.");
-  for (let i = 0; i < 80; i++) scrap(present.position.clone().add(V(rand(-1, 1), rand(0, 2), rand(-1, 1))), V(rand(-6, 6), rand(2, 8), rand(-6, 6)), rand(0.12, 0.4), gift.papers[i % 11].colors[0]);
+  for (let i = 0; i < 80; i++) scrap(present.position.clone().add(V(rand(-1, 1), rand(0, 2), rand(-1, 1))), V(rand(-6, 6), rand(2, 8), rand(-6, 6)), rand(0.12, 0.4), gift.papers[i % gift.papers.length].colors[0]);
   boom(0.7);
 }
 function toOpen() {
@@ -917,8 +948,8 @@ const golden = goldenCookie(), wrath = goldenCookie(true);
 let cookie = golden, cookieAge = -1, cookieIn = 45;
 golden.visible = wrath.visible = false;
 scene.add(golden, wrath);
-function bake() {
-  cookie = angry() && Math.random() < 0.5 ? wrath : golden;
+function bake(good = false) {
+  cookie = !good && angry() && Math.random() < 0.5 ? wrath : golden;
   const a = yaw + rand(-0.75, 0.75), far = rand(5, 7.5), s = size() / 2 + 1, at = V(me.x - Math.sin(a) * far, rand(1.7, 2.8), me.z - Math.cos(a) * far), flat = Math.hypot(at.x, at.z);
   if (flat > YARD) (at.x *= YARD / flat, at.z *= YARD / flat);
   // Never inside the present: then it floats close to you instead.
@@ -1611,6 +1642,7 @@ function step(dt: number) {
   if (wheel.open) dt *= 0.2;
   if (live && paused()) dt = 0;
   clock += dt;
+  gift.time.value = clock;
   const s = size(), home = present.position;
   wait -= dt;
   if (soon && (soon.t -= dt) < 0) { const { kind } = soon; soon = null; trick(kind); }
@@ -1890,7 +1922,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  wrap: (i: number) => walls.forEach((w) => { w.depth = i + gift.papers.length * 3 - w.i * 3; w.fresh(size()); }), finish: (i = 0) => finishSide(walls[i]), remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
   more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),

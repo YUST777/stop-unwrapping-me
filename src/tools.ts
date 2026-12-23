@@ -6,20 +6,99 @@ const RED = "#c4281f", STEEL = "#cfd6e4", DARK = "#2d2833";
 const solid = (g: THREE.BufferGeometry, rough = 0.6) => new THREE.Mesh(g, painted(rough));
 const shapes = new Map<Pose, THREE.BufferGeometry>();
 const glove = (pose: Pose) => { if (!shapes.has(pose)) shapes.set(pose, handShape(pose)); return solid(shapes.get(pose)!, 0.85); };
-/** A soft roll of white fur. */
+/** A thick roll of white fur, made of many small tufts that hang a little to the hand. */
 const fur = () => {
-  const g = new THREE.TorusGeometry(0.05, 0.021, 14, 40), p = g.getAttribute("position"), v = new THREE.Vector3(), n = g.getAttribute("normal");
-  for (let i = 0; i < p.count; i++) { const k = 0.0028 * Math.sin(p.getX(i) * 190 + p.getZ(i) * 80) * Math.cos(p.getY(i) * 170 + p.getZ(i) * 120); v.fromBufferAttribute(p, i).addScaledVector(new THREE.Vector3().fromBufferAttribute(n, i), k); p.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals();
-  return g;
+  const roll = part(new THREE.TorusGeometry(0.047, 0.021, 10, 36), "#e2d8d6", [0, 0, 0], 1, [0, 0, 0], 0.1), tuft = new THREE.ConeGeometry(0.0085, 0.021, 5, 1, true).translate(0, 0.006, 0), up = new THREE.Vector3(0, 1, 0), out = new THREE.Vector3(), at = new THREE.Object3D(), hair: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 1100; i++) {
+    const a = i * 2.39996, b = ((i * 0.7548777) % 1) * Math.PI * 2, wild = Math.sin(i * 12.9898) * 0.35, c = Math.cos(b);
+    out.set(Math.cos(a) * c, Math.sin(a) * c, Math.sin(b));
+    if (c < -0.55) continue;
+    at.position.set(Math.cos(a) * (0.047 + c * 0.019), Math.sin(a) * (0.047 + c * 0.019), Math.sin(b) * 0.019);
+    at.quaternion.setFromUnitVectors(up, out.add(new THREE.Vector3(wild * 0.8, Math.cos(i * 7.7) * 0.4, -1.25)).normalize());
+    at.scale.setScalar(0.85 + Math.abs(wild));
+    at.updateMatrix();
+    // Every hair takes the light like the roll under it, so the fur looks soft and not like needles.
+    const h = part(tuft, i % 5 ? "#fffaf6" : "#efe4e2", [0, 0, 0], 1, [0, 0, 0], 0.22).applyMatrix4(at.matrix), n = h.getAttribute("normal");
+    for (let k = 0; k < n.count; k++) n.setXYZ(k, Math.cos(a) * c + n.getX(k) * 0.35, Math.sin(a) * c + n.getY(k) * 0.35, Math.sin(b) + n.getZ(k) * 0.35);
+    h.normalizeNormals();
+    hair.push(h);
+  }
+  return join(roll, ...hair);
 };
-/** One right hand in a white glove and a red sleeve. It can hold several poses, and the first one shows. */
+/** A picture that is drawn once and used on every arm. */
+const cloth = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+  const c = document.createElement("canvas"), t = new THREE.CanvasTexture(c);
+  c.width = w; c.height = h;
+  draw(c.getContext("2d")!);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+};
+/** Rows of small V stitches. */
+const knit = (g: CanvasRenderingContext2D, w: number, h: number, n: number, dark: string, mid: string, light: string) => {
+  const s = w / n;
+  g.fillStyle = dark; g.fillRect(0, 0, w, h);
+  g.lineCap = "round";
+  for (let j = -1; j < h / s + 1; j++) for (let i = 0; i < n; i++) for (const [color, wide, d] of [[mid, 0.4, 0], [light, 0.13, -0.08]] as const) {
+    g.strokeStyle = color; g.lineWidth = s * wide;
+    g.beginPath(); g.moveTo((i + 0.14) * s, (j + d) * s); g.lineTo((i + 0.5) * s, (j + 0.72 + d) * s); g.lineTo((i + 0.86) * s, (j + d) * s); g.stroke();
+  }
+};
+let sewn: { wool: THREE.Material; band: THREE.Material; trim: THREE.BufferGeometry; sleeve: THREE.BufferGeometry; ring: THREE.BufferGeometry; strap: THREE.BufferGeometry } | undefined;
+/** Everything around the hand: the strap with its buckle, the fur, the band with gold snowflakes, a bell and the knitted sleeve. */
+function clothes() {
+  if (sewn) return sewn;
+  const wool = cloth(256, 256, (g) => knit(g, 256, 256, 16, "#5d0a0c", "#b3171a", "#d8332f"));
+  wool.repeat.set(5, 22);
+  const band = cloth(1024, 160, (g) => {
+    knit(g, 1024, 160, 64, "#4a070a", "#8f1115", "#a81c1e");
+    g.fillStyle = "#e2a83a"; g.strokeStyle = "#8a5a14"; g.lineWidth = 3;
+    for (const y of [4, 138]) for (let x = 0; x < 1024; x += 16) { g.beginPath(); g.ellipse(x + 8, y + 9, 10, 7, 0.7, 0, 7); g.fill(); g.stroke(); }
+    for (let k = 0; k < 4; k++) {
+      const x = 90 + k * 256;
+      g.save(); g.translate(x, 80); g.strokeStyle = "#f0bf55"; g.lineWidth = 7; g.lineCap = "round";
+      for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -44); g.moveTo(-13, -38); g.lineTo(0, -25); g.lineTo(13, -38); g.stroke(); }
+      g.restore();
+      g.save(); g.translate(x + 128, 82);
+      for (const [a, long] of [[-1.9, 1], [-0.5, 1], [1.9, 0.8]]) {
+        g.save(); g.rotate(a); g.scale(long, long); g.fillStyle = "#2f7d3a"; g.strokeStyle = "#174d22"; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(0, 0); for (const [px, py] of [[14, 8], [18, 20], [30, 11], [38, 18], [54, 0], [38, -18], [30, -11], [18, -20], [14, -8]]) g.lineTo(px, py); g.closePath(); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(4, 0); g.lineTo(44, 0); g.stroke(); g.restore();
+      }
+      g.fillStyle = "#e23a30"; for (const [bx, by] of [[-6, -5], [7, -3], [0, 8]]) { g.beginPath(); g.arc(bx, by, 7, 0, 7); g.fill(); }
+      g.fillStyle = "#f0bf55"; for (const [sx, sy, r] of [[-58, -30, 11], [56, 34, 9]]) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI, d = i % 2 ? r * 0.45 : r; g.lineTo(sx + Math.sin(a) * d, sy - Math.cos(a) * d); } g.fill(); }
+      g.restore();
+    }
+  });
+  // The sleeve gets wider to the elbow and hangs in big soft folds.
+  const sleeve = new THREE.CylinderGeometry(0.052, 0.084, 1.42, 48, 90).rotateX(Math.PI / 2).translate(0, 0, 0.8), p = sleeve.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), deep = Math.min(1, Math.max(0, (z - 0.09) / 0.05)), wave = Math.sin(z * 82 + Math.sin(a * 2 + z * 9) * 1.5 + a) * 0.5 + 0.5, k = 1 + deep * (wave ** 1.6 * 0.26 + Math.sin(a * 3 + z * 31) * 0.03);
+    p.setXYZ(i, x * k, y * k, z);
+  }
+  sleeve.computeVertexNormals();
+  const ring = new THREE.CylinderGeometry(0.0515, 0.0535, 0.052, 48, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.066);
+  const GOLD = "#f0ae35", bell = part(ball, GOLD, [0.034, 0.05, 0.088], 0.0145, [0, 0, 0], 0.35);
+  const trim = join(fur().translate(0, 0, 0.012));
+  // The strap sits on the hand itself, so it stays straight when the arm bends.
+  const loop = new THREE.LatheGeometry([[0.022, -0.0085], [0.0268, -0.0085], [0.0278, -0.007], [0.0278, 0.007], [0.0268, 0.0085], [0.022, 0.0085]].map(([r, y]) => new THREE.Vector2(r, y)), 40), bar = (x: number, z: number, w: number, d: number) => part(soft(w, 0.0052, d, 0.0024), GOLD, [x, 0.0288, z], 1, [0, 0, 0], 0.15);
+  const strap = join(
+    part(loop, "#6b321b", [0, 0, 0], [1.14, 1, 1], [0, 0, 0], 0.1).rotateX(Math.PI / 2), ...[-1, 1].map((s) => part(new THREE.TorusGeometry(0.0279, 0.0007, 4, 60), "#b9793f", [0, 0, s * 0.0055], [1.14, 1, 1], [0, 0, 0], 0)),
+    bar(-0.0125, 0, 0.0042, 0.026), bar(0.0125, 0, 0.0042, 0.026), bar(0, -0.0115, 0.0285, 0.0042), bar(0, 0.0115, 0.0285, 0.0042), bar(-0.004, 0, 0.016, 0.003),
+  ).translate(0, 0, 0.098);
+  const jingle = join(bell, part(new THREE.TorusGeometry(0.0145, 0.0016, 6, 24), "#c98419", [0.034, 0.05, 0.088], 1, [0.9, 0.5, 0], 0), part(ball, "#3a2208", [0.0385, 0.0612, 0.0935], [0.0045, 0.0022, 0.0022], [0, 0, -0.5], 0));
+  return (sewn = { wool: new THREE.MeshStandardMaterial({ map: wool, bumpMap: wool, bumpScale: 1.6, roughness: 0.95 }), band: new THREE.MeshStandardMaterial({ map: band, bumpMap: band, bumpScale: 1.2, roughness: 0.8 }), trim: join(trim, jingle), sleeve, ring, strap });
+}
+/** One right hand in a cream leather glove and a knitted sleeve. It can hold several poses, and the first one shows. */
 function hand(x: number, y: number, z: number, ...poses: Pose[]) {
   const g = new THREE.Group(), arm = new THREE.Group();
   poses.forEach((pose, i) => { const m = glove(pose); m.name = "pose"; m.visible = !i; g.add(m); });
   arm.name = "arm";
-  arm.add(solid(join(part(fur(), "#fff8ee", [0, 0, 0.012], 1, [0, 0, 0], 0.2), part(new THREE.CylinderGeometry(0.046, 0.062, 1.5, 26), RED, [0, 0, 0.76], 1, [Math.PI / 2, 0, 0], 0.12)), 0.92));
-  arm.position.set(0, 0, 0.118);
+  const c = clothes();
+  arm.add(solid(c.trim, 0.8), new THREE.Mesh(c.sleeve, c.wool), new THREE.Mesh(c.ring, c.band));
+  g.add(solid(c.strap, 0.38));
+  arm.position.set(0, 0, 0.128);
   arm.rotation.set(0.42, 0.22, 0);
   g.add(arm);
   g.position.set(x, y, z);
