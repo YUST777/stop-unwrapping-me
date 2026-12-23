@@ -11,6 +11,7 @@ import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, ton
 import { firework, gallop, goldenCookie, heldTools, reindeer, sleigh, thumbnails } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
+import { Recorder } from "./record";
 import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { GOALS, KITTEN, THIEF, freshCounts, headline, purr, steal } from "./goals";
 import { FIRE_SPOT, Glow, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
@@ -846,6 +847,11 @@ function eat() {
   if (prize.kind === "luck") (cash += prize.cash, float(`+$${prize.cash.toLocaleString("en-US")}`, "LUCKY COOKIE"));
   else (boost = { kind: prize.kind, t: 20 }, float(`x${BOOST}`, prize.kind === "gold" ? "GOLDEN HOUR" : "SUGAR RUSH"));
 }
+/** Development only: writes real play to playlogs/ on this computer, to check the balance. */
+const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
+let helped = 0;
+/** Everything that is worth a line in the log when it changes. */
+const facts = () => ({ phase, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: boost?.kind ?? "", cookie: cookie.visible, krampus: imp.visible, goals: won.size, ...counts });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
   if (boost && (boost.t -= dt) < 0) boost = null;
@@ -1127,7 +1133,9 @@ function step(dt: number) {
     camera.updateMatrixWorld();
     if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
     rip(dt);
+    const before = left;
     helpersWork(dt);
+    helped += before - left;
     cookies(dt);
     thief(dt);
     pet(dt);
@@ -1146,6 +1154,7 @@ function step(dt: number) {
       plan(kind);
     }
     if ((saveIn -= dt) < 0) (saveIn = 5, save());
+    recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: wheel.open, helped }, facts());
     shake = Math.max(0, shake - dt * 1.9);
     camera.rotation.set(pitch + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
   } else {
@@ -1276,7 +1285,7 @@ $("#again").onclick = () => location.reload();
 if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
 hint();
 if (load()) (ripped = true, $("#play").textContent = "Keep ripping", $("#fresh").hidden = false);
-$("#fresh").onclick = () => { store(""); location.reload(); };
+$("#fresh").onclick = () => { store(""); recorder?.forget(); location.reload(); };
 $("#play").onclick = () => {
   startSound();
   setMusic(Math.min(6, owned));
@@ -1301,7 +1310,7 @@ renderer.setAnimationLoop((now) => {
   step(clamp((now - last) / 1000, 0.001, 0.05));
   last = now;
 });
-window.addEventListener("pagehide", () => { if (live) save(); });
+window.addEventListener("pagehide", () => { if (live) (save(), recorder?.flush()); });
 if (import.meta.hot) {
   // A code change reloads the page. This puts you back where you stood, without the menu.
   import.meta.hot.on("vite:beforeFullReload", () => { if (live && phase === "play") sessionStorage.setItem("stay", JSON.stringify([me.x, me.z, yaw, pitch, present.position.x, present.position.z])); });

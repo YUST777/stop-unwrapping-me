@@ -1,0 +1,47 @@
+type Now = { left: number; cash: number; tool: string; hold: boolean; wheel: boolean; /** Layers ripped by helpers since the page opened. */ helped: number };
+type Facts = Record<string, string | number | boolean>;
+/** One line of a play log. A line with `what` is something that happened, `start` opens a session, the others are samples. */
+export type Line = { t: number; left: number; cash: number } & ({ start: Facts } | { what: string; to: string | number | boolean; had: number } | { tool: string; real: number; hold: number; wheel: number; helped: number; fps: number });
+
+/** Logs a real person playing. It only talks to the local dev server, see vite.config.ts. */
+export class Recorder {
+  private run: string;
+  private lines: Line[] = [];
+  private seen?: Facts;
+  private cash = 0;
+  private helped = 0;
+  private last = performance.now();
+  private real = 0;
+  private hold = 0;
+  private wheel = 0;
+  private frames = 0;
+  constructor(private key: string) {
+    // The same run goes on after a reload, as long as the save does.
+    const old = localStorage.getItem(`${key}-run`);
+    this.run = old && localStorage.getItem(key) ? old : `${key.endsWith("-test") ? "test-" : ""}${new Date().toISOString().slice(0, 19).replace(/\D/g, "-")}`;
+    localStorage.setItem(`${key}-run`, this.run);
+  }
+  forget() { localStorage.removeItem(`${this.key}-run`); }
+  tick(t: number, now: Now, facts: Facts) {
+    const time = performance.now(), dt = Math.min(0.5, (time - this.last) / 1000), at = { t: +t.toFixed(1), left: Math.round(now.left), cash: Math.round(now.cash) };
+    this.last = time;
+    if (!this.seen) this.lines.push({ ...at, start: facts });
+    else for (const k in facts) if (facts[k] !== this.seen[k]) this.lines.push({ ...at, what: k, to: facts[k], had: Math.round(this.cash) });
+    this.seen = facts;
+    this.cash = now.cash;
+    this.real += dt;
+    this.frames++;
+    if (now.hold) this.hold += dt;
+    if (now.wheel) this.wheel += dt;
+    if (this.real < 5) return;
+    this.lines.push({ ...at, tool: now.tool, real: +this.real.toFixed(2), hold: +this.hold.toFixed(2), wheel: +this.wheel.toFixed(2), helped: Math.round(now.helped - this.helped), fps: Math.round(this.frames / this.real) });
+    this.helped = now.helped;
+    this.real = this.hold = this.wheel = this.frames = 0;
+    this.flush();
+  }
+  flush() {
+    if (!this.lines.length) return;
+    navigator.sendBeacon(`/playlog?run=${this.run}`, this.lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    this.lines = [];
+  }
+}
