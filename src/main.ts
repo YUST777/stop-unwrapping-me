@@ -1,0 +1,1024 @@
+import "@fontsource/fredoka/400.css";
+import "@fontsource/fredoka/600.css";
+import * as THREE from "three";
+import { Gift, type Mood, type Wall } from "./gift";
+import type { Paper } from "./papers";
+import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
+import { type Slice, Wheel } from "./wheel";
+import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
+import { BIG, DONE, HELPERS, LEVELS, TOOLS, TOTAL, WALL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
+import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
+import { firework, heldTools, reindeer, sleigh, thumbnails } from "./tools";
+import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
+import { Glow, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
+const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const EYE = 1.7, YARD = 23.5;
+const FIRE = ["#ffd76b", "#ff9a3d", "#ff5a3d", "#7dffa0", "#6fc4ff", "#ff8be0"];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+const canvas = renderer.domElement;
+canvas.id = "view";
+document.body.prepend(canvas);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 240);
+camera.rotation.order = "YXZ";
+scene.add(camera);
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 0.8 ? 84 : 70;
+  camera.updateProjectionMatrix();
+};
+window.addEventListener("resize", resize);
+resize();
+
+const world = buildWorld(scene, renderer);
+const gift = new Gift(scene, world.shine), present = gift.body, walls = gift.walls;
+const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDisc([[0, "#c99248"], [0.35, "#8a6430"], [1, "#000"]]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDisc([[0, "#180a1ce0"], [0.55, "#180a1cb0"], [1, "#180a1c00"]]), transparent: true, depthWrite: false }));
+pool.renderOrder = 1;
+contact.renderOrder = 2;
+scene.add(pool, contact);
+const sparks = new Sparks(scene);
+
+// ---------------------------------------------------------------- loose paper
+const SCRAPS = 1500, bent = new THREE.PlaneGeometry(1, 1, 4, 1), bp = bent.getAttribute("position");
+for (let i = 0; i < bp.count; i++) bp.setZ(i, Math.sin((bp.getX(i) + 0.5) * Math.PI) * 0.16);
+bent.computeVertexNormals();
+const scraps = new THREE.InstancedMesh(bent, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), SCRAPS);
+scraps.frustumCulled = false;
+scraps.count = 0;
+scraps.setColorAt(0, new THREE.Color("#fff"));
+scene.add(scraps);
+type Scrap = { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; spin: number; size: number; still: boolean };
+const loose: Scrap[] = [];
+let nextScrap = 0;
+const dummy = new THREE.Object3D(), tint = new THREE.Color();
+function scrap(p: THREE.Vector3, v: THREE.Vector3, size: number, color: string) {
+  const i = nextScrap++ % SCRAPS;
+  loose[i] = { p: p.clone(), v, r: new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)), spin: rand(-6, 6), size, still: false };
+  scraps.setColorAt(i, tint.set(color));
+  scraps.instanceColor!.needsUpdate = true;
+  scraps.count = Math.min(SCRAPS, nextScrap);
+}
+function stepScraps(dt: number, back: number) {
+  let moved = false;
+  const s = size(), home = present.position;
+  loose.forEach((l, i) => {
+    if (l.size <= 0) return;
+    // While the present is wrapped again, all paper flies back to it.
+    if (back > 0 && i / SCRAPS < back * 1.2) {
+      const to = V(home.x, s * 0.5, home.z).sub(l.p), d = to.length();
+      l.v.lerp(to.multiplyScalar(9 / (d || 1)).add(V(-to.z, 0, to.x).multiplyScalar(0.7)), Math.min(1, dt * 5));
+      l.still = false;
+      if (d < s * 0.55) l.size = 0;
+    } else if (l.still) return;
+    else {
+      l.v.y -= 7 * dt;
+      l.v.multiplyScalar(1 - 1.9 * dt);
+      l.p.x += Math.sin(clock * 3 + i) * dt * 0.5;
+    }
+    moved = true;
+    l.p.addScaledVector(l.v, dt);
+    l.r.x += l.spin * dt;
+    l.r.z += l.spin * 0.7 * dt;
+    if (l.p.y < 0.03 && back <= 0) {
+      l.still = true;
+      l.p.y = 0.03 + (i % 40) * 0.0022;
+      l.r.set(-Math.PI / 2 + rand(-0.2, 0.2), rand(-0.15, 0.15), l.r.z);
+    }
+    dummy.position.copy(l.p);
+    dummy.rotation.copy(l.r);
+    dummy.scale.setScalar(l.size);
+    dummy.updateMatrix();
+    scraps.setMatrixAt(i, dummy.matrix);
+  });
+  if (moved) scraps.instanceMatrix.needsUpdate = true;
+}
+
+const NODES = 24;
+/** A long torn strip. While you pull, one end stays on the wall and the other in your hand. */
+class Ribbon {
+  at = Array.from({ length: NODES }, () => V());
+  old = Array.from({ length: NODES }, () => V());
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  length = 0.1;
+  held = true;
+  age = 0;
+  constructor(paper: Paper, public width: number, public across: THREE.Vector3, start: THREE.Vector3) {
+    const geo = new THREE.BufferGeometry();
+    for (let i = 0; i < NODES; i++) (this.at[i].copy(start), this.old[i].copy(start));
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NODES * 6), 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(NODES * 4), 2));
+    geo.setAttribute("side", new THREE.BufferAttribute(new Float32Array(NODES * 2).map((_, i) => (i % 2 ? 1 : -1)), 1));
+    geo.setIndex(Array.from({ length: NODES - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
+    const mat = new THREE.MeshLambertMaterial({ map: paper.map, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uNoise = { value: gift.noise };
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float side; varying float vSide;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSide = side;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vSide; uniform sampler2D uNoise;").replace("#include <map_fragment>", `
+        float edge = abs(vSide) + texture2D(uNoise, vec2(vMapUv.y * 0.9, vSide * 0.1)).r * 0.26 + texture2D(uNoise, vec2(vMapUv.y * 3.0, vSide * 0.2 + 0.5)).g * 0.1;
+        if (edge > 1.1) discard;
+        diffuseColor.rgb = !gl_FrontFacing ? vec3(0.86, 0.8, 0.72) : edge > 1.02 ? vec3(0.93, 0.87, 0.78) : texture2D(map, vMapUv).rgb;`);
+    };
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+  step(dt: number, wall?: THREE.Vector3, hand?: THREE.Vector3) {
+    this.age += dt;
+    const link = this.length / (NODES - 1), drag = this.held ? 0.94 : 0.965;
+    this.at.forEach((p, i) => {
+      const o = this.old[i], vx = (p.x - o.x) * drag, vy = (p.y - o.y) * drag, vz = (p.z - o.z) * drag;
+      o.copy(p);
+      p.x += vx + Math.sin(clock * 9 + i * 0.7) * 0.002;
+      p.y += vy - 6 * dt * dt;
+      p.z += vz + Math.cos(clock * 8 + i * 0.9) * 0.002;
+      if (p.y < 0.06) (p.y = 0.06, o.x += (p.x - o.x) * 0.6, o.z += (p.z - o.z) * 0.6);
+    });
+    for (let k = 0; k < 12; k++) {
+      if (this.held && wall && hand) {
+        this.at[0].copy(wall);
+        // A short strip has not reached the hand yet, so its end only points there.
+        if (wall.distanceTo(hand) <= this.length) this.at[NODES - 1].copy(hand);
+        else this.at[NODES - 1].copy(hand).sub(wall).setLength(this.length).add(wall);
+      }
+      for (let i = 1; i < NODES; i++) {
+        const a = this.at[i - 1], b = this.at[i], d = a.distanceTo(b) || 0.001, f = ((d - link) / d) * 0.5;
+        const x = (b.x - a.x) * f, y = (b.y - a.y) * f, z = (b.z - a.z) * f;
+        a.x += x; a.y += y; a.z += z;
+        b.x -= x; b.y -= y; b.z -= z;
+      }
+    }
+    const geo = this.mesh.geometry, pos = geo.getAttribute("position"), uv = geo.getAttribute("uv");
+    this.at.forEach((p, i) => {
+      const w = (this.width / 2) * (i > NODES - 3 ? 0.5 : 1), curl = this.held ? 0.03 : Math.sin(i * 1.1 + 2) * 0.14;
+      pos.setXYZ(i * 2, p.x - this.across.x * w, Math.max(0.05, p.y - this.across.y * w + curl), p.z - this.across.z * w);
+      pos.setXYZ(i * 2 + 1, p.x + this.across.x * w, Math.max(0.05, p.y + this.across.y * w), p.z + this.across.z * w);
+      uv.setXY(i * 2, 0, (i * link) / 2.2);
+      uv.setXY(i * 2 + 1, this.width / 2.2, (i * link) / 2.2);
+    });
+    pos.needsUpdate = uv.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+  remove() { scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+const ribbons: Ribbon[] = [];
+
+/** What is left of a finished side comes loose at the top and falls over. */
+class Sheet {
+  mask = document.createElement("canvas");
+  tex: THREE.CanvasTexture;
+  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  t = 9;
+  out = V();
+  constructor() {
+    this.mask.width = this.mask.height = 256;
+    this.tex = new THREE.CanvasTexture(this.mask);
+    const mat = new THREE.MeshLambertMaterial({ map: gift.papers[0].map, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uMask = { value: this.tex };
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPaper;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaper = uv; transformed.z += sin(uv.y * 5.0 + uv.x * 3.0) * 0.05 * uv.y;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vPaper; uniform sampler2D uMask;").replace("#include <map_fragment>", "if (texture2D(uMask, vPaper).r > 0.4) discard;\ndiffuseColor.rgb = gl_FrontFacing ? texture2D(map, vPaper * 2.0).rgb : vec3(0.86, 0.8, 0.72);");
+    };
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 8, 10).translate(0, 0.5, 0), mat);
+    this.mesh.rotation.order = "YXZ";
+    this.mesh.visible = false;
+    scene.add(this.mesh);
+  }
+  drop(w: Wall, s: number) {
+    this.mask.getContext("2d")!.drawImage(w.mask, 0, 0, 256, 256);
+    this.tex.needsUpdate = true;
+    this.mesh.material.map = w.top.map;
+    this.out.copy(normalOf(w));
+    this.mesh.position.copy(present.position).addScaledVector(this.out, s / 2 + 0.06);
+    this.mesh.rotation.set(0, (w.i * Math.PI) / 2, 0);
+    this.mesh.scale.set(s, s * WALL, s);
+    this.mesh.visible = true;
+    this.t = 0;
+  }
+  step(dt: number) {
+    if (this.t > 3) return void (this.mesh.visible = false);
+    this.t += dt;
+    const fall = Math.min(1, (this.t / 0.75) ** 2);
+    this.mesh.rotation.x = fall * Math.PI * 0.495;
+    this.mesh.position.addScaledVector(this.out, dt * (this.t < 0.75 ? 1.6 : 0));
+    this.mesh.position.y = 0.05 - ease((this.t - 1.8) / 1.2) * 0.4;
+  }
+}
+const sheets = Array.from({ length: 5 }, () => new Sheet());
+
+// ---------------------------------------------------------------- tools in your hand
+const grip = new THREE.Group(), models = heldTools(), icons = thumbnails([...models, ...portraits()]);
+camera.add(grip);
+grip.scale.setScalar(0.78);
+grip.add(...models);
+const named = (i: number, name: string) => models[i].children.filter((c) => c.name === name);
+const bare = models[0].children[0], poses = bare.children.filter((c) => c.name === "pose");
+const blades = named(1, "blade"), bar = named(2, "bar")[0];
+
+// ---------------------------------------------------------------- state
+type Phase = "play" | "last" | "open" | "star" | "lit" | "wrap" | "done";
+let live = false, clock = 0, played = 0, left = TOTAL, cash = 0, shownLeft = TOTAL, shownCash = 0;
+let phase: Phase = "play", since = 0, treeLight = 0, wrapped = 0;
+let owned = 1, tool = 0, wait = 0, surprise = 80;
+const levels = TOOLS.map(() => 0), using = (i = tool) => upgraded(TOOLS[i], levels[i]);
+let yaw = 0, pitch = 0.2;
+const me = V(0, EYE, BIG / 2 + 7.4), push = V();
+const keys = new Set<string>();
+const pointer = new THREE.Vector2();
+let down = false, locked = false, turning = false;
+let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
+let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
+let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
+const size = () => sizeAt(left);
+walls.forEach((w) => w.fresh(BIG));
+
+// ---------------------------------------------------------------- talking
+const said: Record<string, number> = {};
+let words = "", letters = 0, hush = 0, mouth = 0, syllable = 0, mile = 0;
+const waiting: string[] = [];
+/** Lines that start with a star belong to the narrator. */
+let teller = false;
+const told = new Set<string>();
+function speak(text: string) {
+  teller = text[0] === "*";
+  words = teller ? text.slice(1) : text;
+  letters = 0;
+  hush = teller ? 1.2 : 2.4;
+  if (teller) narrate(words);
+  else hushNarrator();
+  $(teller ? "#story" : "#bubble").textContent = words;
+}
+/** The narrator waits until the present has finished talking. */
+function tell(key: keyof typeof STORY) {
+  if (told.has(key)) return;
+  told.add(key);
+  waiting.push(`*${STORY[key]}`);
+}
+const announce = (text: string) => (waiting.length = 0, speak(text));
+function say(group: keyof typeof LINES, important = false) {
+  if (!important && (hush > 0 || waiting.length)) return;
+  const i = said[group] ?? 0, list = LINES[group];
+  if (i >= list.length && group !== "side" && group !== "idle") return;
+  said[group] = i + 1;
+  if (important) announce(list[i % list.length]);
+  else waiting.push(list[i % list.length]);
+}
+function talk(dt: number) {
+  if (letters < words.length) {
+    letters += dt * (teller ? 15 : 26);
+    syllable -= dt;
+    const c = words[Math.min(words.length - 1, Math.floor(letters))];
+    if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
+      syllable = 0.08;
+      const loud = c === c.toUpperCase() && /[A-Z]/.test(c), f = (loud ? 640 : 460) + (c.toLowerCase().charCodeAt(0) % 9) * 24 + (BIG - size()) * 16;
+      tone(f, f * rand(0.86, 1.22), 0.085, loud ? 0.13 : 0.085, "triangle", 0.1);
+      tone(f * 2, f * 1.9, 0.05, 0.02, "square");
+      mouth = 1;
+    }
+  } else if ((hush -= dt) < 0) {
+    if (waiting.length) speak(waiting.shift()!);
+    else words = "";
+  }
+  mouth = Math.max(0, mouth - dt * 11);
+}
+
+// ---------------------------------------------------------------- ripping
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(), middle = new THREE.Vector2();
+const aim = () => ray.setFromCamera(locked ? middle : pointer, camera);
+const look = () => { aim(); return ray.intersectObjects(walls.map((w) => w.mesh), false)[0]; };
+const normalOf = (w: Wall) => V(Math.sin((w.i * Math.PI) / 2), 0, Math.cos((w.i * Math.PI) / 2));
+const onWall = (w: Wall, x: number, y: number) => w.mesh.localToWorld(V(x - 0.5, y - 0.5, 0));
+/** Metres from you to a side, however high you aim. */
+const gapTo = (w: Wall) => { const n = normalOf(w); return (me.x - present.position.x) * n.x + (me.z - present.position.z) * n.z - size() / 2; };
+const reaches = (w: Wall) => gapTo(w) <= (phase === "last" ? 4 : TOOLS[tool].range);
+function grab() {
+  if (hop || (phase !== "play" && phase !== "last") || TOOLS[tool].wait) return false;
+  const hit = look();
+  if (!hit || !reaches(hit.object.userData.wall)) return false;
+  pull = { wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, dir: new THREE.Vector2(), point: hit.point.clone() };
+  puff(1500, 0.05, 0.1);
+  return true;
+}
+function letGo() {
+  if (pull?.ribbon) {
+    pull.ribbon.held = false;
+    pull.ribbon.old.forEach((o, i) => { o.y -= 0.02 + i * 0.002; });
+    puff(1100, 0.12, 0.12);
+  }
+  pull = null;
+}
+function earn(layers: number, pays: number) {
+  if (phase !== "play") return 0;
+  const n = Math.min(left - 1, layers), money = n * pays;
+  left -= n;
+  cash += money;
+  let next: (typeof MILESTONES)[number] | undefined;
+  while (mile < MILESTONES.length && left <= MILESTONES[mile][0]) next = MILESTONES[mile++];
+  if (next) {
+    // Skip lines that a strong tool has already passed.
+    (waiting.length = 0, waiting.push(next[1]));
+    if (next[2]) plan(next[2]);
+    if (left <= 500_000) tell("half");
+  }
+  if (left <= 1) toLast();
+  return money;
+}
+/** A trick that is about to happen. The present crouches and shakes first, so a jump is never a surprise. */
+let soon: { kind: Trick; t: number } | null = null;
+function plan(kind: Trick) {
+  soon = { kind, t: kind === "hop" ? 1.9 : 0.9 };
+  if (kind === "hop") toast("It's going to jump!");
+}
+function trick(kind: Trick) {
+  if (phase !== "play") return;
+  const s = size(), mid = present.position.clone().setY(s * 0.8), toMe = me.clone().sub(mid).setY(0).normalize();
+  surprise = rand(70, 115);
+  if (kind === "hop") {
+    letGo();
+    const spots = [[0, 0], [-8, 2], [8, 2], [0, -8.5], [-7, -7], [7, -7], [0, 8]].map(([x, z]) => V(x, 0, z)).filter((p) => p.distanceTo(present.position) > 5 && Math.hypot(p.x - me.x, p.z - me.z) > s / 2 + 5);
+    hop = { from: present.position.clone(), to: spots[Math.floor(Math.random() * spots.length)] ?? V(), t: 0 };
+    tone(260, 720, 0.3, 0.25, "triangle", 0.3);
+  } else if (kind === "bribe") {
+    const next = TOOLS[owned], money = Math.round((next ? next.price * 0.12 : 9_000) / 10) * 10;
+    cash += money;
+    float(`+$${money.toLocaleString("en-US")}`, "BRIBE");
+    for (let i = 0; i < 46; i++) sparks.add(mid, toMe.clone().multiplyScalar(rand(4, 11)).add(V(rand(-3, 3), rand(3, 8), rand(-3, 3))), "#ffd05a", rand(0.3, 0.6), rand(1, 2));
+    [988, 1319, 1568, 1976].forEach((f, i) => setTimeout(() => bell(f, 0.12), i * 70));
+  } else {
+    push.copy(toMe).multiplyScalar(13);
+    shake = 1.2;
+    pain = 1;
+    squash = 1;
+    boom(0.8);
+    puff(1800, 0.8, 0.9, 300, 0.5);
+    for (let i = 0; i < 130; i++) { const c = gift.papers[i % gift.papers.length].colors; scrap(mid.clone().add(V(rand(-1, 1), rand(-2, 0.5), rand(-1, 1)).multiplyScalar(s / 3)), toMe.clone().multiplyScalar(rand(7, 17)).add(V(rand(-5, 5), rand(1, 7), rand(-5, 5))), rand(0.12, 0.4), c[i % c.length]); }
+  }
+}
+function finishSide(w: Wall, t = using()) {
+  const s = size(), n = normalOf(w), colors = w.top.colors;
+  const money = earn(sideBonus(t), w.top.pays);
+  if (phase !== "play") return;
+  float(`+$${Math.round(money).toLocaleString("en-US")}`, "SIDE DONE");
+  for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
+  sheets.sort((a, b) => b.t - a.t)[0].drop(w, s);
+  w.depth++;
+  w.fresh(s);
+  if (pull?.wall === w) letGo();
+  squash = 1;
+  shake = Math.max(shake, 0.45);
+  pain = 1;
+  pop = 1;
+  puff(800, 0.35, 0.3, 260, 0.4);
+  tone(120, 45, 0.3, 0.3);
+  [660, 880, 1320].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 60));
+  if (w.top.name) toast(w.top.name);
+  say(w.top.kind === "foil" ? "gold" : "side");
+}
+function rip(dt: number) {
+  speed = 0;
+  const p = pull;
+  if (!p) return;
+  if (!reaches(p.wall)) return letGo();
+  const last = phase === "last", t = using(), w = p.wall, s = size(), n = normalOf(w), width = last ? 0.3 : t.width;
+  aim();
+  plane.setFromNormalAndCoplanarPoint(n, onWall(w, 0.5, 0.5));
+  const to = ray.ray.intersectPlane(plane, V());
+  if (to) {
+    const l = w.mesh.worldToLocal(to), x = clamp(l.x + 0.5, 0, 1), y = clamp(l.y + 0.5, 0, 1);
+    // The tear follows your aim with a small delay, like stiff paper.
+    let dx = (x - p.x) * Math.min(1, dt * 11), dy = (y - p.y) * Math.min(1, dt * 11);
+    const far = Math.hypot(dx, dy) * s, cap = Math.min(1, ((last ? 1 : t.speed) * dt) / (far || 1));
+    dx *= cap;
+    dy *= cap;
+    const metres = Math.hypot(dx, dy) * s;
+    if (metres > 0.002) {
+      const fresh = w.tear(p.x, p.y, p.x + dx, p.y + dy, width / s);
+      p.x += dx;
+      p.y += dy;
+      p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
+      speed = metres / dt;
+      idle = 0;
+      earn(layersFor(fresh, t), w.top.pays);
+      if (!ripped) (ripped = true, hint(), say("first", true), tell("first"));
+      if (fresh) pain = Math.max(pain, 0.7);
+      const right = V(n.z, 0, -n.x), c = w.top.colors;
+      if (t.id === "saw") {
+        shake = Math.max(shake, 0.14);
+        for (let i = 0; i < 4; i++) scrap(onWall(w, p.x, p.y).addScaledVector(right, rand(-1, 1) * 0.8), n.clone().multiplyScalar(rand(2, 8)).add(V(rand(-3, 3), rand(0, 5), rand(-3, 3))), rand(0.08, 0.26), c[i % c.length]);
+      } else if (fresh || p.ribbon) {
+        if (!p.ribbon) {
+          const a = Math.atan2(p.dir.y, p.dir.x), across = right.clone().multiplyScalar(-Math.sin(a)).add(V(0, Math.cos(a), 0));
+          ribbons.push((p.ribbon = new Ribbon(w.top, width * 0.95, across, onWall(w, p.x, p.y))));
+          if (ribbons.length > 26) ribbons.shift()!.remove();
+        }
+        if (fresh) p.ribbon.length += metres * 1.6;
+        if (Math.random() < 0.3) scrap(onWall(w, p.x, p.y), n.clone().multiplyScalar(rand(1, 3)).add(V(rand(-1, 1), rand(0, 2), 0)), rand(0.05, 0.14), c[0]);
+        if (p.ribbon.length > 14) { const { x, y } = p; letGo(); pull = { wall: w, x, y, dir: new THREE.Vector2(dx, dy).normalize(), point: V() }; }
+      }
+      if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
+      if (phase === "last") { if (w.side.part * DONE > 0.5) toOpen(); }
+      else if (w.side.part >= 1) finishSide(w);
+    }
+  }
+  if (pull) pull.point.copy(onWall(w, pull.x, pull.y)).addScaledVector(n, 0.04);
+}
+
+// ---------------------------------------------------------------- things you throw
+type Shot = { kind: "deer" | "rocket" | "sleigh"; mesh: THREE.Object3D; from: THREE.Vector3; wall: Wall; x: number; y: number; t: number; time: number; v: THREE.Vector3; hit: boolean };
+const shots: Shot[] = [], spare = { deer: [] as THREE.Object3D[], rocket: [] as THREE.Object3D[], sleigh: [] as THREE.Object3D[] };
+const build = { deer: reindeer, rocket: firework, sleigh };
+function fire() {
+  const t = TOOLS[tool], hit = look();
+  if (!t.wait || wait > 0 || hop || phase !== "play" || !hit || !reaches(hit.object.userData.wall)) return;
+  wait = t.wait;
+  idle = 0;
+  kick = 1;
+  if (!ripped) (ripped = true, hint());
+  const kind = t.id as Shot["kind"], mesh = spare[kind].pop() ?? build[kind](), side = V(Math.cos(yaw), 0, -Math.sin(yaw)), ahead = V(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const from = kind === "rocket" ? grip.getWorldPosition(V()) : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(ahead, -1.5) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
+  mesh.position.copy(from);
+  mesh.scale.setScalar(kind === "deer" ? 1.6 : kind === "sleigh" ? 1.5 : 1.3);
+  scene.add(mesh);
+  shots.push({ kind, mesh, from, wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, t: 0, time: { deer: 0.62, rocket: 0.3, sleigh: 0.85 }[kind], v: V(), hit: false });
+  if (kind === "rocket") (puff(1200, 0.35, 0.5, 4200, 0.3), tone(500, 1900, 0.28, 0.08, "sine", 0.3));
+  else jingle();
+}
+function blast(w: Wall, x: number, y: number, kind: Shot["kind"]) {
+  const s = size(), t = using(TOOLS.findIndex((k) => k.id === kind)), n = normalOf(w), at = onWall(w, x, y), wide = Math.min(2.2, t.width / s), c = w.top.colors, pays = w.top.pays;
+  const money = earn(layersFor(w.tear(x, y, x, y, wide), t), pays);
+  if (money > 1 && kind !== "rocket") float(`+$${Math.round(money).toLocaleString("en-US")}`);
+  const much = { deer: 34, rocket: 24, sleigh: 90 }[kind];
+  for (let i = 0; i < much; i++) scrap(at.clone().add(V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(t.width * 0.3)), n.clone().multiplyScalar(rand(2, 10)).add(V(rand(-5, 5), rand(0, 7), rand(-5, 5))), rand(0.12, 0.42), c[i % c.length]);
+  const color = FIRE[Math.floor(Math.random() * FIRE.length)];
+  if (kind !== "deer") for (let i = 0; i < (kind === "rocket" ? 34 : 80); i++) sparks.add(at, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 10)).addScaledVector(n, 3), kind === "rocket" ? color : FIRE[i % 6], rand(0.25, 0.7), rand(0.5, 1.2));
+  sparks.add(at.clone().addScaledVector(n, 0.5), V(), "#ffb45e", { deer: 1.5, rocket: 5, sleigh: 9 }[kind], 0.28);
+  boom({ deer: 0.45, rocket: 0.6, sleigh: 1 }[kind]);
+  shake = Math.max(shake, { deer: 0.5, rocket: 0.45, sleigh: 1.3 }[kind]);
+  pain = 1;
+  squash = Math.max(squash, 0.7);
+  if (phase !== "play") return;
+  if (w.side.part >= 1) finishSide(w);
+  // Santa's sleigh is so big that it also tears the sides next to the one it hits.
+  if (kind === "sleigh") for (const k of [1, 3]) {
+    const o = walls[(w.i + k) % 4];
+    earn(layersFor(o.tear(0.5, 0.5, 0.5, 0.5, wide * 0.8), t), o.top.pays);
+    if (phase === "play" && o.side.part >= 1) finishSide(o);
+  }
+}
+function stepShots(dt: number) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const b = shots[i], n = normalOf(b.wall), end = onWall(b.wall, b.x, b.y);
+    b.t += dt;
+    if (!b.hit) {
+      const t = Math.min(1, b.t / b.time), p = b.mesh.position, was = p.clone();
+      if (b.kind === "deer") {
+        p.lerpVectors(b.from, end.clone().addScaledVector(n, 0.8), t);
+        p.y = Math.abs(Math.sin(t * 9)) * 0.35 * (1 - t) + Math.max(0, end.y - 1.4) * ease((t - 0.55) / 0.45);
+        b.mesh.children.forEach((l, k) => { if (l.name === "leg") l.rotation.x = Math.sin(b.t * 30 + (k > 2 ? 2.6 : 0)) * 0.8; });
+      } else p.lerpVectors(b.from, end, b.kind === "sleigh" ? t * t * 0.4 + t * 0.6 : t);
+      const dir = p.clone().sub(was);
+      if (dir.lengthSq() > 1e-6) (b.mesh.up.set(0, 1, 0), b.mesh.lookAt(p.clone().add(dir)));
+      if (b.kind !== "deer") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), b.kind === "rocket" ? "#ffb45e" : FIRE[Math.floor(rand(0, 6))], rand(0.3, 0.7), 0.5);
+      if (t >= 1) {
+        b.hit = true;
+        b.v.copy(n).multiplyScalar(b.kind === "sleigh" ? 9 : 5).add(V(rand(-4, 4), b.kind === "sleigh" ? 11 : 5, 0));
+        blast(b.wall, b.x, b.y, b.kind);
+        if (b.kind === "rocket") b.t = 99;
+      }
+    } else {
+      // Afterwards everybody bounces off and vanishes. No reindeer is hurt.
+      b.v.y -= 13 * dt;
+      b.mesh.position.addScaledVector(b.v, dt);
+      b.mesh.rotation.x -= dt * 5;
+      if (b.mesh.position.y < 0) (b.mesh.position.y = 0, b.v.y *= -0.4);
+      b.mesh.scale.multiplyScalar(1 - dt * 1.8);
+    }
+    if (b.t > b.time + 1.1) (scene.remove(b.mesh), b.mesh.rotation.set(0, 0, 0), spare[b.kind].push(b.mesh), shots.splice(i, 1));
+  }
+}
+
+// ---------------------------------------------------------------- the ending
+const starShape = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = (i / 5) * Math.PI + Math.PI / 2, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); }));
+const star = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: 0.16, bevelSize: 0.1, bevelThickness: 0.16, bevelSegments: 3 }).center(), new THREE.MeshStandardMaterial({ color: "#ffcb45", emissive: "#ff9d1e", emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.4, envMap: world.shine }));
+const starGlow = new Glow(scene, [{ at: V(), color: "#ffc766", size: 5 }]);
+star.visible = false;
+scene.add(star);
+const go = (p: Phase) => (phase = p, since = 0);
+function toLast() {
+  left = 1;
+  go("last");
+  save();
+  letGo();
+  tool = 0;
+  walls.forEach((w) => { w.depth = 0; w.fresh(2, gift.last, gift.papers[6]); });
+  setMusic(0);
+  speak(`*${STORY.last}`);
+  waiting.push(ENDING.last);
+  hint(touch ? "The last layer. Rub it slowly." : "The last layer. Walk up and rip it slowly.");
+  for (let i = 0; i < 80; i++) scrap(present.position.clone().add(V(rand(-1, 1), rand(0, 2), rand(-1, 1))), V(rand(-6, 6), rand(2, 8), rand(-6, 6)), rand(0.12, 0.4), gift.papers[i % 11].colors[0]);
+  boom(0.7);
+}
+function toOpen() {
+  go("open");
+  letGo();
+  hint();
+  left = 0;
+  puff(2600, 0.7, 0.6, 500, 0.6);
+  [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bell(f, 0.13), 300 + i * 170));
+}
+function ending(dt: number) {
+  since += dt;
+  const home = present.position, face = (to: THREE.Vector3, rate: number) => {
+    const d = to.clone().sub(me), want = Math.atan2(-d.x, -d.z), turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
+    yaw += turn * Math.min(1, dt * rate);
+    pitch += (Math.atan2(d.y, Math.hypot(d.x, d.z)) - pitch) * Math.min(1, dt * rate);
+  };
+  const box = V(home.x, 0.4, home.z), high = V(home.x, 2.3, home.z);
+  if (phase === "open") {
+    const t = ease(since / 0.9);
+    walls.forEach((w) => w.tilt(t));
+    lidAway = ease(since / 1.1);
+    star.visible = true;
+    star.position.lerpVectors(box, high, ease((since - 0.4) / 2));
+    star.scale.setScalar(0.42 * ease(since / 0.8));
+    if (since < 2.5) face(star.position, 3);
+    if (since > 0.7 && since - dt <= 0.7) announce(ENDING.open);
+    if (since > 4.4) (go("star"), announce(ENDING.star), tell("star"));
+  } else if (phase === "star") {
+    const t = ease((since - 1.2) / 3.4);
+    star.position.lerpVectors(high, STAR_SPOT, t);
+    star.position.y += Math.sin(t * Math.PI) * 3.5;
+    star.scale.setScalar(0.42 + t * 0.95);
+    face(star.position, 3.5);
+    if (t > 0 && t < 1) sparks.add(star.position, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)), "#ffd98a", rand(0.3, 0.8), 1.4);
+    if (since > 4.7) {
+      go("lit");
+      announce(ENDING.lit);
+      boom(0.7);
+      setMusic(4);
+      [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => bell(f, 0.14), i * 90));
+      for (let i = 0; i < 150; i++) sparks.add(STAR_SPOT, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 14)), FIRE[i % 6], rand(0.6, 1.5), rand(1.2, 2.6));
+    }
+  } else if (phase === "lit") {
+    treeLight = ease(since / 1.6);
+    if (since < 4.5) face(STAR_SPOT.clone().setY(8), 2);
+    else face(high, 2);
+    if (since > 6) (go("wrap"), announce(ENDING.ask), hint(touch ? "Hold your finger down to wrap it back up" : "Hold the mouse to wrap it back up"));
+  } else if (phase === "wrap") {
+    // The present grows, so it moves to the middle and you step back to see all of it.
+    home.multiplyScalar(1 - Math.min(1, dt * 1.2));
+    const away = me.clone().sub(home).setY(0), want = Math.max(4, size() * 0.5 + 3 + size() * 0.75);
+    if (away.length() < want) me.addScaledVector(away.normalize(), Math.min(want - Math.hypot(me.x - home.x, me.z - home.z), dt * 14));
+    face(V(home.x, Math.max(1, size() * 0.42), home.z), 3);
+    if (down) {
+      const was = wrapped;
+      wrapped = Math.min(1, wrapped + dt / 7);
+      left = Math.min(TOTAL, TOTAL ** wrapped);
+      lidAway = 1 - ease(wrapped * 6);
+      walls.forEach((w, i) => { w.tilt(1 - ease(wrapped * 6)); if (Math.floor(wrapped * 60 + i / 4) !== Math.floor(was * 60 + i / 4)) (w.depth += 3, w.fresh(size())); });
+      speed = 3 + wrapped * 6;
+      shake = Math.max(shake, wrapped * 0.2);
+      if (Math.floor(wrapped * 46) !== Math.floor(was * 46)) tone(300 + wrapped * 900, 420 + wrapped * 1200, 0.09, 0.1, "triangle", 0.4);
+      hint();
+      if (wrapped >= 1) {
+        go("done");
+        left = TOTAL;
+        announce(ENDING.done);
+        tell("done");
+        boom(0.9);
+        squash = 1;
+        [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => bell(f, 0.14), i * 110));
+        for (let i = 0; i < 160; i++) sparks.add(home.clone().setY(6.5), V(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 13)), FIRE[i % 6], rand(0.4, 1), rand(1, 2.4));
+      }
+    }
+  } else if (phase === "done" && since > 10 && $("#end").hidden) {
+    document.exitPointerLock?.();
+    $("#time").textContent = `${Math.floor(played / 60)}:${String(Math.floor(played % 60)).padStart(2, "0")}`;
+    $("#end").hidden = false;
+  }
+  star.rotation.y = Math.sin(clock * 1.3) * 0.5;
+  starGlow.points.position.copy(star.position);
+}
+let lidAway = 0;
+
+// ---------------------------------------------------------------- screen
+const buttons = TOOLS.map((t, i) => {
+  const b = document.createElement("button");
+  b.onclick = () => { choose(i); back(); };
+  b.innerHTML = `<img src="${icons[i]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd>`;
+  $("#tools").append(b);
+  return b;
+});
+const toast = (text: string) => { const e = $("#toast"); e.textContent = text; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 1900); };
+function float(text: string, small = "") {
+  const e = document.createElement("div");
+  e.className = "float";
+  e.textContent = text;
+  if (small) { const s = document.createElement("small"); s.textContent = small; e.prepend(s); }
+  document.body.append(e);
+  e.animate([{ opacity: 0, transform: "translate(-50%, 10px) scale(0.5)" }, { opacity: 1, transform: "translate(-50%, -20px) scale(1.15)", offset: 0.15 }, { opacity: 1, transform: "translate(-50%, -50px) scale(1)", offset: 0.6 }, { opacity: 0, transform: "translate(-50%, -110px) scale(0.9)" }], 1200).onfinish = () => e.remove();
+}
+function hint(text = "") { $("#hint").textContent = text; $("#hint").style.display = text ? "" : "none"; }
+function choose(i: number) {
+  if (phase !== "play") return;
+  if (i === owned && cash >= TOOLS[i]?.price) {
+    cash -= TOOLS[i].price;
+    owned++;
+    [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => bell(f, 0.14), k * 70));
+    toast(`${TOOLS[i].name.toUpperCase()}!`);
+    say(TOOLS[i].id as "scissors", true);
+    tell(TOOLS[i].id as "scissors");
+    if (TOOLS[i].wait) (hint(touch ? "Tap the present to send it in" : "Click the present to send it in"), setTimeout(hint, 3500));
+    setMusic(Math.min(6, owned));
+  }
+  if (i < owned) (letGo(), (tool = i));
+}
+function upgrade() {
+  const price = upgradePrice(tool, levels[tool]);
+  if (phase !== "play" || levels[tool] >= LEVELS || cash < price) return;
+  cash -= price;
+  levels[tool]++;
+  [659, 880, 1175].forEach((f, k) => setTimeout(() => bell(f, 0.12), k * 60));
+  float("STRONGER!");
+}
+// Helpers work by themselves while you do something else.
+const team: Worker[][] = HELPERS.map(() => []), kinds = [ElfWorker, SnowWorker, BearWorker];
+function addHelper(k: number) {
+  const e = new kinds[k](team[k].length);
+  // They come in from the sides, never in front of your eyes.
+  e.mesh.position.set(present.position.x + (team[k].length % 2 ? 15 : -15), 0, present.position.z + rand(2, 8));
+  scene.add(e.mesh);
+  if (e instanceof SnowWorker) scene.add(e.shot);
+  team[k].push(e);
+}
+const canHire = (k: number) => team[k].length < HELPERS[k].max && cash >= hirePrice(HELPERS[k], team[k].length);
+/** Without a number it hires the strongest helper you can pay. */
+function hire(k = HELPERS.findLastIndex((_, i) => canHire(i))) {
+  if (phase !== "play" || k < 0 || !canHire(k)) return;
+  cash -= hirePrice(HELPERS[k], team[k].length);
+  addHelper(k);
+  jingle();
+  float(`NEW ${HELPERS[k].name.toUpperCase()}!`);
+  say(HELPERS[k].id);
+  tell(HELPERS[k].id);
+}
+function helpersWork(dt: number) {
+  const busy = live && phase === "play" && !hop && !soon, best = using(owned - 1), s = size();
+  team.forEach((list, k) => list.forEach((e, i) => {
+    // The first helpers start on the front, the next ones go around the present.
+    const w = walls[k === 1 ? [0, 1, 0, 3][i] : k === 2 ? i * 2 : i % 4], t = { ...best, power: best.power * HELPERS[k].power }, n = normalOf(w), c = w.top.colors;
+    for (const [x0, y0, x1, y1, width] of e.step(dt, s * WALL, w.mesh, busy, clock)) {
+      if (phase !== "play") return;
+      const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
+      if (fresh) earn(layersFor(fresh, t), w.top.pays);
+      const much = k === 1 ? 14 : Math.random() < 0.35 ? 1 : 0;
+      for (let j = 0; j < much; j++) scrap(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-3, 3), rand(0, 4), rand(-3, 3))), rand(0.08, 0.26), j % 3 ? c[j % c.length] : "#ffffff");
+      if (k === 1) puff(500, 0.12, 0.08, 200);
+    }
+    if (phase === "play" && w.side.part >= 1) finishSide(w, t);
+  }));
+}
+
+// The wheel holds everything you can use or buy.
+const ARROW = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path d="M40 8 68 38H52V54H28V38H12Z" fill="#e2382c" stroke="#7d140e" stroke-width="4" stroke-linejoin="round"/><path d="M28 62h24v9H28z" fill="#f4c04a" stroke="#7d140e" stroke-width="4" stroke-linejoin="round"/></svg>')}`;
+const ABOUT = { hands: "Free, and always with you", scissors: "Cuts long strips", saw: "Loud, wide and fast", deer: "Runs into the present", rocket: "Shoot them as fast as you can click", sleigh: "Hits three sides at once" };
+const dollars = (n: number) => `$${n.toLocaleString("en-US", n >= 1e5 ? { notation: "compact" } : {})}`;
+function slices(): Slice[] {
+  const level = levels[tool], full = level >= LEVELS, cost = upgradePrice(tool, level);
+  return [
+    ...TOOLS.map((t, i): Slice => i < owned ? { name: t.name, about: ABOUT[t.id], note: i === tool ? "in hand" : "ready", look: i === tool ? "on" : "ready", pips: [levels[i], LEVELS] }
+      : { name: i === owned ? t.name : "???", about: i === owned ? ABOUT[t.id] : "Buy the tool before it first", note: dollars(t.price), look: i === owned && cash >= t.price ? "can" : "locked" }),
+    { name: `Stronger ${TOOLS[tool].name}`, about: "A third more layers with every pull", note: full ? "full" : dollars(cost), look: !full && cash >= cost ? "can" : "locked", pips: [level, LEVELS] },
+    ...HELPERS.map((h, k): Slice => ({ name: h.name, about: h.about, note: team[k].length < h.max ? dollars(hirePrice(h, team[k].length)) : "full team", look: canHire(k) ? "can" : "locked", pips: [team[k].length, h.max] })),
+  ];
+}
+const wheel = new Wheel($("#wheel"), [...icons.slice(0, TOOLS.length), ARROW, ...icons.slice(TOOLS.length)], (i) => {
+  if (i < TOOLS.length) choose(i);
+  else if (i === TOOLS.length) upgrade();
+  else hire(i - TOOLS.length - 1);
+});
+const openWheel = () => { if (live && phase === "play" && !wheel.open) (letGo(), down = false, wheel.show(slices())); };
+$("#shop").onclick = () => openWheel();
+
+/** Tests open the page with ?test, so they never touch a real save. */
+const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
+/** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
+const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash, owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE) || "null");
+    if (!s || !(s.left > 1 && s.left < TOTAL - 5) || !(s.owned >= 1 && s.owned <= TOOLS.length) || s.levels?.length !== TOOLS.length || s.depth?.length !== 4) return false;
+    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile;
+    levels.splice(0, levels.length, ...s.levels);
+    HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
+    told.add("first");
+    TOOLS.slice(0, owned).forEach((t) => told.add(t.id));
+    if (left <= 500_000) told.add("half");
+    walls.forEach((w, i) => { w.depth = s.depth[i]; w.fresh(size()); });
+    return true;
+  } catch { return false; }
+}
+const show = (n: number) => Math.ceil(n).toLocaleString("en-US");
+const near = (n: number) => n.toLocaleString("en-US", { notation: n >= 1e5 ? "compact" : "standard", maximumFractionDigits: n >= 1e5 ? 0 : 0 });
+let shownKey = "", shownTip = "-";
+function screen(dt: number) {
+  const before = show(shownLeft);
+  shownLeft += (left - shownLeft) * Math.min(1, dt * 14);
+  if (Math.abs(shownLeft - left) < 0.6) shownLeft = left;
+  shownCash += (cash - shownCash) * Math.min(1, dt * 14);
+  const text = show(shownLeft);
+  if (text !== before || !$("#left").textContent) $("#left").textContent = text;
+  $("#left").style.transform = `scale(${1 + pop * 0.16 + Math.min(0.04, speed * 0.004)})`;
+  $("#cash").textContent = `$${Math.floor(shownCash + 0.01).toLocaleString("en-US")}`;
+  $("#whole").style.transform = `scaleX(${1 - left / TOTAL})`;
+  const canUp = levels[tool] < LEVELS && cash >= upgradePrice(tool, levels[tool]), next = HELPERS.findLastIndex((_, k) => canHire(k));
+  const key = `${tool} ${owned} ${canUp} ${next} ${cash >= (TOOLS[owned]?.price ?? 1e9)} ${phase === "play"} ${ripped}`;
+  if (wheel.open) wheel.update(slices());
+  if (key !== shownKey) {
+    shownKey = key;
+    $("#tools").style.display = phase === "play" ? "" : "none";
+    $("#shop").style.display = phase === "play" && ripped ? "" : "none";
+    $("#shop").classList.toggle("can", canUp || next >= 0 || cash >= (TOOLS[owned]?.price ?? 1e9));
+    buttons.forEach((b, i) => {
+      const can = i === owned && cash >= TOOLS[i].price;
+      b.className = i === tool ? "on" : i < owned ? "" : can ? "can" : "locked";
+      b.hidden = i > owned + 1;
+      b.querySelector("small")!.textContent = i < owned ? (i === tool ? "in hand" : "ready") : can ? "BUY NOW" : `$${near(TOOLS[i].price)}`;
+    });
+  }
+  const dot = $("#dot"), wall = pull?.wall ?? (locked && !wheel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
+  dot.classList.toggle("far", far);
+  dot.style.display = (locked || pull) && !wheel.open ? "" : "none";
+  dot.style.setProperty("--p", `${Math.min(100, (wall?.side.part ?? 0) * 100)}%`);
+  dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * innerWidth}px`;
+  dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
+  // The next thing you can buy, with its key. The mouse can stay in the game.
+  const buy = cash >= (TOOLS[owned]?.price ?? Infinity) ? [String(owned + 1), `Buy ${TOOLS[owned].name}`] : next >= 0 ? ["Q", `Hire: ${HELPERS[next].name}`] : canUp ? ["E", `Stronger ${TOOLS[tool].name}`] : null;
+  const tip = touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
+  if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
+  const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
+  const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
+  const right = x + gap + wide + 10 < innerWidth, bx = !front ? innerWidth / 2 - wide / 2 : clamp(right ? x + gap : x - wide / 2, 10, innerWidth - wide - 10), by = !front ? 130 : clamp(right ? y - 26 : y + gap * 0.9, innerWidth < 700 ? 150 : 14, innerHeight - 230);
+  bubble.style.transform = `translate(${bx}px, ${by}px)`;
+  bubble.style.opacity = words && !teller ? "1" : "0";
+  $("#story").style.opacity = words && teller ? "1" : "0";
+}
+
+// ---------------------------------------------------------------- every frame
+let tricks = 0, saveIn = 5;
+let shadowAt = 0, swing = 0, swingSpeed = 0, side = 0, mood: Mood = "happy";
+function step(dt: number) {
+  // Time runs slowly while you choose.
+  if (wheel.open) dt *= 0.2;
+  clock += dt;
+  const s = size(), home = present.position;
+  wait -= dt;
+  if (soon && (soon.t -= dt) < 0) { const { kind } = soon; soon = null; trick(kind); }
+  if (hop) {
+    hop.t += dt / 0.75;
+    home.lerpVectors(hop.from, hop.to, ease(hop.t)).setY(Math.sin(Math.min(1, hop.t) * Math.PI) * 3.2);
+    if (hop.t >= 1) {
+      hop = null;
+      squash = 1.2;
+      shake = 0.9;
+      boom(0.8);
+      for (let i = 0; i < 40; i++) { const a = rand(0, 6.283); sparks.add(home.clone().add(V(Math.sin(a) * s * 0.6, 0.1, Math.cos(a) * s * 0.6)), V(Math.sin(a) * 6, rand(1, 4), Math.cos(a) * 6), "#8f86b8", rand(0.4, 0.9), 0.8); }
+    }
+  }
+  if (live) {
+    if (phase === "play" || phase === "last") played += dt;
+    const on = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
+    let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown");
+    const r = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), gap = Math.hypot(me.x - home.x, me.z - home.z);
+    const walk = V(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
+    if (walk.lengthSq()) {
+      me.addScaledVector(walk.normalize(), dt * 6);
+      if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) puff(1100, 0.09, 0.12);
+    }
+    // Phones have no walking keys, so the player keeps a good distance by itself.
+    if (touch) { const want = s / 2 + Math.min(phase === "last" ? 2.4 : TOOLS[tool].range - 1, s * 0.65 + 2.8), k = Math.min(1, dt * 1.5) * (1 - want / (gap || 1)); me.x -= (me.x - home.x) * k; me.z -= (me.z - home.z) * k; }
+    me.addScaledVector(push, dt);
+    push.multiplyScalar(1 - Math.min(1, dt * 3));
+    const edge = s / 2 + 0.95, bx = me.x - home.x, bz = me.z - home.z;
+    if (!hop && Math.abs(bx) < edge && Math.abs(bz) < edge) {
+      if (Math.abs(bx) > Math.abs(bz)) me.x = home.x + Math.sign(bx) * edge;
+      else me.z = home.z + Math.sign(bz || 1) * edge;
+    }
+    const flat = Math.hypot(me.x, me.z);
+    if (flat > YARD) (me.x *= YARD / flat, me.z *= YARD / flat);
+    me.y = EYE + (walk.lengthSq() ? Math.abs(Math.sin(clock * 8.8)) * 0.07 : 0);
+    present.updateMatrixWorld();
+    camera.position.copy(me);
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    if (down && !turning) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
+    rip(dt);
+    helpersWork(dt);
+    ending(dt);
+    talk(dt);
+    idle += dt;
+    if (idle > 14 && ripped && phase === "play") (idle = 0, say("idle"));
+    if (phase === "play" && ripped && !hop && (surprise -= dt) < 0) {
+      const kind = (["hop", "sneeze", "bribe"] as Trick[])[tricks++ % 3];
+      surprise = 90;
+      announce(LINES[kind][Math.floor(Math.random() * LINES[kind].length)]);
+      plan(kind);
+    }
+    if ((saveIn -= dt) < 0) (saveIn = 5, save());
+    shake = Math.max(0, shake - dt * 1.9);
+    camera.rotation.set(pitch + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
+  } else {
+    const a = 0.35 + Math.sin(clock * 0.16) * 0.45;
+    camera.position.set(Math.sin(a) * 25, 2.6 + Math.sin(clock * 0.2) * 0.4, Math.cos(a) * 25);
+    { const wide = innerWidth > 700; camera.lookAt(wide ? -Math.cos(a) * 6 : 0, wide ? 7.4 : 4, wide ? Math.sin(a) * 6 : 0); }
+  }
+  ripping(clamp(speed / 9, 0, 1), TOOLS[tool].id === "saw" ? 600 : pull?.wall.top.kind === "bubble" ? 900 : 1500);
+  if (TOOLS[tool].id === "saw" && live && phase === "play" && Math.floor(clock * 22) !== Math.floor((clock - dt) * 22)) tone(pull ? 96 + speed * 3 : 58, pull ? 80 : 48, 0.06, pull ? 0.06 : 0.025, "sawtooth");
+
+  // The present: breathing, flinching, and a tag that swings on its string.
+  squash = Math.max(0, squash - dt * 2.4);
+  pain = Math.max(0, pain - dt * 1.6);
+  pop = Math.max(0, pop - dt * 3.5);
+  const crouch = soon?.kind === "hop" ? Math.min(1, (1.9 - soon.t) * 1.2) : 0;
+  const wob = Math.sin(squash * 18) * squash * 0.07 + Math.sin(clock * 1.8) * 0.004 - crouch * 0.09;
+  present.scale.set(s * (1 - wob), s * WALL * (1 + wob), s * (1 - wob));
+  present.rotation.z = crouch ? Math.sin(clock * 34) * 0.012 * crouch : speed ? Math.sin(clock * 38) * 0.003 : 0;
+  const seen = live ? me : camera.position, to = Math.round(Math.atan2(seen.x - home.x, seen.z - home.z) / (Math.PI / 2)) * (Math.PI / 2);
+  side += Math.atan2(Math.sin(to - side), Math.cos(to - side)) * Math.min(1, dt * 5);
+  const rim = 0.567 / Math.max(Math.abs(Math.sin(side)), Math.abs(Math.cos(side)));
+  gift.tag.position.set(Math.sin(side) * rim, 0.155, Math.cos(side) * rim);
+  gift.tag.rotation.y = side;
+  gift.tag.scale.setScalar(0.8 + (1 - s / BIG) * 0.65);
+  swingSpeed += (-swing * 42 - swingSpeed * 2.2 + (speed ? Math.sin(clock * 31) * 14 : 0) + Math.sin(clock * 1.4) * 0.35) * dt;
+  if (squash > 0.98) swingSpeed += 3.2 * (Math.random() < 0.5 ? -1 : 1);
+  swing = clamp(swing + swingSpeed * dt, -0.7, 0.7);
+  gift.card.rotation.z = swing;
+  lid(dt);
+  const feel: Mood = pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000) ? "sad" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
+  if (feel !== mood) gift.setMood((mood = feel));
+  walls.forEach((w) => (w.uniforms.uSize.value = s));
+  pool.position.set(home.x, 0.035, home.z);
+  pool.scale.setScalar(s * 2.7 + 2);
+  contact.position.set(home.x, 0.045, home.z);
+  contact.scale.setScalar(s * 1.75 * (1 - home.y * 0.12));
+
+  // Your hand and the tool.
+  models.forEach((g, i) => (g.visible = live && i === tool && !["open", "star", "lit", "wrap", "done"].includes(phase)));
+  const reach = pull ? 0.12 : 0;
+  kick = Math.max(0, kick - dt * 5);
+  grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
+  grip.rotation.x = kick * 0.25;
+  if (tool === 2) (grip.position.x += Math.sin(clock * 90) * (pull ? 0.005 : 0.0012), bar.position.y = Math.sin(clock * 120) * 0.004);
+  if (tool === 5) grip.rotation.z = Math.sin(clock * 40) * kick * 0.5;
+  if (tool === 0) {
+    // Relaxed when resting, two fingers on the paper while pulling.
+    poses[0].visible = !pull;
+    poses[1].visible = !!pull;
+    const tug = pull ? Math.sin(clock * 13) * Math.min(1, speed / 5) : Math.sin(clock * 1.4) * 0.15;
+    bare.rotation.set(0.2 + tug * 0.12, 0.3, 0.34);
+  }
+  const snip = tool === 1 && speed ? Math.abs(Math.sin(clock * 16)) * 0.42 : 0.16;
+  blades.forEach((b, i) => (b.rotation.y = (i ? -1 : 1) * snip));
+  if (tool === 1 && speed && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) puff(3200, 0.035, 0.1);
+  camera.updateMatrixWorld();
+  const hand = grip.getWorldPosition(V());
+  ribbons.forEach((r) => { if (phase === "wrap" && wrapped > 0.1) r.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 4)); if (r.held || (r.age < 20 && r.at.some((p, i) => p.distanceToSquared(r.old[i]) > 1e-5))) r.step(Math.min(dt, 0.033), pull?.point, hand); });
+  sheets.forEach((p) => p.step(dt));
+  stepShots(dt);
+  stepScraps(dt, phase === "wrap" && down ? wrapped : phase === "done" ? 1 : 0);
+  sparks.step(dt);
+
+  const tall = renderer.domElement.height * 0.5 * camera.projectionMatrix.elements[5];
+  world.update(clock, tall, camera.position, treeLight);
+  sparks.set(clock, tall);
+  starGlow.set(clock, tall, star.visible ? 1 : 0, star.scale.x);
+  if ((shadowAt -= dt) < 0) (shadowAt = hop ? 0 : 0.2, renderer.shadowMap.needsUpdate = true);
+  if (live) screen(dt);
+  renderer.render(scene, camera);
+}
+/** The lid hops a little on loud words, and flies off at the end. */
+function lid(_dt: number) {
+  gift.lid.position.set(lidAway * 1.7, 1 + pain * 0.015 + Math.sin(lidAway * Math.PI) * 1.6 - lidAway * 0.98, lidAway * -0.9);
+  gift.lid.rotation.set(0, lidAway * 0.7, lidAway * -0.12);
+}
+
+// ---------------------------------------------------------------- controls
+const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k, pitch = clamp(pitch - dy * k, -1.2, 1.35));
+const lock = () => { try { (canvas.requestPointerLock() as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* The game also works with a free cursor. */ } };
+const touch = matchMedia("(pointer: coarse)").matches;
+/** After a click on a button the mouse goes straight back to the game. */
+function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
+window.addEventListener("wheel", (e) => { if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
+document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; if (!locked) (down = false, letGo()); });
+canvas.addEventListener("pointerdown", (e) => {
+  if (!live) return;
+  // The right button opens the wheel, too.
+  if (e.button === 2) return openWheel();
+  if (wheel.open) return wheel.close(true);
+  if (!locked) point(e);
+  if (!locked && !touch) lock();
+  down = true;
+  // Without a locked mouse, dragging anything but the present turns the view.
+  turning = !locked && phase !== "wrap" && !look();
+  if (!turning && !TOOLS[tool].wait) grab();
+});
+window.addEventListener("pointermove", (e) => {
+  if (!live) return;
+  if (locked && wheel.open) return wheel.move(e.movementX, e.movementY);
+  if (locked) return void turn(e.movementX, e.movementY, 0.0022);
+  point(e);
+  if (down && turning) turn(-e.movementX, -e.movementY, 0.005);
+});
+for (const n of ["pointerup", "pointercancel", "blur"]) window.addEventListener(n, (e) => { if (e instanceof PointerEvent && e.button === 2) wheel.close(true); if (n === "blur") wheel.close(false); down = turning = false; letGo(); if (n === "blur") keys.clear(); });
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("keydown", (e) => {
+  keys.add(e.code);
+  if (live && e.code === "Tab") e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "Tab") openWheel();
+  const n = Number(e.code.replace("Digit", ""));
+  if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
+  if (live && e.code === "KeyE") upgrade();
+  if (live && e.code === "KeyQ") hire();
+  if (e.code === "KeyM") quiet();
+});
+window.addEventListener("keyup", (e) => { keys.delete(e.code); if (e.code === "Tab") wheel.close(true); });
+const volume = $<HTMLInputElement>("#volume input");
+volume.oninput = () => { setVolume(+volume.value); setNarratorVolume(+volume.value); try { localStorage.setItem(`${SAVE}-volume`, volume.value); } catch { /* Private windows cannot save. */ } };
+try { volume.value = localStorage.getItem(`${SAVE}-volume`) ?? "0.6"; } catch { /* Keep the normal volume. */ }
+setVolume(+volume.value);
+setNarratorVolume(+volume.value);
+const quiet = () => { volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
+$("#again").onclick = () => location.reload();
+if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
+hint();
+if (load()) (ripped = true, $("#play").textContent = "Keep ripping", $("#fresh").hidden = false);
+$("#fresh").onclick = () => { store(""); location.reload(); };
+$("#play").onclick = () => {
+  startSound();
+  setMusic(Math.min(6, owned));
+  live = true;
+  document.body.classList.add("live");
+  $("#menu").hidden = true;
+  if (!touch) lock();
+  if (ripped) return void say("idle", true);
+  hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
+  speak(`*${STORY.start}`);
+  waiting.push(LINES.intro[0]);
+};
+
+let last = performance.now(), frames = 0, spent = 0;
+renderer.setAnimationLoop((now) => {
+  // Slow computers get a softer picture instead of a slow game. Long gaps are a hidden tab, not a slow frame.
+  if (now - last < 200) (frames++, spent += now - last);
+  if (frames === 40) {
+    if (spent / frames > 20) renderer.setPixelRatio(Math.max(0.6, renderer.getPixelRatio() * 0.86));
+    frames = spent = 0;
+  }
+  step(clamp((now - last) / 1000, 0.001, 0.05));
+  last = now;
+});
+window.addEventListener("pagehide", () => { if (live) save(); });
+if (import.meta.hot) {
+  // A code change reloads the page. This puts you back where you stood, without the menu.
+  import.meta.hot.on("vite:beforeFullReload", () => { if (live && phase === "play") sessionStorage.setItem("stay", JSON.stringify([me.x, me.z, yaw, pitch, present.position.x, present.position.z])); });
+  const stay = sessionStorage.getItem("stay");
+  sessionStorage.removeItem("stay");
+  if (stay && ripped) {
+    const [x, z, y, p, px, pz] = JSON.parse(stay);
+    me.set(x, EYE, z); yaw = y; pitch = p; present.position.set(px, 0, pz);
+    live = true;
+    document.body.classList.add("live");
+    $("#menu").hidden = true;
+    // The browser allows sound and mouse look only after a click.
+    window.addEventListener("pointerdown", () => { startSound(); setMusic(Math.min(6, owned)); }, { once: true });
+  }
+}
+if (import.meta.env.DEV) Object.assign(window, { G: {
+  step, renderer, choose, trick,
+  press: (x: number, y: number) => (pointer.set(x, y), (down = true), (turning = false), grab()),
+  move: (x: number, y: number) => pointer.set(x, y),
+  release: () => ((down = false), letGo()),
+  look: (y: number, p: number) => ((yaw = y), (pitch = p)),
+  go: (x: number, z: number) => me.set(x, EYE, z),
+  save, upgrade, hire, plan, wheel, openWheel,
+  give: (n: number) => (cash += n),
+  set: (n: number) => (left = n),
+  /** Where the middle of the side facing you is on screen. */
+  target: () => { const d = me.clone().sub(present.position), a = Math.round(Math.atan2(d.x, d.z) / (Math.PI / 2)); return walls[(a + 4) % 4].mesh.getWorldPosition(V()).project(camera).toArray(); },
+  stats: () => ({ phase, left: Math.ceil(left), cash: Math.floor(cash), tool: TOOLS[tool].id, owned, played: +played.toFixed(1), at: present.position.toArray().map((n) => +n.toFixed(1)), depth: walls.map((w) => w.depth), words }),
+} });

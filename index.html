@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <title>Stop Unwrapping Me!</title>
+    <style>
+      :root { --cream: #fff3df; --ink: #3a1a20; --red: #c4281f; --gold: #f4c04a; --night: #1d1636; }
+      * { box-sizing: border-box; margin: 0; }
+      [hidden] { display: none !important; }
+      body { height: 100dvh; overflow: hidden; background: var(--night); color: var(--cream); font-family: Fredoka, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+      #view { position: fixed; inset: 0; display: block; }
+      /* Darker corners, like a camera lens. */
+      #lens { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 52%, #0c061c8c 100%); }
+      button { font: 600 17px Fredoka, sans-serif; color: var(--ink); background: var(--cream); border: 0; border-radius: 14px; cursor: pointer; }
+      button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+      #top { position: fixed; top: 14px; left: 22px; pointer-events: none; text-shadow: 0 3px 0 #2a0f1e, 0 5px 18px #000a; font-weight: 600; }
+      #left { font-size: clamp(40px, 6.2vw, 78px); line-height: 1; font-variant-numeric: tabular-nums; transform-origin: 0 40%; }
+      #top span { font-size: 20px; }
+      #track { width: clamp(150px, 20vw, 250px); height: 9px; margin: 8px 0; border-radius: 9px; background: #1a0c22a6; overflow: hidden; }
+      #whole { height: 100%; border-radius: 9px; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
+      #cash { font-size: 34px; color: var(--gold); font-variant-numeric: tabular-nums; }
+      #volume { position: fixed; right: 16px; top: 16px; display: flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 14px; color: var(--ink); background: var(--cream); border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 8px 0 4px #2a0f1e66; }
+      #volume svg { width: 24px; height: 24px; }
+      #volume input { width: 96px; accent-color: var(--red); cursor: pointer; }
+      #volume input:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+      #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(320px, 82vw); padding: 11px 18px; background: #fffaf0; color: var(--ink); border-radius: 20px; font-size: 21px; line-height: 1.25; font-weight: 600; text-align: center; box-shadow: 0 6px 0 #2a0f1e3d; pointer-events: none; opacity: 0; }
+      #dot { --p: 0%; position: fixed; width: 38px; height: 38px; margin: -19px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 3px, #0007 4px 5px, transparent 6px), conic-gradient(var(--gold) var(--p), #ffffff3d 0); mask: radial-gradient(circle, #000 0 6px, transparent 7px 14px, #000 15px); }
+      #dot.far { filter: grayscale(1) brightness(0.6); }
+      #wheel #hand { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px #0009); pointer-events: none; }
+      #tools { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; gap: 10px; }
+      #tools button { position: relative; width: 108px; padding: 4px 6px 9px; line-height: 1.15; box-shadow: 0 5px 0 #2a0f1e66; white-space: nowrap; }
+      #tools img { display: block; width: 66px; height: 56px; margin: 0 auto; object-fit: contain; }
+      #tools b, #tools small { display: block; font-weight: 600; }
+      #tools small { font-size: 15px; font-weight: 400; }
+      #tools kbd { position: absolute; left: 8px; top: 6px; }
+      #tools .on { background: var(--gold); }
+      #tools .locked { background: #dccbd4; }
+      #tools .locked img { filter: brightness(0.35) saturate(0.4); opacity: 0.75; }
+      #tools .can { background: #86dd7c; animation: nudge 0.6s infinite alternate ease-in-out; }
+      @keyframes nudge { to { transform: translateY(-8px); } }
+      #shop { position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 10px 18px; font-size: 19px; box-shadow: 0 5px 0 #2a0f1e66; }
+      #shop.can { background: #86dd7c; }
+      #wheel { position: fixed; inset: 0; display: grid; place-items: center; background: #150a2899; }
+      #wheel svg:not(#hand) { grid-area: 1 / 1; width: min(66vmin, 450px); overflow: visible; filter: drop-shadow(0 8px 0 #1a080c80); }
+      #wheel g { cursor: pointer; transform-origin: 50% 50%; transition: transform 0.1s; }
+      #wheel path { fill: #fff3df; stroke: #3a1a20; stroke-width: 4; }
+      #wheel .on path { fill: var(--gold); } #wheel .can path { fill: #86dd7c; } #wheel .locked path { fill: #b9a5b4; }
+      #wheel .locked image { opacity: 0.55; }
+      #wheel .aim { transform: scale(1.07); } #wheel .aim path { stroke: #fff; stroke-width: 7; }
+      #wheel text { font: 600 23px Fredoka, sans-serif; fill: var(--ink); text-anchor: middle; pointer-events: none; } #wheel image { pointer-events: none; }
+      #wheel div { grid-area: 1 / 1; display: grid; justify-items: center; align-content: center; gap: 2px; width: min(23.4vmin, 160px); aspect-ratio: 1; padding: 10px; border-radius: 50%; text-align: center; color: var(--ink); background: #fff3df; box-shadow: inset 0 0 0 4px #3a1a20, inset 0 0 0 9px #fff3df, inset 0 0 0 11px var(--red); pointer-events: none; }
+      #wheel b { font-size: 17px; line-height: 1.05; } #wheel small { font-size: 12px; line-height: 1.2; max-width: 11.5em; }
+      #wheel em { margin-top: 3px; padding: 2px 12px 3px; border-radius: 9px; font-style: normal; font-weight: 600; font-size: 14px; background: #e6d6cc; } #wheel em.can { background: #86dd7c; } #wheel em.on { background: var(--gold); }
+      #wheel i { display: flex; gap: 4px; } #wheel :is(u, s) { width: 11px; height: 6px; border-radius: 6px; background: var(--red); } #wheel s { background: #3a1a2033; }
+      #story { position: fixed; left: 50%; bottom: 200px; translate: -50% 0; width: max-content; max-width: min(620px, 90vw); font-size: 25px; line-height: 1.3; font-weight: 600; text-align: center; text-wrap: balance; color: #ffe9b8; text-shadow: 0 2px 0 #2a0f1e, 0 3px 16px #000; pointer-events: none; opacity: 0; transition: opacity 0.35s; }
+      #tip { position: fixed; left: 50%; bottom: 142px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 8px; border-radius: 14px; font-size: 21px; font-weight: 600; color: var(--ink); background: #86dd7c; box-shadow: 0 4px 0 #2a0f1e66; pointer-events: none; white-space: nowrap; }
+      #tip:not(:has(kbd)) { padding-left: 18px; background: #fff3df; }
+      kbd { min-width: 30px; padding: 2px 8px 3px; border-radius: 8px; font: 600 18px Fredoka, sans-serif; text-align: center; color: #fff; background: #3a1a20; box-shadow: 0 3px 0 #1a080c; }
+      #tools kbd { min-width: 26px; padding: 1px 6px 2px; font-size: 16px; color: #fff; left: 7px; top: 7px; }
+      #hint { position: fixed; left: 50%; bottom: 146px; translate: -50% 0; width: max-content; max-width: 92vw; background: #1a0c22d9; padding: 9px 18px; border-radius: 12px; font-size: 20px; text-align: center; pointer-events: none; }
+      #toast { position: fixed; left: 0; right: 0; top: 55%; text-align: center; font-size: clamp(30px, 5vw, 58px); font-weight: 600; color: var(--gold); text-shadow: 0 4px 0 #5a1016, 0 6px 22px #000a; pointer-events: none; opacity: 0; }
+      .float { position: fixed; left: 50%; top: 42%; font-size: 36px; font-weight: 600; line-height: 1; text-align: center; color: #ffdf80; text-shadow: 0 3px 0 #5a1016, 0 4px 14px #000a; pointer-events: none; }
+      .float small { display: block; font-size: 17px; color: var(--cream); }
+      #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; width: max(40vw, 340px); padding: 20px; font-size: 20px; line-height: 1.35; text-align: center; }
+      /* The shade is wider than the column, so the present stays clear on the right. */
+      #menu::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, #150a28d9, #150a2880 36%, transparent 60%); }
+      h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      #logo { width: min(460px, 100%, 56vh); overflow: visible; font: 600 100px Fredoka, sans-serif; text-anchor: middle; stroke-linejoin: round; flex: none; }
+      #menu > p { max-width: 19em; text-wrap: balance; text-shadow: 0 2px 0 #2a0f1e, 0 2px 12px #000; }
+      #play, #again { color: var(--ink); background: linear-gradient(#ffd56e, var(--gold)); font-size: 34px; line-height: 1.2; padding: 14px 56px; border-radius: 20px; box-shadow: inset 0 4px 0 #ffeab0, 0 9px 0 #9c6312, 0 16px 24px #0007; }
+      :is(#play, #again):active { translate: 0 7px; box-shadow: inset 0 4px 0 #ffeab0, 0 2px 0 #9c6312, 0 6px 12px #0007; }
+      .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 4px; }
+      #howto, #fresh, #close { padding: 8px 18px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 8px 0 4px #2a0f1e80; }
+      :is(#howto, #fresh, #close):active { translate: 0 3px; box-shadow: 0 0 0 4px var(--cream), 0 5px 0 4px #2a0f1e80; }
+      :is(#howto, #fresh, #close, #again):focus-visible { outline-offset: 8px; }
+      .tag { text-wrap: balance; }
+      dialog { margin: auto; padding: 40px 14px 18px; border: 0; background: none; color: var(--ink); max-width: 100vw; max-height: 100dvh; text-align: center; }
+      dialog::backdrop { background: #150a28b3; }
+      /* The present's paper gift tag: cream, red stitching, a hole with string. */
+      .tag { position: relative; width: min(400px, 90vw); padding: 56px 30px 30px; background: var(--cream); color: var(--ink); border-radius: 64px 64px 22px 22px; box-shadow: 0 10px 0 #2a0f1e80; }
+      .tag::before { content: ""; position: absolute; inset: 9px; border: 2px dashed var(--red); border-radius: 56px 56px 15px 15px; pointer-events: none; }
+      .tag > svg { position: absolute; left: 50%; top: -38px; width: 90px; height: 76px; margin-left: -45px; overflow: visible; }
+      .tag h2 { font-size: 34px; line-height: 1.15; color: var(--red); }
+      .tag button:focus-visible { outline-color: var(--red); }
+      .tag ul { list-style: none; padding: 0; margin: 14px 0; text-align: left; }
+      .tag li { display: flex; gap: 12px; align-items: baseline; padding: 4px 0; }
+      .tag li b { flex: none; width: 7.2em; text-align: right; color: var(--red); }
+      #how { font-size: 16px; line-height: 1.4; margin: 12px 0 18px; text-wrap: balance; }
+      @media (pointer: coarse) { .tag ul { display: none; } }
+      #end { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; overflow: auto; padding-top: 30px; text-align: center; font-size: 22px; line-height: 1.5; background: #150a2866; }
+      #end h2 { font-size: clamp(32px, 5vw, 46px); margin-bottom: 10px; }
+      #time { display: block; font-size: 62px; font-weight: 600; line-height: 1.15; }
+      #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
+      body:not(.live) :is(#top, #tools, #shop, #story, #tip, #hint, #dot, #bubble, #toast) { visibility: hidden; }
+      @media (max-width: 700px) {
+        #top { left: 14px; } #cash { font-size: 27px; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
+        #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #volume input { width: 72px; } #volume { right: 12px; top: 12px; }
+        #tools { gap: 6px; } #tools button { width: 78px; font-size: 14px; } #tools small { font-size: 13px; } #tools img { width: 50px; height: 42px; } #tools kbd { display: none; }
+        #hint { bottom: 196px; font-size: 17px; } #story { bottom: 250px; font-size: 20px; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
+      }
+      @media (prefers-reduced-motion: reduce) { #tools .can { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="lens"></div>
+    <div id="top"><div id="left">1,000,000</div><span>layers left</span><div id="track"><div id="whole"></div></div><div id="cash">$0</div></div>
+    <div id="toast"></div>
+    <div id="bubble" role="status"></div>
+    <div id="dot" style="display: none"></div>
+    <div id="hint"></div>
+    <div id="tools"></div>
+    <div id="tip" style="display: none"></div>
+    <div id="story" role="status"></div>
+    <button id="shop"><kbd>Tab</kbd>Wheel</button>
+    <div id="wheel" hidden><div></div><svg id="hand" viewBox="0 0 34 34"><path d="M3 2v25l7-6 5 11 6-3-5-10h10z" style="fill:#fff;stroke:#2a0f1e;stroke-width:2.5;stroke-linejoin:round"/></svg></div>
+    <div id="menu">
+      <h1>Stop Unwrapping Me!</h1>
+      <svg id="logo" viewBox="0 0 440 340" aria-hidden="true">
+        <defs>
+          <text id="w1" x="220" y="100" font-size="104" textLength="270" lengthAdjust="spacingAndGlyphs" transform="rotate(-4 220 70)">STOP</text>
+          <text id="w2" x="220" y="197" font-size="62" textLength="362" lengthAdjust="spacingAndGlyphs" transform="rotate(2.5 220 175)">UNWRAPPING</text>
+          <text id="w3" x="220" y="314" font-size="120" textLength="220" lengthAdjust="spacingAndGlyphs" transform="rotate(-3 220 272)">ME!</text>
+          <!-- Snow keeps only the top of each line, with a lumpy lower edge. -->
+          <clipPath id="s1"><path transform="rotate(-4 220 70)" d="M40 0H400V39q-18 14-36 2t-36 3q-18 12-36-1t-36 4q-18 9-36-4t-36 2q-18 14-36 0t-36 1q-18 9-36-3t-36 1z" /></clipPath>
+          <clipPath id="s2"><path transform="rotate(2.5 220 175)" d="M0 100H440V159q-20 8-40 1t-40 2q-20 7-40-2t-40 2q-20 6-40-2t-40 1q-20 8-40 0t-40 1q-20 5-40-2t-40 1q-20 6-40-1t-40 0z" /></clipPath>
+          <clipPath id="s3"><path transform="rotate(-3 220 272)" d="M60 200H380V243q-16 15-32 2t-32 4q-16 12-32-2t-32 4q-16 9-32-4t-32 2q-16 16-32 0t-32 2q-16 9-32-3t-32 1z" /></clipPath>
+          <pattern id="wrap" width="30" height="26" patternUnits="userSpaceOnUse">
+            <rect width="30" height="26" fill="#9c1b17" />
+            <path d="M8 3l1.5 3.5 3.8.3-2.9 2.4.9 3.7L8 11l-3.3 1.9.9-3.7-2.9-2.4 3.8-.3zM23 14l4 6h-8zM22 20h2v3h-2z" fill="none" stroke="#f4c04a" stroke-width="1" />
+          </pattern>
+        </defs>
+        <g transform="rotate(2.5 220 175)">
+          <path d="M14 141l15 5 9-8 17 6 370-6-9 12 14 9-13 10 12 11-10 9 6 12-17-4-11 9-18-6-359 5 8-12-15-8 13-11-14-10 12-10z" fill="#fff3df" />
+          <path d="M22 148l33 2 366-5-6 8 10 9-12 10 10 11-12 9 3 6-10-2-12 6-18-5-355 5 6-9-12-9 12-10-12-10z" fill="url(#wrap)" />
+        </g>
+        <g fill="#5a1016" stroke="#5a1016" stroke-width="24" transform="translate(0 5)"><use href="#w1" /><use href="#w2" /><use href="#w3" /></g>
+        <g fill="#c4281f" stroke="#c4281f" stroke-width="14"><use href="#w1" /><use href="#w2" /><use href="#w3" /></g>
+        <g fill="#fff3df"><use href="#w1" /><use href="#w2" /><use href="#w3" /></g>
+        <g fill="#fff" stroke="#fff" stroke-width="5"><g clip-path="url(#s1)"><use href="#w1" y="-2" /></g><g clip-path="url(#s2)"><use href="#w2" y="-2" /></g><g clip-path="url(#s3)"><use href="#w3" y="-2" /></g></g>
+      </svg>
+      <p>One present. A million layers. It has asked you very nicely to go home.</p>
+      <button id="play">Unwrap it</button>
+      <div class="row"><button id="howto">How to play</button><button id="fresh" hidden>Start over</button></div>
+      <dialog id="card" aria-labelledby="cardtitle">
+        <div class="tag">
+          <svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
+          <h2 id="cardtitle">How to play</h2>
+          <ul>
+            <li><b>Hold, drag</b>to rip</li>
+            <li><b>WASD</b>to walk</li>
+            <li><b>1 to 6</b>to change tool</li>
+            <li><b>E</b>to make a tool stronger</li>
+            <li><b>Q</b>to hire a helper</li>
+            <li><b>Tab</b>hold it for the wheel: tools, helpers, everything</li>
+            <li><b>M</b>for sound</li>
+          </ul>
+          <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself.</p>
+          <form method="dialog"><button id="close">Close</button></form>
+        </div>
+      </dialog>
+    </div>
+    <div id="end" hidden>
+      <div class="tag">
+        <svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
+        <h2>Merry Christmas!</h2>You ripped a million layers in<span id="time"></span>and then wrapped them all back up.<br /><button id="again">Unwrap it again</button>
+      </div>
+    </div>
+    <label id="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M16.5 8.5q3 3.500 0 7M19.500 5.500q5 6.500 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Volume" /></label>
+    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/menu.ts"></script>
+  </body>
+</html>
