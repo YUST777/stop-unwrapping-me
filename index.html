@@ -21,8 +21,10 @@
       #top small { font-size: 20px; font-weight: 400; margin-left: 9px; opacity: 0.8; }
       #count { display: flex; align-items: baseline; }
       #money { display: flex; align-items: baseline; gap: 9px; margin-top: 9px; } #cash { font-size: 40px; color: var(--gold); } #gain { font-size: 22px; color: #a9ec9c; }
+      #pace { margin-top: 7px; font-size: 22px; color: #a9ec9c; }
       #boost { display: grid; gap: 7px; margin-top: 13px; } #boost b { font-size: 19px; font-weight: 600; } #boost .clot { color: #ff9a8c; } #boost :is(.frenzy, .power) { color: #a9ec9c; }
-      #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 44vw); pointer-events: none; text-align: center; }
+      #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 100vw - 700px); pointer-events: none; text-align: center; }
+      @media (max-width: 1060px) { #mid { top: var(--under); width: min(460px, 92vw); } }
       #boss { width: 100%; padding: 8px 14px 11px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
       #boss div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
       #line { max-width: 100%; padding: 6px 14px 7px; border-radius: 12px; background: #1d1230c7; line-height: 1.25; opacity: 0; transition: opacity 0.25s; text-wrap: balance; } #line b { display: block; font-size: 18px; font-weight: 600; color: var(--gold); } #line b:empty { display: none; } #line span { font-size: 16px; }
@@ -87,8 +89,8 @@
       #cards i { position: absolute; right: 9px; top: 6px; font-style: normal; font-size: 16px; line-height: 1; opacity: 0.6; }
       #cards .can { cursor: pointer; background: #fffaf1; box-shadow: inset 0 0 0 2px #58a869; } #cards .can:hover { background: #e9f7e4; } #cards .can:active { translate: 0 2px; } #cards .best.can { background: #d9f2d2; }
       #cards .locked { background: none; box-shadow: inset 0 0 0 2px #efdcc4; } #cards .locked :is(b, em) { opacity: 0.65; } #cards .locked:not([data-id^="full"]) img { filter: brightness(0) opacity(0.28); }
-      body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(528px, 94vw) - 62px) / 2); } body.shopping #mid { left: calc((100vw - 290px) / 2); width: min(420px, 100vw - 910px); } body.shopping :is(#trophies, #gear, #tip) { display: none !important; }
-      @media (max-width: 1240px) { body.shopping #tools { display: none !important; } } @media (max-width: 1080px) { body.shopping #mid { top: 130px; left: calc((100vw - 590px) / 2); width: calc(100vw - 618px); } }
+      body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(528px, 94vw) - 62px) / 2); } body.shopping #mid { left: calc((100vw - 245px) / 2); width: min(420px, 100vw - 955px); } body.shopping :is(#trophies, #gear, #tip) { display: none !important; }
+      @media (max-width: 1240px) { body.shopping #tools { display: none !important; } } @media (max-width: 1240px) { body.shopping #mid { top: var(--under); left: calc((100vw - 590px) / 2); width: min(420px, 100vw - 618px); } } @media (max-width: 860px) { body.shopping #mid { display: none; } }
       @media (max-height: 620px) { #panel { gap: 7px; padding: 10px 12px; } #best { grid-template-columns: 52px 1fr auto; padding-block: 5px; } #best img { width: 52px; height: 46px; } #best em { display: none; } #panel nav img { display: none; } #panel nav button { padding: 7px 0; } #cards img { height: 36px; } #cards b { font-size: 14px; } }
       /* The end is a show: words move to the bottom, like in a film. */
       body.finale #mid { top: auto; bottom: 74px; } body.finale #bubble { left: 50%; top: auto; bottom: 74px; transform: none !important; translate: -50% 0; max-width: min(560px, 90vw); } body.finale #bubble { transition-delay: 0.25s; } body.finale #tip { bottom: 24px; }
@@ -128,8 +130,8 @@
       #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
       body:not(.live) :is(#dock, #top, #mid, #tools, #shop, #trophies, #tip, #dot, #bubble) { visibility: hidden; }
       @media (max-width: 700px) {
-        body.shopping #mid { left: 50%; width: 92vw; } #shop { width: 52px; padding: 8px 0; font-size: 14px; } #shop kbd { display: none; } #dock { padding: 8px 6px 8px 0; } #panel { padding: 10px; } #best { grid-template-columns: 48px 1fr auto; } #best img { width: 48px; } #best b { font-size: 17px; } #best strong { font-size: 16px; padding: 6px 10px; } #cards button { grid-template-columns: 32px 1fr; padding: 4px 6px; } #cards img { width: 32px; } #cards em { font-size: 11px; } #cards strong { font-size: 12px; padding: 2px 6px; } #cards b { font-size: 13px; }
-        #top { left: 10px; top: 10px; } #left { font-size: 38px; } #cash { font-size: 27px; } #mid { top: 150px; width: 92vw; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
+        #shop { width: 52px; padding: 8px 0; font-size: 14px; } #shop kbd { display: none; } #dock { padding: 8px 6px 8px 0; } #panel { padding: 10px; } #best { grid-template-columns: 48px 1fr auto; } #best img { width: 48px; } #best b { font-size: 17px; } #best strong { font-size: 16px; padding: 6px 10px; } #cards button { grid-template-columns: 32px 1fr; padding: 4px 6px; } #cards img { width: 32px; } #cards em { font-size: 11px; } #cards strong { font-size: 12px; padding: 2px 6px; } #cards b { font-size: 13px; }
+        #top { left: 10px; top: 10px; } #left { font-size: 38px; } #cash { font-size: 27px; } #pace { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
         #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #gear { right: 12px; top: 12px; } #gear span { display: none; } #gear { padding: 0 10px; }
         #tools { gap: 4px; max-width: 98vw; } #tools button { width: 40px; height: 48px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 74px; height: 66px; } #tools .on img { width: 46px; height: 42px; } #tools :is(.locked, .can) { width: 60px; } #tools kbd { display: none; } #tip { font-size: 15px; bottom: 92px; }
         #trophies { right: 12px; bottom: 128px; font-size: 14px; } #trophies kbd { display: none; }
@@ -138,7 +140,7 @@
   </head>
   <body>
     <div id="lens"></div>
-    <div id="top"><div id="count"><div id="left">1,000,000</div><small>layers</small></div><div id="money"><div id="cash">$0</div><div id="gain"></div></div><div id="boost"></div></div>
+    <div id="top"><div id="count"><div id="left">1,000,000</div><small>layers</small></div><div id="money"><div id="cash">$0</div><div id="gain"></div></div><div id="pace"></div><div id="boost"></div></div>
     <div id="mid"><div id="boss" hidden><p><b></b><span></span></p><div><i></i></div></div><div id="line" role="status"><b></b><span></span></div></div>
     <div id="bubble" role="status"></div>
     <div id="dot" style="display: none"></div>

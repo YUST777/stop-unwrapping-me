@@ -347,6 +347,8 @@ let own: Mine = fresh();
 const using = (i = tool) => { const t = upgraded(TOOLS[i], levels[i], size()), k = stronger(own) * gifted(gifts, 3) * (boosts.power > 0 ? 2 : 1); return { ...t, power: t.power * k, each: t.each * k, width: t.width * (boosts.frenzy > 0 ? 2.5 : 1) }; };
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
+/** Money per second on the screen: like income, but it follows the last seconds. */
+let pace = 0, paceAt = 0;
 const goal = () => prizeGoal(income);
 let yaw = 0, pitch = 0.2;
 const me = V(0, EYE, BIG / 2 + 7.4), push = V();
@@ -872,6 +874,8 @@ function messages(dt: number) {
   const g = $("#gain"), text = gainAge < 1.6 && gain >= 1 ? `+${dollars(Math.round(gain))}` : "";
   if (g.textContent !== text) g.textContent = text;
 }
+// On small screens the messages sit under your numbers, however tall those are.
+new ResizeObserver(() => document.body.style.setProperty("--under", `${$("#top").offsetTop + $("#top").offsetHeight + 12}px`)).observe($("#top"));
 let hinted = "";
 function hint(text = "") { hinted = text; }
 function choose(i: number) {
@@ -919,7 +923,7 @@ const best = () => (advice && cash >= advice.price ? advice : undefined);
 function lookAgain() {
   items = stock((own = mine()));
   advice = pick(items, cash, owned);
-  panel.update(items, cash, perSecond(own), advice && { it: advice, wait: Math.max(0, (advice.price - cash) / Math.max(0.01, income)) });
+  panel.update(items, cash, pace, advice && { it: advice, wait: Math.max(0, (advice.price - cash) / Math.max(0.01, income)) });
   const can = !!TOOLS[owned] && cash >= TOOLS[owned].price;
   if (can && !couldTool) panel.nudge();
   couldTool = can;
@@ -988,7 +992,7 @@ function load() {
     train.forEach((_, i) => (train[i] = Number(s.train?.[i]) || 0));
     stands.forEach((_, i) => (stands[i] = Number(s.stands?.[i]) || 0));
     if (Array.isArray(s.ups)) s.ups.forEach((id: string) => ups.add(id));
-    income = Number(s.income) || 0;
+    pace = income = Number(s.income) || 0;
     if (!s.stands) cash = shownCash = Math.max(cash, Math.round(backPay(TOTAL - left)));
     santaLevel = Math.min(SANTA, Number(s.santaLevel) || 0); gifts = GIFTS.map((_, i) => Number(s.gifts?.[i]) || 0); calm = Number(s.calm) || 0; bossIn = Number(s.bossIn) || BOSS.every;
     HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
@@ -1663,6 +1667,8 @@ function screen(dt: number) {
   if (text !== before || !$("#left").textContent) $("#left").textContent = text;
   $("#left").style.transform = `scale(${1 + pop * 0.07})`;
   $("#cash").textContent = dollars(shownCash + 0.01);
+  // Twice a second, so you can read it.
+  if (clock < paceAt - 1 || clock > paceAt) (paceAt = clock + 0.5, $("#pace").textContent = `+${dollars(pace)}/s`);
   const next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / TOOLS[owned].price) * 50) / 50 : 0;
@@ -1717,6 +1723,7 @@ function step(dt: number) {
     cash += got;
     counts.money += got;
     flow += got;
+    pace += (flow / dt - pace) * Math.min(1, dt / 6);
     income += (flow / dt - income) * Math.min(1, dt / 40);
     flow = 0;
   }
