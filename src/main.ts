@@ -1892,8 +1892,20 @@ function lid(_dt: number) {
 
 // ---------------------------------------------------------------- controls
 const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k, pitch = clamp(pitch - dy * k, -1.2, 1.35));
-const lock = () => { try { (canvas.requestPointerLock() as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* The game also works with a free cursor. */ } };
+let sensitivity = 1, lastMove = 0;
+const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
+/** Browsers sometimes report one huge jump out of nowhere. A real fast move speeds up first. */
+function mouseLook(dx: number, dy: number) {
+  const move = Math.hypot(dx, dy), jump = move > 500 && lastMove < 100;
+  lastMove = move;
+  if (!jump) turn(dx, dy, 0.0014);
+}
+/** Asks for the mouse without the speed-up of the system, so the same hand move always turns the same. Not every browser can do that. */
+const lock = (raw = true) => {
+  try {
+    (canvas.requestPointerLock(raw ? { unadjustedMovement: true } : undefined) as Promise<void> | undefined)?.catch?.((e: DOMException) => { if (raw && e.name === "NotSupportedError") lock(false); });
+  } catch { /* The game also works with a free cursor. */ }
+};
 const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
@@ -1916,7 +1928,7 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
-  if (locked) return void turn(e.movementX, e.movementY, 0.0022);
+  if (locked) return void mouseLook(e.movementX, e.movementY);
   point(e);
   if (down && turning) turn(-e.movementX, -e.movementY, 0.005);
 });
@@ -1940,12 +1952,17 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM") quiet();
 });
 window.addEventListener("keyup", (e) => { keys.delete(e.code); });
-const volume = $<HTMLInputElement>("#volume input");
-volume.oninput = () => { $("#volume output").textContent = `${Math.round(+volume.value * 100)}%`; setVolume(+volume.value); setNarratorVolume(+volume.value); try { localStorage.setItem(`${SAVE}-volume`, volume.value); } catch { /* Private windows cannot save. */ } };
-try { volume.value = localStorage.getItem(`${SAVE}-volume`) ?? "0.6"; } catch { /* Keep the normal volume. */ }
-setVolume(+volume.value);
-setNarratorVolume(+volume.value);
-$("#volume output").textContent = `${Math.round(+volume.value * 100)}%`;
+/** A slider in the settings: it shows its value, saves it and uses it at once. */
+function slider(name: string, use: (v: number) => void) {
+  const input = $<HTMLInputElement>(`#${name} input`), key = `${SAVE}-${name}`;
+  const set = () => { $(`#${name} output`).textContent = `${Math.round(+input.value * 100)}%`; use(+input.value); };
+  try { input.value = localStorage.getItem(key) ?? input.value; } catch { /* Keep the normal value. */ }
+  input.oninput = () => { set(); try { localStorage.setItem(key, input.value); } catch { /* Private windows cannot save. */ } };
+  set();
+  return input;
+}
+const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
+slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
 if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
@@ -2003,6 +2020,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   move: (x: number, y: number) => pointer.set(x, y),
   release: () => ((down = false), letGo()),
   look: (y: number, p: number) => ((yaw = y), (pitch = p)),
+  view: () => [yaw, pitch],
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, buy, plan, panel, openShop, shop: () => items, rate: () => ({ income, garden: perSecond(own), hard: tough(TOTAL - left), power: using().power }),
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
