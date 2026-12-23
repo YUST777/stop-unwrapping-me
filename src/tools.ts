@@ -1,11 +1,9 @@
 import * as THREE from "three";
-import { CUP, type P, PINCH, type Pose, RELAXED, TRIGGER, WRAP, cone, handShape, melt, skin } from "./hand";
+import { CUP, type P, type Pose, RELAXED, TRIGGER, WRAP, cone, melt, riggedHand, skin } from "./hand";
 import { TRAIN, ball, cone as spike, join, painted, part, ring, soft, softDisc, tube, woolly } from "./world";
 
 const RED = "#c4281f", STEEL = "#cfd6e4", DARK = "#2d2833";
 const solid = (g: THREE.BufferGeometry, rough = 0.6) => new THREE.Mesh(g, painted(rough));
-const shapes = new Map<Pose, THREE.BufferGeometry>();
-const glove = (pose: Pose) => { if (!shapes.has(pose)) shapes.set(pose, handShape(pose)); return solid(shapes.get(pose)!, 0.85); };
 /** A thick roll of white fur, made of many small tufts that hang a little to the hand. */
 const fur = () => {
   const roll = part(new THREE.TorusGeometry(0.047, 0.021, 10, 36), "#e2d8d6", [0, 0, 0], 1, [0, 0, 0], 0.1), tuft = new THREE.ConeGeometry(0.0085, 0.021, 5, 1, true).translate(0, 0.006, 0), up = new THREE.Vector3(0, 1, 0), out = new THREE.Vector3(), at = new THREE.Object3D(), hair: THREE.BufferGeometry[] = [];
@@ -90,10 +88,12 @@ function clothes() {
   const jingle = join(bell, part(new THREE.TorusGeometry(0.0145, 0.0016, 6, 24), "#c98419", [0.034, 0.05, 0.088], 1, [0.9, 0.5, 0], 0), part(ball, "#3a2208", [0.0385, 0.0612, 0.0935], [0.0045, 0.0022, 0.0022], [0, 0, -0.5], 0));
   return (sewn = { wool: new THREE.MeshStandardMaterial({ map: wool, bumpMap: wool, bumpScale: 1.6, roughness: 0.95 }), band: new THREE.MeshStandardMaterial({ map: band, bumpMap: band, bumpScale: 1.2, roughness: 0.8 }), trim: join(trim, jingle), sleeve, ring, strap });
 }
-/** One right hand in a cream leather glove and a knitted sleeve. It can hold several poses, and the first one shows. */
-function hand(x: number, y: number, z: number, ...poses: Pose[]) {
+/** One right hand in a cream leather glove and a knitted sleeve. `userData.pose` moves its fingers. */
+function hand(x: number, y: number, z: number, pose: Pose) {
   const g = new THREE.Group(), arm = new THREE.Group();
-  poses.forEach((pose, i) => { const m = glove(pose); m.name = "pose"; m.visible = !i; g.add(m); });
+  const glove = riggedHand(pose, painted(0.85));
+  g.userData = { base: pose, pose: glove.userData.pose };
+  g.add(glove);
   arm.name = "arm";
   const c = clothes();
   arm.add(solid(c.trim, 0.8), new THREE.Mesh(c.sleeve, c.wool), new THREE.Mesh(c.ring, c.band));
@@ -283,7 +283,7 @@ export function holding(pose: Pose, at: At, fat: number, wrist: At, back: At, ar
   b.addScaledVector(w, -b.dot(w)).normalize();
   // A left hand is the right hand in a mirror.
   const x = b.clone().cross(w).multiplyScalar(left ? -1 : 1);
-  new THREE.Matrix4().makeBasis(x, b, w).scale(new THREE.Vector3(1.75, 1.75, 1.75)).setPosition(new THREE.Vector3(...at).addScaledVector(b, fat + 0.022).addScaledVector(w, -0.035)).decompose(h.position, h.quaternion, h.scale);
+  new THREE.Matrix4().makeBasis(x, b, w).scale(new THREE.Vector3(1.75, 1.75, 1.75)).setPosition(new THREE.Vector3(...at).addScaledVector(b, fat + 0.027).addScaledVector(w, -0.035)).decompose(h.position, h.quaternion, h.scale);
   h.name = "hand";
   h.children.find((c) => c.name === "arm")!.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(v.dot(x), v.dot(b), v.dot(w)));
   return h;
@@ -488,7 +488,7 @@ export function dropBox() {
   return g;
 }
 /** What you hold. Moving parts are named so the game can animate them. */
-export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED, PINCH)), scissors(), chainsaw(), caneInHand(), carrotGun(), snowCannon(), launcher(), trainInHand(), santaBell()];
+export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED)), scissors(), chainsaw(), caneInHand(), carrotGun(), snowCannon(), launcher(), trainInHand(), santaBell()];
 /** A round golden cookie with icing and sweets on both sides. The red one is for the angry time. */
 export function goldenCookie(red = false) {
   const g = new THREE.Group(), cookie = solid(join(

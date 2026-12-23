@@ -9,6 +9,7 @@ import { BACK, type Life, remark } from "./remarks";
 import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
 import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, LEVELS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, bossHit, cocoaPrice, cookiePrize, gifted, goalPrice, hirePrice, layersFor, moveTools, redPrize, santaPrice, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
+import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
@@ -229,7 +230,28 @@ camera.add(grip);
 grip.scale.setScalar(0.78);
 grip.add(...models);
 const named = (id: string, name: string) => models[TOOLS.findIndex((t) => t.id === id)].children.filter((c) => c.name === name);
-const bare = models[0].children[0], poses = bare.children.filter((c) => c.name === "pose");
+const bare = models[0].children[0], hands = models.map((m) => { const found: THREE.Object3D[] = []; m.traverse((o) => { if (o.userData.base) found.push(o); }); return found; });
+/** How far the bare hand is closed on the paper, and how far it is on the kitten. */
+let pinch = 0, scratch = 0;
+/** The fingers are never still: they breathe, tap now and then, squeeze when a tool works, and let go of what you throw. */
+function moveFingers(dt: number, snip: number) {
+  pinch += ((pull ? 1 : 0) - pinch) * Math.min(1, dt * 14);
+  scratch += ((kneel > 0.5 ? 1 : 0) - scratch) * Math.min(1, dt * 8);
+  const id = TOOLS[tool].id, bareHand = tool === 0, calm = 1 - Math.max(pinch, scratch);
+  hands[tool].forEach((h, side) => {
+    const base: Pose = h.userData.base, beat = clock * 1.25 + side * 1.7, tap = (clock + side * 4) % 9;
+    const thrown = id === "cane" ? clamp(wait / 0.45, 0, 1) : 0, work = Math.max(kick, pull ? 0.5 + Math.sin(clock * 21) * 0.5 : 0);
+    const to = bareHand ? (scratch > 0.01 ? between(RELAXED, CUP, scratch) : between(RELAXED, PINCH, pinch)) : between(base, RELAXED, Math.min(1, thrown * 1.6));
+    h.userData.pose(between(to, to, 0, (f, j) => {
+      const breath = Math.sin(beat - f * 0.75 - j * 0.4) * (bareHand ? 6 * calm : 1.8);
+      // One after the other the fingers lift and come down again.
+      const lift = Math.max(0, Math.sin(clamp((tap - 7 - (3 - f) * 0.16) / 0.55, 0, 1) * Math.PI)) * (bareHand ? 24 * calm : side || base !== TRIGGER ? 13 : 4) * (j === 2 ? 0.4 : 1);
+      const rub = bareHand ? Math.sin(clock * 13 + f * 0.5) * 7 * pinch * (j ? 1 : 0.4) + Math.sin(clock * 9 + f * 0.9) * 13 * scratch * (j ? 1 : 0.5) : 0;
+      const trigger = base === TRIGGER && !f ? kick * 20 : 0, grab = !bareHand && !thrown ? work * 4 : 0, cut = id === "scissors" ? (0.16 - snip) * 26 : 0;
+      return breath - lift + rub + trigger + grab + cut;
+    }));
+  });
+}
 const blades = named("scissors", "blade"), bar = named("saw", "bar")[0] as THREE.Mesh, chain = named("saw", "chain")[0], fume = named("saw", "smoke")[0] as THREE.InstancedMesh;
 const carrot = named("deer", "carrot")[0], horns = named("deer", "horns")[0], nose = named("deer", "nose")[0] as THREE.Mesh, halo = named("deer", "halo")[0] as THREE.Sprite;
 const nextRocket = named("rocket", "tip")[0], fuse = named("rocket", "spark")[0] as THREE.InstancedMesh, hot = named("rocket", "hot")[0], backfire = named("rocket", "smoke")[0] as THREE.InstancedMesh, clapper = named("sleigh", "clapper")[0], candy = named("cane", "cane")[0], snowLoad = named("snow", "snow")[0], toy = named("train", "toy")[0];
@@ -1776,14 +1798,12 @@ function step(dt: number) {
     grip.rotation.set(-0.5 * kneel, 0.25 * kneel, s * 0.12 * kneel);
   }
   if (tool === 0) {
-    // Relaxed when resting, two fingers on the paper while pulling.
-    poses[0].visible = !pull;
-    poses[1].visible = !!pull;
     const tug = pull ? Math.sin(clock * 13) * Math.min(1, speed / 5) : Math.sin(clock * 1.4) * 0.15;
     bare.rotation.set(0.2 + tug * 0.12, 0.3, 0.34);
   }
   const snip = tool === 1 && speed ? Math.abs(Math.sin(clock * 16)) * 0.42 : 0.16;
   blades.forEach((b, i) => (b.rotation.y = (i ? -1 : 1) * snip));
+  if (models[tool].visible) moveFingers(dt, snip);
   if (tool === 1 && speed && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) puff(3200, 0.035, 0.1);
   camera.updateMatrixWorld();
   const hand = grip.getWorldPosition(V());

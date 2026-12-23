@@ -14,11 +14,13 @@ export const TRIGGER: Pose = { fingers: [[28, 44, 30], ...WRAP.fingers.slice(1)]
 /** An open hand that carries something from below. */
 export const CUP: Pose = { fingers: [[30, 38, 24], [32, 40, 26], [34, 40, 26], [36, 40, 26]], thumb: [[-0.018, -0.004, 0.068], [-0.05, -0.016, 0.044], [-0.066, -0.036, 0.022], [-0.07, -0.056, 0.002]] };
 
-const KNUCKLES: P[] = [[-0.036, 0.004, 0.002], [-0.012, 0.008, -0.004], [0.012, 0.006, 0.001], [0.034, 0, 0.012]];
-const LENGTHS: P[] = [[0.043, 0.027, 0.021], [0.048, 0.031, 0.022], [0.044, 0.029, 0.022], [0.034, 0.022, 0.02]];
-const RADIUS = [0.0118, 0.012, 0.0115, 0.0104];
+/** The hand is built once in this half closed pose, so no joint has to turn far from it. */
+const BUILT: Pose = { fingers: [[32, 36, 24], [34, 38, 26], [36, 40, 26], [36, 40, 26]], thumb: [[-0.018, -0.004, 0.068], [-0.055, -0.014, 0.042], [-0.085, -0.024, 0.026], [-0.11, -0.031, 0.013]] };
+const KNUCKLES: P[] = [[-0.0415, 0.004, 0.002], [-0.0138, 0.008, -0.004], [0.0138, 0.006, 0.001], [0.0395, 0, 0.012]];
+const LENGTHS: P[] = [[0.044, 0.028, 0.021], [0.049, 0.032, 0.022], [0.045, 0.03, 0.022], [0.035, 0.023, 0.02]];
+const RADIUS = [0.0143, 0.0147, 0.0141, 0.0128];
 /** The three padded bars over the back of the hand. */
-const BARS = [0.018, 0.034, 0.05].map((z, i): Bone => ({ a: [-0.027 + i * 0.002, 0.0125, z], b: [0.03 - i * 0.003, 0.0095, z + 0.004], ra: 0.0082, rb: 0.0076 }));
+const BARS = [0.018, 0.034, 0.05].map((z, i): Bone => ({ a: [-0.031 + i * 0.002, 0.0158, z], b: [0.035 - i * 0.003, 0.0128, z + 0.004], ra: 0.0088, rb: 0.0082 }));
 /** A finger piece with a sewn groove at its joints. */
 const sewn = (p: P, b: Bone, start: boolean, end: boolean) => {
   const x = b.b[0] - b.a[0], y = b.b[1] - b.a[1], z = b.b[2] - b.a[2], l = Math.sqrt(x * x + y * y + z * z), t = Math.max(0, Math.min(1, ((p[0] - b.a[0]) * x + (p[1] - b.a[1]) * y + (p[2] - b.a[2]) * z) / (l * l)));
@@ -35,29 +37,76 @@ export const cone = (p: P, { a, b, ra, rb }: Bone) => {
 /** Joins two shapes with a soft fold, like skin between a finger and the palm. */
 export const melt = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
 
-/** Makes one smooth hand. Fingers point to -z, the back of the hand to +y, the thumb to -x. Real size, in metres. */
-export function handShape(pose: Pose) {
-  const palm: Bone[] = KNUCKLES.map((k, i) => ({ a: [-0.014 + i * 0.0095, 0, 0.088], b: k, ra: 0.0175, rb: 0.0135 }));
-  palm.push({ a: [0.026, -0.008, 0.066], b: [0.03, -0.006, 0.03], ra: 0.016, rb: 0.014 }, { a: [0, 0, 0.085], b: [0, 0, 0.125], ra: 0.026, rb: 0.027 });
-  const fingers = KNUCKLES.map((k, i) => {
-    let at = k, bend = 0;
-    return LENGTHS[i].map((long, j): Bone => {
-      bend += (pose.fingers[i][j] * Math.PI) / 180;
-      const from = at, spread = (i - 1.4) * 0.05 * Math.max(0, 1 - bend);
-      at = [from[0] + Math.sin(spread) * long, from[1] - Math.sin(bend) * long, from[2] - Math.cos(bend) * long];
-      return { a: from, b: at, ra: RADIUS[i] * (1.06 - j * 0.07), rb: RADIUS[i] * (1 - j * 0.07) };
+const RAD = Math.PI / 180, FRONT = new THREE.Vector3(0, 0, -1), TURN = new THREE.Euler(0, 0, 0, "YXZ");
+/** Where the 15 finger bones are in a pose: three for every finger, and the last three for the thumb. */
+function joints(pose: Pose, wide = 0.05) {
+  const out: { at: THREE.Vector3; turn: THREE.Quaternion; long: number }[] = [];
+  KNUCKLES.forEach((k, i) => {
+    const at = new THREE.Vector3(...k);
+    let bend = 0;
+    LENGTHS[i].forEach((long, j) => {
+      bend += pose.fingers[i][j] * RAD;
+      const turn = new THREE.Quaternion().setFromEuler(TURN.set(-bend, -(i - 1.4) * wide * Math.max(0.15, 1 - bend * 0.6), 0));
+      out.push({ at: at.clone(), turn, long });
+      at.addScaledVector(FRONT.clone().applyQuaternion(turn), long);
     });
   });
-  const t = pose.thumb, thumb: Bone[] = [{ a: t[0], b: t[1], ra: 0.017, rb: 0.0165 }, { a: t[1], b: t[2], ra: 0.0155, rb: 0.0125 }, { a: t[2], b: t[3], ra: 0.0128, rb: 0.0112 }];
+  // The thumb keeps its length in every pose; a pose only says where it points.
+  const at = new THREE.Vector3(...pose.thumb[0]);
+  for (let j = 0; j < 3; j++) {
+    const way = new THREE.Vector3(...pose.thumb[j + 1]).sub(new THREE.Vector3(...pose.thumb[j])).normalize(), long = [0.043, 0.034, 0.028][j];
+    out.push({ at: at.clone(), turn: new THREE.Quaternion().setFromUnitVectors(FRONT, way), long });
+    at.addScaledVector(way, long);
+  }
+  return out;
+}
+/** A pose between two others: k = 0 is the first, 1 the second. `more` adds degrees to a finger joint. */
+export function between(a: Pose, b: Pose, k: number, more: (finger: number, joint: number) => number = () => 0): Pose {
+  const mix = (p: P[], q: P[]) => p.map((v, i) => v.map((x, j) => x + (q[i][j] - x) * k) as P);
+  return { fingers: mix(a.fingers, b.fingers).map((f, i) => f.map((x, j) => x + more(i, j)) as P), thumb: mix(a.thumb, b.thumb) };
+}
+let built: { shape: THREE.BufferGeometry; inverses: THREE.Matrix4[] } | undefined;
+/** A glove with a bone in every finger piece. Call `userData.pose` with a pose to move the fingers. */
+export function riggedHand(pose: Pose, material: THREE.Material) {
+  if (!built) {
+    const rest = joints(BUILT, 0.13);
+    built = { shape: handShape(rest), inverses: [new THREE.Matrix4(), ...rest.map((b) => new THREE.Matrix4().compose(b.at, b.turn, new THREE.Vector3(1, 1, 1)).invert())] };
+  }
+  const mesh = new THREE.SkinnedMesh(built.shape, material), bones = built.inverses.map(() => new THREE.Bone());
+  mesh.add(...bones);
+  mesh.bind(new THREE.Skeleton(bones, built.inverses), new THREE.Matrix4());
+  mesh.frustumCulled = false;
+  mesh.userData.pose = (p: Pose) => joints(p).forEach((b, i) => { bones[i + 1].position.copy(b.at); bones[i + 1].quaternion.copy(b.turn); });
+  mesh.userData.pose(pose);
+  mesh.updateMatrixWorld(true);
+  return mesh;
+}
+const smooth = (x: number, lo: number, hi: number) => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
+
+/** Makes one smooth hand. Fingers point to -z, the back of the hand to +y, the thumb to -x. Real size, in metres. */
+function handShape(rest: ReturnType<typeof joints>) {
+  const palm: Bone[] = KNUCKLES.map((k, i) => ({ a: [-0.0135 + i * 0.009, 0, 0.082], b: k, ra: 0.0205, rb: 0.0162 }));
+  // The fat pads under the thumb and the little finger, a soft middle, and the wrist.
+  palm.push({ a: [0.024, -0.01, 0.068], b: [0.034, -0.008, 0.03], ra: 0.0195, rb: 0.018 }, { a: [-0.018, -0.011, 0.066], b: [-0.032, -0.013, 0.042], ra: 0.0205, rb: 0.0185 }, { a: [-0.026, -0.006, 0.014], b: [0.028, -0.008, 0.02], ra: 0.0135, rb: 0.013 }, { a: [0, 0, 0.085], b: [0, 0, 0.125], ra: 0.026, rb: 0.027 });
+  const chain = (from: number, radius: (j: number) => [number, number]) => [0, 1, 2].map((j): Bone => {
+    const { at, turn, long } = rest[from + j], end = at.clone().addScaledVector(FRONT.clone().applyQuaternion(turn), long), [ra, rb] = radius(j);
+    return { a: at.toArray(), b: end.toArray(), ra, rb };
+  });
+  const fingers = RADIUS.map((r, i) => chain(i * 3, (j) => [r * (1.05 - j * 0.045), r * (1.01 - j * 0.045)])), thumb = chain(12, (j) => [[0.02, 0.0188], [0.0182, 0.016], [0.016, 0.0142]][j] as [number, number]);
+  // Every finger piece has a soft pad on its inner side.
+  const pads = [...fingers, thumb].map((f, i) => f.map((b, j): Bone => {
+    const down = new THREE.Vector3(0, -1, 0).applyQuaternion(rest[i * 3 + j].turn).multiplyScalar(b.ra * 0.3), spot = (t: number) => new THREE.Vector3(...b.a).lerp(new THREE.Vector3(...b.b), t).add(down).toArray();
+    return { a: spot(0.38), b: spot(0.68), ra: b.ra * 0.86, rb: b.rb * 0.86 };
+  }));
   const field = (p: P) => {
     let body = 1;
     for (const b of palm) body = melt(body, cone(p, b), 0.013);
     for (const b of BARS) body = melt(body, cone(p, b), 0.0022);
     let all = body;
     // Each finger melts into the palm, but never into the finger next to it.
-    for (const f of [...fingers, thumb]) {
+    for (const [i, f] of [...fingers, thumb].entries()) {
       let d = 1;
-      f.forEach((b, j) => (d = melt(d, sewn(p, b, j > 0, j < 2), 0.003)));
+      f.forEach((b, j) => (d = melt(d, melt(sewn(p, b, j > 0, j < 2), cone(p, pads[i][j]), 0.004), 0.003)));
       all = Math.min(all, melt(body, d, f === thumb ? 0.016 : 0.009));
     }
     return all;
@@ -76,14 +125,27 @@ export function handShape(pose: Pose) {
     }
   };
   for (const { a, b } of BARS) for (const s of [-1, 1]) sewing([[a[0] - 0.004, a[2] + s * 0.0075], [0, (a[2] + b[2]) / 2 + s * 0.0088], [b[0] + 0.004, b[2] + s * 0.0075]], 1);
-  sewing([[-0.036, 0.012], [-0.033, 0.04], [-0.026, 0.066], [0, 0.072], [0.026, 0.066], [0.036, 0.04], [0.04, 0.016]], 1);
+  sewing([[-0.042, 0.012], [-0.038, 0.04], [-0.029, 0.066], [0, 0.072], [0.029, 0.066], [0.041, 0.04], [0.046, 0.016]], 1);
   sewing([[-0.03, 0.012], [-0.008, 0.02], [0.004, 0.044], [-0.002, 0.068], [-0.016, 0.082]], -1);
-  sewing([[-0.036, 0.008], [0, 0.003], [0.034, 0.014]], -1);
+  sewing([[-0.04, 0.01], [0, 0.005], [0.038, 0.016]], -1);
   const thread = mergeGeometries(stitches)!, dye = new Float32Array(thread.getAttribute("position").count * 3);
   for (let i = 0; i < dye.length; i += 3) dye.set([0.42, 0.29, 0.17], i);
   thread.setAttribute("color", new THREE.BufferAttribute(dye, 3));
   thread.deleteAttribute("uv");
-  return mergeGeometries([skin(field, [-0.09, -0.1, -0.15], [0.068, 0.042, 0.115], 0.0024, undefined, true), thread])!;
+  const g = mergeGeometries([skin(field, [-0.128, -0.12, -0.15], [0.085, 0.046, 0.115], 0.0024, undefined, true), thread])!;
+  // Every point follows the palm (bone 0) and the pieces of its nearest finger, with a soft change at each joint.
+  const spots = g.getAttribute("position"), which = new Uint16Array(spots.count * 4), share = new Float32Array(spots.count * 4), q = new THREE.Vector3(), all = [...fingers, thumb], ways = rest.map((b) => FRONT.clone().applyQuaternion(b.turn));
+  for (let v = 0; v < spots.count; v++) {
+    q.fromBufferAttribute(spots, v);
+    const p = q.toArray(), far = all.map((f) => Math.min(...f.map((b) => cone(p, b)))), f = far.indexOf(Math.min(...far)), past = (j: number) => q.clone().sub(rest[f * 3 + j].at).dot(j ? ways[f * 3 + j - 1].clone().add(ways[f * 3 + j]).normalize() : ways[f * 3]);
+    const body = Math.min(...palm.map((b) => cone(p, b)));
+    const root = f < 4 ? smooth(past(0), -0.009, 0.013) : smooth(past(0), 0.004, 0.034) * smooth(body - far[f], -0.008, 0.01), one = smooth(past(1), -0.009, 0.009), two = smooth(past(2), -0.008, 0.008) * one;
+    which.set([0, f * 3 + 1, f * 3 + 2, f * 3 + 3], v * 4);
+    share.set([1 - root, root * (1 - one), root * (one - two), root * two], v * 4);
+  }
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(which, 4));
+  g.setAttribute("skinWeight", new THREE.BufferAttribute(share, 4));
+  return g;
 }
 
 /** Covers a shape with triangles: one point in every small cube that the surface crosses. */
