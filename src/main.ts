@@ -6,15 +6,15 @@ import type { Paper } from "./papers";
 import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
 import { type Slice, Wheel } from "./wheel";
 import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
-import { BIG, BOOST, DONE, HELPERS, LEVELS, TOOLS, TOTAL, WALL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded, cookiePrize } from "./rules";
+import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, GIFTS, HELPERS, LASTS, LEVELS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, bossHit, cocoaPrice, cookiePrize, gifted, goalPrice, hirePrice, layersFor, moveTools, redPrize, santaPrice, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
 import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
-import { firework, gallop, goldenCookie, heldTools, reindeer, sleigh, thumbnails } from "./tools";
+import { firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
-import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
+import { type Boss, bosses, krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { GOALS, KITTEN, THIEF, freshCounts, headline, purr, steal } from "./goals";
-import { FIRE_SPOT, Glow, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
+import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -227,13 +227,13 @@ const grip = new THREE.Group(), models = heldTools(), icons = thumbnails([...mod
 camera.add(grip);
 grip.scale.setScalar(0.78);
 grip.add(...models);
-const named = (i: number, name: string) => models[i].children.filter((c) => c.name === name);
+const named = (id: string, name: string) => models[TOOLS.findIndex((t) => t.id === id)].children.filter((c) => c.name === name);
 const bare = models[0].children[0], poses = bare.children.filter((c) => c.name === "pose");
-const blades = named(1, "blade"), bar = named(2, "bar")[0] as THREE.Mesh, chain = named(2, "chain")[0], fume = named(2, "smoke")[0] as THREE.InstancedMesh;
-const carrot = named(3, "carrot")[0], horns = named(3, "horns")[0], nose = named(3, "nose")[0] as THREE.Mesh, halo = named(3, "halo")[0] as THREE.Sprite;
-const nextRocket = named(4, "tip")[0], fuse = named(4, "spark")[0] as THREE.InstancedMesh, hot = named(4, "hot")[0], backfire = named(4, "smoke")[0] as THREE.InstancedMesh, clapper = named(5, "clapper")[0];
+const blades = named("scissors", "blade"), bar = named("saw", "bar")[0] as THREE.Mesh, chain = named("saw", "chain")[0], fume = named("saw", "smoke")[0] as THREE.InstancedMesh;
+const carrot = named("deer", "carrot")[0], horns = named("deer", "horns")[0], nose = named("deer", "nose")[0] as THREE.Mesh, halo = named("deer", "halo")[0] as THREE.Sprite;
+const nextRocket = named("rocket", "tip")[0], fuse = named("rocket", "spark")[0] as THREE.InstancedMesh, hot = named("rocket", "hot")[0], backfire = named("rocket", "smoke")[0] as THREE.InstancedMesh, clapper = named("sleigh", "clapper")[0], candy = named("cane", "cane")[0], snowLoad = named("snow", "snow")[0], toy = named("train", "toy")[0];
 const carrotAt = carrot.position.z, rocketAt = nextRocket.position.z, hornsAt = horns.position.clone(), FUSE = ["#ffffff", "#ffe58a", "#ffb02e", "#ff6a1e"].map((c) => new THREE.Color(c));
-const barAt = bar.position.y;
+const barAt = bar.position.y, candyAt = candy.rotation.clone(), loadAt = snowLoad.position.y, toyAt = toy.position.clone();
 let chainWay = 0, chainSpeed = 0, blastAge = 9, swayed = 0, swaySpeed = 0;
 /** Moves the small pieces of a tool: `spot` gives place and size of a piece, k runs from 0 (new) to 1 (gone). */
 const piece = new THREE.Object3D();
@@ -287,6 +287,20 @@ function liveTool(dt: number) {
     const old = blastAge * 1.8;
     fly(backfire, 0, (i) => { const a = i * 2.4, k = clamp(old - (i % 4) * 0.05, 0, 1); piece.position.set(Math.cos(a) * 0.07 * (0.4 + k), Math.sin(a) * 0.07 * (0.4 + k) + k * 0.06, k * (0.16 + (i % 3) * 0.07)); piece.scale.setScalar(old < 1.2 ? 0.05 * Math.sin(k * Math.PI) : 0); });
     grip.rotation.x = kick * 0.34;
+  } else if (id === "cane") {
+    // It is gone from your hand while it flies, and comes back.
+    const away = clamp(wait / 0.45, 0, 1);
+    candy.scale.setScalar(away > 0.25 ? 0.001 : 1 - away * 2);
+    candy.rotation.set(candyAt.x - kick * 0.9, candyAt.y, candyAt.z + Math.sin(clock * 2) * 0.05);
+  } else if (id === "snow") {
+    grip.position.z += kick * 0.05;
+    grip.position.y += kick * 0.01;
+    snowLoad.position.y = loadAt + Math.sin(clock * 60) * kick * 0.006;
+    snowLoad.scale.setScalar(1 - kick * 0.12);
+  } else if (id === "train") {
+    // The toy rolls in your hand and jumps forward when you call the real one.
+    toy.position.set(toyAt.x, toyAt.y + Math.abs(Math.sin(clock * 9)) * 0.004, toyAt.z - kick * 0.14);
+    grip.rotation.x = -kick * 0.25;
   } else if (id === "sleigh") {
     // The bell swings on, and the clapper follows late.
     swaySpeed += (-swayed * 190 - swaySpeed * 5) * dt;
@@ -301,7 +315,7 @@ type Phase = "play" | "last" | "open" | "star" | "lit" | "wrap" | "done";
 let live = false, clock = 0, played = 0, left = TOTAL, cash = 0, shownLeft = TOTAL, shownCash = 0;
 let phase: Phase = "play", since = 0, treeLight = 0, wrapped = 0;
 let owned = 1, tool = 0, wait = 0, surprise = 80;
-const levels = TOOLS.map(() => 0), using = (i = tool) => upgraded(TOOLS[i], levels[i]);
+const levels = TOOLS.map(() => 0), using = (i = tool) => { const t = upgraded(TOOLS[i], levels[i]); return { ...t, power: t.power * gifted(gifts, 3), width: t.width * (boosts.frenzy > 0 ? 2.5 : 1) }; };
 let yaw = 0, pitch = 0.2;
 const me = V(0, EYE, BIG / 2 + 7.4), push = V();
 const keys = new Set<string>();
@@ -310,8 +324,13 @@ let down = false, locked = false, turning = false;
 /** What the player has done, for the achievements. */
 const counts = freshCounts(), won = new Set<string>();
 let cat = false, stolen = 0;
-/** A short bonus from a golden cookie. */
-let boost: { kind: "gold" | "rush"; t: number } | null = null;
+/** Seconds left of every bonus. They work at the same time. */
+const boosts: Record<Boost, number> = { gold: 0, rush: 0, storm: 0, frenzy: 0, clot: 0 };
+/** Meals Santa has had, the gifts he gave by kind, and how long the present stays calm. */
+let santaLevel = 0, gifts = GIFTS.map(() => 0), calm = 0, rage = 0, ripAgain = 0;
+const angry = () => phase === "play" && left <= ANGRY.from && calm <= 0;
+/** How many times a dollar counts right now. */
+const richness = () => (boosts.gold > 0 ? BOOST : 1) * (boosts.clot > 0 ? 0.5 : 1) * (angry() ? ANGRY.pays : 1) * gifted(gifts, 0) * purr(cat, won.size);
 let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
 let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
 let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
@@ -320,7 +339,7 @@ walls.forEach((w) => w.fresh(BIG));
 
 // ---------------------------------------------------------------- talking
 const said: Record<string, number> = {};
-let words = "", letters = 0, hush = 0, mouth = 0, syllable = 0, mile = 0;
+let chatAt = 0, words = "", letters = 0, hush = 0, mouth = 0, syllable = 0, mile = 0;
 const waiting: string[] = [];
 /** Lines that start with a star belong to the narrator. */
 let teller = false;
@@ -332,7 +351,7 @@ function speak(text: string) {
   hush = teller ? 1.2 : 2.4;
   if (teller) narrate(words);
   else hushNarrator();
-  $(teller ? "#story" : "#bubble").textContent = words;
+  if (!teller) $("#bubble").textContent = words;
 }
 /** The narrator waits until the present has finished talking. */
 function tell(key: keyof typeof STORY) {
@@ -342,7 +361,9 @@ function tell(key: keyof typeof STORY) {
 }
 const announce = (text: string) => (waiting.length = 0, speak(text));
 function say(group: keyof typeof LINES, important = false) {
-  if (!important && (hush > 0 || waiting.length)) return;
+  // Small talk is rare, so you can look at the present and not at text.
+  if (!important && (hush > 0 || waiting.length || clock < chatAt)) return;
+  chatAt = clock + 25;
   const i = said[group] ?? 0, list = LINES[group];
   if (i >= list.length && group !== "side" && group !== "idle") return;
   said[group] = i + 1;
@@ -395,7 +416,7 @@ function letGo() {
 }
 function earn(layers: number, pays: number) {
   if (phase !== "play") return 0;
-  const n = Math.min(left - 1, layers), money = n * pays * (boost?.kind === "gold" ? BOOST : 1) * purr(cat, won.size);
+  const n = Math.min(left - 1, layers), money = n * pays * richness();
   left -= n;
   cash += money;
   let next: (typeof MILESTONES)[number] | undefined;
@@ -404,7 +425,7 @@ function earn(layers: number, pays: number) {
     // Skip lines that a strong tool has already passed.
     (waiting.length = 0, waiting.push(next[1]));
     if (next[2]) plan(next[2]);
-    if (left <= 500_000) tell("half");
+    if (left <= ANGRY.from) tell("half");
   }
   if (left <= 1) toLast();
   return money;
@@ -413,10 +434,9 @@ function earn(layers: number, pays: number) {
 let soon: { kind: Trick; t: number } | null = null;
 function plan(kind: Trick) {
   soon = { kind, t: kind === "hop" ? 1.9 : 0.9 };
-  if (kind === "hop") toast("It's going to jump!");
 }
 function trick(kind: Trick) {
-  if (phase !== "play") return;
+  if (phase !== "play" || boss) return;
   const s = size(), mid = present.position.clone().setY(s * 0.8), toMe = me.clone().sub(mid).setY(0).normalize();
   surprise = rand(70, 115);
   if (kind === "hop") {
@@ -425,9 +445,9 @@ function trick(kind: Trick) {
     hop = { from: present.position.clone(), to: spots[Math.floor(Math.random() * spots.length)] ?? V(), t: 0 };
     tone(260, 720, 0.3, 0.25, "triangle", 0.3);
   } else if (kind === "bribe") {
-    const next = TOOLS[owned], money = Math.round((next ? next.price * 0.12 : 9_000) / 10) * 10;
+    const money = Math.round((goalPrice(owned) * 0.12) / 10) * 10;
     cash += money;
-    float(`+$${money.toLocaleString("en-US")}`, "BRIBE");
+    gained(money, "BRIBE");
     for (let i = 0; i < 46; i++) sparks.add(mid, toMe.clone().multiplyScalar(rand(4, 11)).add(V(rand(-3, 3), rand(3, 8), rand(-3, 3))), "#ffd05a", rand(0.3, 0.6), rand(1, 2));
     [988, 1319, 1568, 1976].forEach((f, i) => setTimeout(() => bell(f, 0.12), i * 70));
   } else {
@@ -444,7 +464,8 @@ function finishSide(w: Wall, t = using()) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
   const money = earn(sideBonus(t), w.top.pays);
   if (phase !== "play") return;
-  float(`+$${Math.round(money).toLocaleString("en-US")}`, "SIDE DONE");
+  gained(money, "SIDE DONE");
+  if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
   sheets.sort((a, b) => b.t - a.t)[0].drop(w, s);
   w.depth++;
@@ -457,7 +478,7 @@ function finishSide(w: Wall, t = using()) {
   puff(800, 0.35, 0.3, 260, 0.4);
   tone(120, 45, 0.3, 0.3);
   [660, 880, 1320].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 60));
-  if (w.top.name) toast(w.top.name);
+  if (w.top.pays > 1 && w.top.name) toast(w.top.name);
   say(w.top.kind === "foil" ? "gold" : "side");
 }
 function rip(dt: number) {
@@ -465,7 +486,7 @@ function rip(dt: number) {
   const p = pull;
   if (!p) return;
   if (!reaches(p.wall)) return letGo();
-  const last = phase === "last", t = using(), w = p.wall, s = size(), n = normalOf(w), width = last ? 0.3 : t.width;
+  const last = phase === "last", t = using(), w = p.wall, s = size(), n = normalOf(w), width = last ? 0.3 : boosts.frenzy > 0 ? s * 3 : t.width;
   aim();
   plane.setFromNormalAndCoplanarPoint(n, onWall(w, 0.5, 0.5));
   const to = ray.ray.intersectPlane(plane, V());
@@ -510,70 +531,105 @@ function rip(dt: number) {
 }
 
 // ---------------------------------------------------------------- things you throw
-type Shot = { kind: "deer" | "rocket" | "sleigh"; mesh: THREE.Object3D; from: THREE.Vector3; wall: Wall; x: number; y: number; t: number; time: number; v: THREE.Vector3; hit: boolean };
-const shots: Shot[] = [], spare = { deer: [] as THREE.Object3D[], rocket: [] as THREE.Object3D[], sleigh: [] as THREE.Object3D[] };
-const build = { deer: reindeer, rocket: firework, sleigh };
+type Kind = "cane" | "deer" | "snow" | "rocket" | "train" | "sleigh";
+/** Something in the air. `end` is where it goes, `out` points away from there, `land` is what happens. */
+type Shot = { kind: Kind; mesh: THREE.Object3D; from: THREE.Vector3; end: () => THREE.Vector3; out: () => THREE.Vector3; land: () => void; t: number; v: THREE.Vector3; hit: boolean };
+/** How each one flies and lands: seconds in the air, size, scraps, noise, shake, sparks and flash. */
+const FLIGHT: Record<Kind, { build: () => THREE.Object3D; time: number; scale: number; scraps: number; noise: number; shake: number; sparks: number; flash: number }> = {
+  cane: { build: flyingCane, time: 0.34, scale: 1, scraps: 20, noise: 0.28, shake: 0.22, sparks: 0, flash: 1.4 },
+  deer: { build: reindeer, time: 0.62, scale: 1.6, scraps: 34, noise: 0.45, shake: 0.5, sparks: 0, flash: 1.5 },
+  snow: { build: snowball, time: 0.26, scale: 1, scraps: 8, noise: 0, shake: 0.12, sparks: 6, flash: 0 },
+  rocket: { build: firework, time: 0.3, scale: 1.3, scraps: 24, noise: 0.6, shake: 0.45, sparks: 34, flash: 5 },
+  train: { build: toyTrain, time: 0.8, scale: 1.25, scraps: 70, noise: 0.9, shake: 1, sparks: 40, flash: 6 },
+  sleigh: { build: sleigh, time: 0.85, scale: 1.5, scraps: 90, noise: 1, shake: 1.3, sparks: 80, flash: 9 },
+};
+const shots: Shot[] = [], spare = new Map<Kind, THREE.Object3D[]>();
 function fire() {
-  const t = TOOLS[tool], hit = look();
-  if (!t.wait || wait > 0 || hop || phase !== "play" || !hit || !reaches(hit.object.userData.wall)) return;
+  const t = TOOLS[tool];
+  if (!t.wait || wait > 0 || hop || phase !== "play") return;
+  const foe = aimBoss(), hit = foe ? undefined : look();
+  if (!foe && (!hit || !reaches(hit.object.userData.wall))) return;
   wait = t.wait;
   idle = 0;
   kick = 1;
   blastAge = 0;
   swaySpeed = 9;
   if (!ripped) (ripped = true, hint());
-  const kind = t.id as Shot["kind"], mesh = spare[kind].pop() ?? build[kind](), side = V(Math.cos(yaw), 0, -Math.sin(yaw)), ahead = V(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const from = kind === "rocket" ? grip.localToWorld(V(-0.13, 0.25, -0.9)) : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(ahead, -1.5) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
+  const kind = t.id as Kind, f = FLIGHT[kind], mesh = spare.get(kind)?.pop() ?? f.build(), side = V(Math.cos(yaw), 0, -Math.sin(yaw)), ahead = V(-Math.sin(yaw), 0, -Math.cos(yaw)), flip = Math.random() < 0.5 ? -1 : 1;
+  const from = kind === "rocket" ? grip.localToWorld(V(-0.13, 0.25, -0.9)) : kind === "snow" ? grip.localToWorld(V(-0.1, 0.2, -0.75)) : kind === "cane" ? grip.localToWorld(V(-0.05, 0.3, -0.3))
+    : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * flip).addScaledVector(ahead, -1.5) : kind === "train" ? me.clone().setY(0).addScaledVector(side, 9 * flip).addScaledVector(ahead, -7) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
   mesh.position.copy(from);
-  mesh.scale.setScalar(kind === "deer" ? 1.6 : kind === "sleigh" ? 1.5 : 1.3);
+  mesh.rotation.set(0, 0, 0);
+  mesh.scale.setScalar(f.scale);
   scene.add(mesh);
-  shots.push({ kind, mesh, from, wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, t: 0, time: { deer: 0.62, rocket: 0.3, sleigh: 0.85 }[kind], v: V(), hit: false });
+  const shot = { kind, mesh, from, t: 0, v: V(), hit: false };
+  if (foe) shots.push({ ...shot, end: bossMiddle, out: () => me.clone().sub(bossMiddle()).setY(0).normalize(), land: () => (burst(kind, bossMiddle(), me.clone().sub(bossMiddle()).setY(0).normalize(), ["#ffffff", "#ffd05a"], 0.4), hurtBoss(bossHit(using(tool), using(owned - 1)))) });
+  else {
+    const w: Wall = hit!.object.userData.wall, { x, y } = hit!.uv!;
+    shots.push({ ...shot, end: () => onWall(w, x, y), out: () => normalOf(w), land: () => blast(w, x, y, kind) });
+  }
   if (kind === "rocket") (puff(1200, 0.35, 0.5, 4200, 0.3), tone(500, 1900, 0.28, 0.08, "sine", 0.3));
+  else if (kind === "snow") (puff(500, 0.1, 0.35, 160), tone(190, 90, 0.08, 0.16, "triangle"));
+  else if (kind === "cane") (puff(1500, 0.2, 0.22, 700), tone(620, 980, 0.16, 0.06, "sine", 0.2));
+  else if (kind === "train") for (const k of [0, 1]) setTimeout(() => { tone(660, 640, 0.22, 0.1, "square", 0.4); tone(830, 806, 0.22, 0.08, "square", 0.4); }, k * 270);
   else jingle();
 }
-function blast(w: Wall, x: number, y: number, kind: Shot["kind"]) {
-  const s = size(), t = using(TOOLS.findIndex((k) => k.id === kind)), n = normalOf(w), at = onWall(w, x, y), wide = Math.min(2.2, t.width / s), c = w.top.colors, pays = w.top.pays;
-  const money = earn(layersFor(w.tear(x, y, x, y, wide), t), pays);
-  if (money > 1 && kind !== "rocket") float(`+$${Math.round(money).toLocaleString("en-US")}`);
-  const much = { deer: 34, rocket: 24, sleigh: 90 }[kind];
-  for (let i = 0; i < much; i++) scrap(at.clone().add(V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(t.width * 0.3)), n.clone().multiplyScalar(rand(2, 10)).add(V(rand(-5, 5), rand(0, 7), rand(-5, 5))), rand(0.12, 0.42), c[i % c.length]);
-  const color = FIRE[Math.floor(Math.random() * FIRE.length)];
-  if (kind !== "deer") for (let i = 0; i < (kind === "rocket" ? 34 : 80); i++) sparks.add(at, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 10)).addScaledVector(n, 3), kind === "rocket" ? color : FIRE[i % 6], rand(0.25, 0.7), rand(0.5, 1.2));
-  sparks.add(at.clone().addScaledVector(n, 0.5), V(), "#ffb45e", { deer: 1.5, rocket: 5, sleigh: 9 }[kind], 0.28);
-  boom({ deer: 0.45, rocket: 0.6, sleigh: 1 }[kind]);
-  shake = Math.max(shake, { deer: 0.5, rocket: 0.45, sleigh: 1.3 }[kind]);
+/** Paper, sparks, light and noise at the place of a hit. */
+function burst(kind: Kind, at: THREE.Vector3, n: THREE.Vector3, colors: string[], many = 1) {
+  const f = FLIGHT[kind], wide = using(TOOLS.findIndex((k) => k.id === kind)).width * 0.3, color = FIRE[Math.floor(Math.random() * FIRE.length)];
+  for (let i = 0; i < f.scraps * many; i++) scrap(at.clone().add(V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(wide)), n.clone().multiplyScalar(rand(2, 10)).add(V(rand(-5, 5), rand(0, 7), rand(-5, 5))), rand(0.12, 0.42), colors[i % colors.length]);
+  for (let i = 0; i < f.sparks; i++) sparks.add(at, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 10)).addScaledVector(n, 3), kind === "snow" ? "#eef4ff" : kind === "rocket" ? color : FIRE[i % 6], rand(0.25, 0.7), rand(0.5, 1.2));
+  if (f.flash) sparks.add(at.clone().addScaledVector(n, 0.5), V(), "#ffb45e", f.flash, 0.28);
+  if (f.noise) boom(f.noise);
+  else (puff(900, 0.09, 0.3, 240), tone(150, 70, 0.07, 0.12));
+  shake = Math.max(shake, f.shake);
+}
+function blast(w: Wall, x: number, y: number, kind: Kind) {
+  const t = using(TOOLS.findIndex((k) => k.id === kind)), wide = Math.min(2.2, t.width / size());
+  burst(kind, onWall(w, x, y), normalOf(w), w.top.colors);
+  earn(layersFor(w.tear(x, y, x, y, wide), t), w.top.pays);
   pain = 1;
-  squash = Math.max(squash, 0.7);
+  squash = Math.max(squash, kind === "snow" ? 0.35 : 0.7);
   if (phase !== "play") return;
   if (w.side.part >= 1) finishSide(w);
-  // Santa's sleigh is so big that it also tears the sides next to the one it hits.
-  if (kind === "sleigh") for (const k of [1, 3]) {
+  // The train and the sleigh are so big that they also tear the sides next to the one they hit.
+  if (kind === "sleigh" || kind === "train") for (const k of [1, 3]) {
     const o = walls[(w.i + k) % 4];
-    earn(layersFor(o.tear(0.5, 0.5, 0.5, 0.5, wide * 0.8), t), o.top.pays);
+    earn(layersFor(o.tear(0.5, 0.5, 0.5, 0.5, wide * (kind === "train" ? 0.55 : 0.8)), t), o.top.pays);
     if (phase === "play" && o.side.part >= 1) finishSide(o);
   }
 }
 function stepShots(dt: number) {
   for (let i = shots.length - 1; i >= 0; i--) {
-    const b = shots[i], n = normalOf(b.wall), end = onWall(b.wall, b.x, b.y);
+    const b = shots[i], n = b.out(), end = b.end(), { time } = FLIGHT[b.kind], ground = b.kind === "deer" || b.kind === "train";
     b.t += dt;
     if (!b.hit) {
-      const t = Math.min(1, b.t / b.time), p = b.mesh.position, was = p.clone();
-      if (b.kind === "deer") {
+      const t = Math.min(1, b.t / time), p = b.mesh.position, was = p.clone();
+      if (ground) {
         p.lerpVectors(b.from, end.clone().addScaledVector(n, 0.8), t);
-        p.y = Math.abs(Math.sin(t * 9)) * 0.35 * (1 - t) + Math.max(0, end.y - 1.4) * ease((t - 0.55) / 0.45);
-        gallop(b.mesh, b.t);
+        p.y = (b.kind === "deer" ? Math.abs(Math.sin(t * 9)) * 0.35 * (1 - t) : 0) + Math.max(0, end.y - 1.4) * ease((t - 0.55) / 0.45);
+        if (b.kind === "deer") gallop(b.mesh, b.t);
+        else sparks.add(p.clone().add(V(0, 2.6, 0)), V(rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5)), "#8d86a8", rand(0.6, 1.2), 0.7);
       } else p.lerpVectors(b.from, end, b.kind === "sleigh" ? t * t * 0.4 + t * 0.6 : t);
+      // The cane flies in a bow.
+      if (b.kind === "cane") p.addScaledVector(V(Math.cos(yaw), 0.25, -Math.sin(yaw)), Math.sin(t * Math.PI) * 1.3);
       const dir = p.clone().sub(was);
       if (dir.lengthSq() > 1e-6) (b.mesh.up.set(0, 1, 0), b.mesh.lookAt(p.clone().add(dir)));
+      if (b.kind === "cane") b.mesh.rotation.set(0, b.t * 26, 0);
       if (b.kind === "sleigh") b.mesh.children.forEach((d) => { if (d.name === "deer") gallop(d, b.t + d.position.x); });
-      if (b.kind !== "deer") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), b.kind === "rocket" ? "#ffb45e" : FIRE[Math.floor(rand(0, 6))], rand(0.3, 0.7), 0.5);
+      if (b.kind === "rocket" || b.kind === "sleigh") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), b.kind === "rocket" ? "#ffb45e" : FIRE[Math.floor(rand(0, 6))], rand(0.3, 0.7), 0.5);
       if (t >= 1) {
         b.hit = true;
-        b.v.copy(n).multiplyScalar(b.kind === "sleigh" ? 9 : 5).add(V(rand(-4, 4), b.kind === "sleigh" ? 11 : 5, 0));
-        blast(b.wall, b.x, b.y, b.kind);
-        if (b.kind === "rocket") b.t = 99;
+        b.v.copy(n).multiplyScalar(b.kind === "sleigh" || b.kind === "train" ? 9 : 5).add(V(rand(-4, 4), b.kind === "sleigh" ? 11 : b.kind === "train" ? 8 : 5, 0));
+        b.land();
+        if (b.kind === "rocket" || b.kind === "snow") b.t = 99;
       }
+    } else if (b.kind === "cane") {
+      // It comes back to your hand like a boomerang.
+      const back = me.clone().add(V(0, -0.3, 0)).sub(b.mesh.position);
+      b.mesh.position.addScaledVector(back, Math.min(1, dt * 11));
+      b.mesh.rotation.y += dt * 26;
+      if (back.length() < 1) b.t = 99;
     } else {
       // Afterwards everybody bounces off and vanishes. No reindeer is hurt.
       b.v.y -= 13 * dt;
@@ -582,7 +638,7 @@ function stepShots(dt: number) {
       if (b.mesh.position.y < 0) (b.mesh.position.y = 0, b.v.y *= -0.4);
       b.mesh.scale.multiplyScalar(1 - dt * 1.8);
     }
-    if (b.t > b.time + 1.1) (scene.remove(b.mesh), b.mesh.rotation.set(0, 0, 0), spare[b.kind].push(b.mesh), shots.splice(i, 1));
+    if (b.t > time + 1.1) (scene.remove(b.mesh), spare.set(b.kind, [...(spare.get(b.kind) ?? []), b.mesh]), shots.splice(i, 1));
   }
 }
 
@@ -698,27 +754,49 @@ const buttons = TOOLS.map((t, i) => {
   $("#tools").append(b);
   return b;
 });
-const toast = (text: string) => { recorder?.note("message", text); const e = $("#toast"); e.textContent = text; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 1900); };
-function float(text: string, small = "") {
-  recorder?.note("reward", small ? `${small} ${text}` : text);
-  const e = document.createElement("div");
-  e.className = "float";
-  e.textContent = text;
-  if (small) { const s = document.createElement("small"); s.textContent = small; e.prepend(s); }
-  document.body.append(e);
-  e.animate([{ opacity: 0, transform: "translate(-50%, 10px) scale(0.5)" }, { opacity: 1, transform: "translate(-50%, -20px) scale(1.15)", offset: 0.15 }, { opacity: 1, transform: "translate(-50%, -50px) scale(1)", offset: 0.6 }, { opacity: 0, transform: "translate(-50%, -110px) scale(0.9)" }], 1200).onfinish = () => e.remove();
+/** Every message goes through this one line at the top. Only two may wait, so it never talks for long. */
+const lines: { text: string; small: string }[] = [];
+let lineLeft = 0, shownLine = "", onLine: (typeof lines)[number] | undefined;
+function toast(text: string, small = "") {
+  recorder?.note("message", small ? `${text}: ${small}` : text);
+  if (lines.some((l) => l.text === text)) return;
+  if (lines.length > 2) lines.splice(1, 1);
+  lines.push({ text, small });
 }
-function hint(text = "") { $("#hint").textContent = text; $("#hint").style.display = text ? "" : "none"; }
+/** Money you just got shows next to your money, and nowhere else. */
+let gain = 0, gainAge = 9;
+function gained(money: number, why: string) {
+  recorder?.note("reward", `${why} +$${Math.round(money)}`);
+  gain = gainAge < 1.6 ? gain + money : money;
+  gainAge = 0;
+}
+function messages(dt: number) {
+  if (lines[0] !== onLine) (onLine = lines[0], lineLeft = 2.8);
+  else if (onLine && (lineLeft -= dt) < 0) lines.shift();
+  // The narrator uses the same line when nothing else is on it.
+  const l = lines[0] ?? (words && teller ? { text: "", small: words } : sitting && news ? { text: "", small: news } : undefined), key = l ? l.text || l.small : "";
+  if (key !== shownLine) {
+    shownLine = key;
+    const e = $("#line");
+    e.style.opacity = l ? "1" : "0";
+    if (l) (e.firstElementChild!.textContent = l.text, e.lastElementChild!.textContent = l.small);
+  }
+  gainAge += dt;
+  const g = $("#gain"), text = gainAge < 1.6 && gain >= 1 ? `+$${Math.round(gain).toLocaleString("en-US")}` : "";
+  if (g.textContent !== text) g.textContent = text;
+}
+let hinted = "";
+function hint(text = "") { hinted = text; }
 function choose(i: number) {
   if (phase !== "play") return;
   if (i === owned && cash >= TOOLS[i]?.price) {
     cash -= TOOLS[i].price;
     owned++;
     [523, 659, 784, 1047].forEach((f, k) => setTimeout(() => bell(f, 0.14), k * 70));
-    toast(`${TOOLS[i].name.toUpperCase()}!`);
+    recorder?.note("message", TOOLS[i].name);
     say(TOOLS[i].id as "scissors", true);
     tell(TOOLS[i].id as "scissors");
-    if (TOOLS[i].wait) (hint(touch ? "Tap the present to send it in" : "Click the present to send it in"), setTimeout(hint, 3500));
+    if (TOOLS[i].wait) (hint(touch ? "Tap the present to send it in" : "Click the present to send it in"), setTimeout(hint, 5000));
     setMusic(Math.min(6, owned));
   }
   if (i < owned) (letGo(), (tool = i));
@@ -729,7 +807,6 @@ function upgrade() {
   cash -= price;
   levels[tool]++;
   [659, 880, 1175].forEach((f, k) => setTimeout(() => bell(f, 0.12), k * 60));
-  float("STRONGER!");
 }
 // Helpers work by themselves while you do something else.
 const team: Worker[][] = HELPERS.map(() => []), kinds = [ElfWorker, SnowWorker, BearWorker];
@@ -748,7 +825,6 @@ function hire(k = HELPERS.findLastIndex((_, i) => canHire(i))) {
   cash -= hirePrice(HELPERS[k], team[k].length);
   addHelper(k);
   jingle();
-  float(`NEW ${HELPERS[k].name.toUpperCase()}!`);
   say(HELPERS[k].id);
   tell(HELPERS[k].id);
 }
@@ -757,7 +833,7 @@ function helpersWork(dt: number) {
   team.forEach((list, k) => list.forEach((e, i) => {
     // The first helpers start on the front, the next ones go around the present.
     const w = walls[k === 1 ? [0, 1, 0, 3][i] : k === 2 ? i * 2 : i % 4], t = { ...best, power: best.power * HELPERS[k].power }, n = normalOf(w), c = w.top.colors;
-    for (const [x0, y0, x1, y1, width] of e.step(boost?.kind === "rush" ? dt * BOOST : dt, s * WALL, w.mesh, busy, clock)) {
+    for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
       if (fresh) earn(layersFor(fresh, t), w.top.pays);
@@ -771,7 +847,7 @@ function helpersWork(dt: number) {
 
 // The wheel holds everything you can use or buy.
 const ARROW = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path d="M40 8 68 38H52V54H28V38H12Z" fill="#e2382c" stroke="#7d140e" stroke-width="4" stroke-linejoin="round"/><path d="M28 62h24v9H28z" fill="#f4c04a" stroke="#7d140e" stroke-width="4" stroke-linejoin="round"/></svg>')}`;
-const ABOUT = { hands: "Free, and always with you", scissors: "Cuts long strips", saw: "Loud, wide and fast", deer: "Runs into the present", rocket: "Shoot them as fast as you can click", sleigh: "Hits three sides at once" };
+const ABOUT = { hands: "Free, and always with you", scissors: "Cuts long strips", saw: "Loud, wide and fast", cane: "Flies out, hits, and comes back", deer: "Runs into the present", snow: "Hold the mouse for a storm of snowballs", train: "Drives through three sides", rocket: "Shoot them as fast as you can click", sleigh: "Hits three sides at once" };
 const dollars = (n: number) => `$${n.toLocaleString("en-US", n >= 1e5 ? { notation: "compact" } : {})}`;
 function slices(): Slice[] {
   const level = levels[tool], full = level >= LEVELS, cost = upgradePrice(tool, level);
@@ -796,30 +872,34 @@ $("#shop").onclick = () => openWheel();
 const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
-const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || "null");
-    if (!s || !(s.left > 1 && s.left < TOTAL - 5) || !(s.owned >= 1 && s.owned <= TOOLS.length) || s.levels?.length !== TOOLS.length || s.depth?.length !== 4) return false;
-    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile; chair = !!s.chair; cat = !!s.cat;
+    if (!s || !(s.left > 1 && s.left < TOTAL - 5) || !Array.isArray(s.levels) || s.depth?.length !== 4) return false;
+    const mine = moveTools(s.ids ?? OLD_TOOLS, s.owned, Math.min(s.tool, s.owned - 1), s.levels);
+    if (!mine) return false;
+    left = shownLeft = s.left; cash = shownCash = s.cash; owned = mine.owned; tool = mine.tool; played = s.played; mile = s.mile; chair = !!s.chair; cat = !!s.cat;
     for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] = Number(s.counts?.[k]) || 0;
     GOALS.forEach((g) => { if (s.won?.includes?.(g.id)) won.add(g.id); });
-    levels.splice(0, levels.length, ...s.levels);
+    levels.splice(0, levels.length, ...mine.levels);
+    santaLevel = Math.min(SANTA, Number(s.santaLevel) || 0); gifts = GIFTS.map((_, i) => Number(s.gifts?.[i]) || 0); calm = Number(s.calm) || 0; bossIn = Number(s.bossIn) || BOSS.every;
     HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
     told.add("first");
     TOOLS.slice(0, owned).forEach((t) => told.add(t.id));
-    if (left <= 500_000) told.add("half");
+    if (left <= ANGRY.from) (told.add("half"), told.add("angry"));
     walls.forEach((w, i) => { w.depth = s.depth[i]; w.fresh(size()); });
     return true;
   } catch { return false; }
 }
 // ---------------------------------------------------------------- golden cookies
 // Like in Cookie Clicker: one appears near you, waits a few seconds, and gives a short bonus to whoever catches it.
-const cookie = goldenCookie();
-let cookieAge = -1, cookieIn = 45;
-cookie.visible = false;
-scene.add(cookie);
+const golden = goldenCookie(), wrath = goldenCookie(true);
+let cookie = golden, cookieAge = -1, cookieIn = 45;
+golden.visible = wrath.visible = false;
+scene.add(golden, wrath);
 function bake() {
+  cookie = angry() && Math.random() < 0.5 ? wrath : golden;
   const a = yaw + rand(-0.75, 0.75), far = rand(5, 7.5), s = size() / 2 + 1, at = V(me.x - Math.sin(a) * far, rand(1.7, 2.8), me.z - Math.cos(a) * far), flat = Math.hypot(at.x, at.z);
   if (flat > YARD) (at.x *= YARD / flat, at.z *= YARD / flat);
   // Never inside the present: then it floats close to you instead.
@@ -827,10 +907,10 @@ function bake() {
   cookie.position.copy(at);
   cookieAge = 0;
   cookie.visible = true;
-  toast("A golden cookie!");
-  [1568, 2093, 2637].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 90));
+  recorder?.note("message", cookie === wrath ? "red cookie" : "golden cookie");
+  (cookie === wrath ? [784, 740, 698] : [1568, 2093, 2637]).forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 90));
 }
-const gone = () => { cookieAge = -1; cookieIn = rand(70, 120); cookie.visible = false; };
+const gone = () => { cookieAge = -1; cookieIn = rand(70, 120) / gifted(gifts, 2); cookie.visible = false; };
 /** True when this click caught the cookie. */
 function catchCookie() {
   if (cookieAge < 0 || phase !== "play") return false;
@@ -839,27 +919,78 @@ function catchCookie() {
   eat();
   return true;
 }
+/** The same bonus again makes it longer, a different one works next to it. */
+const start = (kind: Boost) => { boosts[kind] = Math.min(60, boosts[kind] + LASTS[kind]); };
+const cookieGlow = (at: THREE.Vector3, color: string, many: number) => { for (let i = 0; i < many; i++) sparks.add(at, V(rand(-5, 5), rand(-1, 6), rand(-5, 5)), color, rand(0.3, 0.6), rand(0.6, 1.4)); };
 function eat() {
-  const at = cookie.position.clone(), prize = cookiePrize(Math.random(), team.some((l) => l.length), owned);
+  const red = cookie === wrath;
+  cookieGlow(cookie.position.clone(), red ? "#ff4a3c" : "#ffd05a", 40);
   gone();
   counts.cookies++;
-  for (let i = 0; i < 40; i++) sparks.add(at, V(rand(-5, 5), rand(-1, 6), rand(-5, 5)), "#ffd05a", rand(0.3, 0.6), rand(0.6, 1.4));
+  if (red) {
+    const bad = redPrize(Math.random(), cash, owned);
+    if (bad.kind === "jackpot") (cash += bad.cash, gained(bad.cash, "RED JACKPOT"), toast("Red jackpot!", "The red cookie paid a lot"), jingle());
+    else {
+      if (bad.kind === "ruin") (cash -= bad.cash, toast("Rotten cookie", `You lost $${bad.cash.toLocaleString("en-US")}`));
+      else (start("clot"), toast("Sticky cookie", "Half money for a moment"));
+      shake = 0.7;
+      [330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, f * 0.94, 0.24, 0.12, "sawtooth", 0.3), i * 130));
+    }
+    return;
+  }
   jingle();
-  if (prize.kind === "luck") (cash += prize.cash, float(`+$${prize.cash.toLocaleString("en-US")}`, "LUCKY COOKIE"));
-  else (boost = { kind: prize.kind, t: 20 }, float(`x${BOOST}`, prize.kind === "gold" ? "GOLDEN HOUR" : "SUGAR RUSH"));
+  const prize = cookiePrize(Math.random(), team.some((l) => l.length), owned);
+  if (prize.kind === "luck") return (cash += prize.cash, gained(prize.cash, "LUCKY COOKIE"));
+  start(prize.kind);
+  if (prize.kind === "storm") (counts.storms++, toast("COOKIE STORM", "Hold the mouse and catch them all"));
+  if (prize.kind === "frenzy") frenzy();
 }
+const frenzy = () => { toast("RIP FRENZY", "One swipe tears a whole side"); [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => bell(f, 0.1), i * 55)); };
+// The storm: small cookies fall around you. Aim at them with the mouse held, or walk into them.
+const rain: { mesh: THREE.Object3D; v: number }[] = [], jar: THREE.Object3D[] = [];
+let rainIn = 0;
+function pour(dt: number) {
+  if (boosts.storm > 0 && phase === "play" && (rainIn -= dt) < 0) {
+    rainIn = 0.17;
+    const mesh = jar.pop() ?? goldenCookieCopy(), a = yaw + rand(-0.85, 0.85), far = rand(3, 8);
+    mesh.position.set(me.x - Math.sin(a) * far, rand(6, 8), me.z - Math.cos(a) * far);
+    mesh.scale.setScalar(0.72);
+    scene.add(mesh);
+    rain.push({ mesh, v: rand(2.4, 3.8) });
+  }
+  if (!rain.length) return;
+  if (down) aim();
+  for (let i = rain.length - 1; i >= 0; i--) {
+    const { mesh, v } = rain[i], p = mesh.position;
+    p.y -= v * dt;
+    mesh.rotation.set(Math.sin(clock * 3 + i) * 0.5, Math.atan2(me.x - p.x, me.z - p.z) + Math.sin(clock * 4 + i) * 0.6, clock * 2 + i);
+    const caught = (down && ray.ray.distanceToPoint(p) < 0.75) || p.distanceTo(me) < 1.5;
+    if (caught) {
+      const money = Math.max(1, Math.round(goalPrice(owned) * 0.012));
+      cash += money;
+      gained(money, "RAIN COOKIE");
+      cookieGlow(p, "#ffd05a", 7);
+      bell(rand(1500, 2600), 0.06);
+    }
+    if (caught || p.y < 0.2 || phase !== "play") (scene.remove(mesh), jar.push(mesh), rain.splice(i, 1));
+  }
+}
+/** Copies share the shape and the paint, so forty cookies cost little. */
+const goldenCookieCopy = () => { const c = golden.clone(); c.visible = true; return c; };
 /** Development only: writes real play to playlogs/ on this computer, to check the balance. */
 const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: boost?.kind ?? "", cookie: cookie.visible, krampus: imp.visible, goals: won.size, ...counts });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, ...counts });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
-  if (boost && (boost.t -= dt) < 0) boost = null;
-  const text = boost && phase === "play" ? `${boost.kind === "gold" ? `x${BOOST} money` : `Helpers x${BOOST} faster`} ${Math.ceil(boost.t)}s` : "";
-  if (text !== shownBoost) $("#boost").textContent = shownBoost = text;
+  const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money" };
+  let text = "";
+  for (const k of Object.keys(boosts) as Boost[]) if (boosts[k] > 0) { boosts[k] -= dt; if (phase === "play") text += `<b class="${k}">${names[k]} ${Math.ceil(Math.max(0, boosts[k]))}</b>`; }
+  if (text !== shownBoost) $("#boost").innerHTML = shownBoost = text;
+  pour(dt);
   if (phase !== "play") { if (cookie.visible) gone(); return; }
-  if (cookieAge < 0) { if (ripped && !hop && !soon && (cookieIn -= dt) < 0) bake(); return; }
+  if (cookieAge < 0) { if (ripped && !hop && !soon && !boss && (cookieIn -= dt * (angry() ? 1.4 : 1)) < 0) bake(); return; }
   cookieAge += dt;
   if (cookieAge > 13) return void gone();
   if (!sitting && cookieAge > 0.6 && Math.hypot(me.x - cookie.position.x, me.z - cookie.position.z) < 1.2) return eat();
@@ -894,7 +1025,7 @@ function sneak() {
   imp.visible = true;
   impSits = false;
   impHits = impAway = impHurt = stolen = 0;
-  toast("Krampus wants your money!");
+  recorder?.note("message", "Krampus comes");
   [220, 208, 196, 147].forEach((f, i) => setTimeout(() => tone(f, f * 0.97, 0.25, 0.12, "sawtooth", 0.3), i * 150));
 }
 const impMiddle = () => imp.position.clone().setY(0.85);
@@ -914,17 +1045,17 @@ function hitThief() {
 }
 /** He drops everything, with interest, and runs home. */
 function payBack() {
-  const money = Math.round(stolen * THIEF.back) + Math.round((TOOLS[owned]?.price ?? 120_000) * 0.02);
+  const money = Math.round(stolen * THIEF.back) + Math.round(goalPrice(owned) * 0.02);
   cash += money;
   stolen = 0;
   impAway = 0.01;
   counts.beaten++;
   jingle();
-  float(`+$${money.toLocaleString("en-US")}`, "KRAMPUS DROPS IT ALL");
+  gained(money, "KRAMPUS DROPS IT ALL");
 }
 function thief(dt: number) {
   if (phase !== "play") { if (imp.visible) (imp.visible = false, cash += stolen, stolen = 0); return; }
-  if (!imp.visible) { if (ripped && cash > 200 && !hop && !soon && cookieAge < 0 && (impIn -= dt) < 0) sneak(); return; }
+  if (!imp.visible) { if (ripped && cash > 200 && !hop && !soon && cookieAge < 0 && !boss && bossIn > 0 && (impIn -= dt * (angry() ? 2 : 1)) < 0) sneak(); return; }
   impHurt = Math.max(0, impHurt - dt);
   // He sits down between you and the open garden, never inside the present or the fire.
   const to = impAway ? HOME : clear(V(me.x - Math.sin(yaw + 0.22) * 4.6, 0, me.z - Math.cos(yaw + 0.22) * 4.6), 1.4), gap = to.clone().sub(imp.position).setY(0), far = gap.length();
@@ -951,7 +1082,6 @@ function adopt() {
   jingle();
   tone(700, 1100, 0.18, 0.1, "triangle", 0.2);
   setTimeout(() => tone(1050, 620, 0.32, 0.1, "triangle", 0.2), 170);
-  float("NEW KITTEN!", "MEOW");
 }
 let run = 0, joy = 0;
 /** The kitten follows you and sits down when you stop. */
@@ -972,23 +1102,195 @@ let checkIn = 0, newsIn = 6, news = "";
 function goals(dt: number) {
   if ((newsIn -= dt) < 0) {
     newsIn = 15;
-    const box = $("#news");
-    box.style.opacity = "0";
-    setTimeout(() => { box.textContent = phase === "play" ? (news = headline(TOTAL - left, news, Math.random())) : ""; box.style.opacity = "1"; }, 500);
+    news = headline(TOTAL - left, news, Math.random());
   }
   if ((checkIn -= dt) > 0 || phase !== "play") return;
   checkIn = 0.5;
-  const now = { ...counts, ripped: TOTAL - left, owned, hired: team.reduce((n, l) => n + l.length, 0), chair }, next = GOALS.find((g) => !won.has(g.id) && g.done(now));
+  const now = { ...counts, ripped: TOTAL - left, owned, hired: team.reduce((n, l) => n + l.length, 0), chair, santa: santaLevel }, next = GOALS.find((g) => !won.has(g.id) && g.done(now));
   if (!next) return;
   // One at a time, so each card can be read.
   checkIn = 3.4;
   won.add(next.id);
   joy = 1;
-  const card = $("#medal"), name = document.createElement("b");
-  name.textContent = next.name;
-  card.replaceChildren(name, `${next.how}${cat ? ". Kitten +2%" : ""}`);
-  card.animate([{ opacity: 0, transform: "translateX(120%)" }, { opacity: 1, transform: "none", offset: 0.08 }, { opacity: 1, transform: "none", offset: 0.92 }, { opacity: 0, transform: "translateX(120%)" }], 3300);
+  toast(next.name, `${next.how}${cat ? ". Kitten +2%" : ""}`);
   [784, 1047, 1319].forEach((f, i) => setTimeout(() => bell(f, 0.07), i * 80));
+}
+
+// ---------------------------------------------------------------- the mini boss
+const crew = bosses();
+let boss: { is: Boss; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number } | null = null, bossIn: number = BOSS.every, met = 0;
+crew.forEach((b) => { b.mesh.visible = false; scene.add(b.mesh); });
+const bossMiddle = () => (boss ? boss.is.mesh.position.clone().setY(boss.is.tall * 0.5) : present.position.clone().setY(2));
+/** True when you point at the boss. He is much taller than wide, so three balls stand for his body. */
+function aimBoss() {
+  if (!boss || boss.away) return false;
+  aim();
+  return [0.22, 0.5, 0.8].some((k) => ray.ray.distanceToPoint(bossMiddle().setY(boss!.is.tall * k)) < 1.6);
+}
+function callBoss() {
+  const a = Math.atan2(me.x - present.position.x, me.z - present.position.z), s = size() / 2;
+  // He stands on your side of the garden, next to the present.
+  const flip = Math.random() < 0.5 ? -1 : 1, home = V(present.position.x + Math.sin(a + flip * 0.75) * (s * 1.42 + 3.5), 0, present.position.z + Math.cos(a + flip * 0.75) * (s * 1.42 + 3.5));
+  if (Math.hypot(home.x, home.z) > 19) home.multiplyScalar(19 / Math.hypot(home.x, home.z));
+  boss = { is: crew[met++ % crew.length], life: BOSS.life, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), away: 0 };
+  boss.is.mesh.position.copy(boss.home).setY(26);
+  boss.is.mesh.visible = true;
+  if (cookie.visible) gone();
+  say("boss", true);
+  [147, 139, 131, 98].forEach((f, i) => setTimeout(() => tone(f, f * 0.96, 0.42, 0.2, "sawtooth", 0.5), i * 230));
+}
+function hurtBoss(seconds: number) {
+  if (!boss || boss.away) return;
+  boss.life -= seconds;
+  boss.hurt = Math.min(0.35, boss.hurt + seconds + 0.1);
+  if (boss.life > 0) return;
+  const money = Math.round((goalPrice(owned) * BOSS.prize) / 10) * 10, at = bossMiddle();
+  boss.away = 0.01;
+  counts.bosses++;
+  cash += money;
+  gained(money, "BOSS BEATEN");
+  start("frenzy");
+  toast(`${boss.is.name} is beaten!`, "Rip frenzy: one swipe tears a whole side");
+  say("won", true);
+  boom(1);
+  shake = 1.2;
+  for (let i = 0; i < 130; i++) sparks.add(at, V(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().multiplyScalar(rand(4, 14)), i % 2 ? "#ffd05a" : FIRE[i % 6], rand(0.4, 0.9), rand(0.8, 2));
+  [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => setTimeout(() => bell(f, 0.13), i * 80));
+}
+const coal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), new THREE.MeshStandardMaterial({ color: "#1d1824", roughness: 0.6, emissive: "#ff4a12", emissiveIntensity: 0.35, flatShading: true }));
+const mark = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.65, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff3a22", transparent: true, opacity: 0.8, depthWrite: false }));
+let coalAge = -1, coalFrom = V(), coalTo = V();
+coal.visible = mark.visible = false;
+scene.add(coal, mark);
+/** He throws coal at the place where you stand. The red ring shows where it lands, so walk. */
+function stepCoal(dt: number) {
+  if (coalAge < 0) return;
+  const t = (coalAge += dt) / 1.25;
+  coal.position.lerpVectors(coalFrom, coalTo, t).y += Math.sin(Math.min(1, t) * Math.PI) * 4.5;
+  coal.rotation.set(clock * 7, clock * 5, 0);
+  mark.scale.setScalar(1.35 - t * 0.35);
+  sparks.add(coal.position, V(rand(-1, 1), rand(0, 2), rand(-1, 1)), "#ff7a2a", rand(0.3, 0.6), 0.5);
+  if (t < 1) return;
+  coalAge = -1;
+  coal.visible = mark.visible = false;
+  boom(0.6);
+  for (let i = 0; i < 26; i++) sparks.add(coalTo, V(rand(-6, 6), rand(1, 7), rand(-6, 6)), i % 2 ? "#ff7a2a" : "#6a6078", rand(0.3, 0.7), rand(0.5, 1));
+  const away = me.clone().sub(coalTo).setY(0);
+  if (away.length() > 1.9) return;
+  const lost = Math.floor(cash * 0.03);
+  cash -= lost;
+  recorder?.note("message", "coal hit");
+  push.copy(away.lengthSq() > 0.01 ? away.normalize() : V(Math.sin(yaw), 0, Math.cos(yaw))).multiplyScalar(11);
+  shake = 1.4;
+}
+let shownBoss = "";
+function fight(dt: number) {
+  const bar = $("#boss");
+  if (phase !== "play") { if (boss) (boss.is.mesh.visible = false, boss = null); if (!bar.hidden) bar.hidden = true; coal.visible = mark.visible = false; coalAge = -1; return; }
+  stepCoal(dt);
+  // He waits until you own something to throw, and never comes while you rest or Krampus is here.
+  if (!boss && ripped && TOOLS.slice(0, owned).some((t) => t.wait) && !sitting && !imp.visible && !hop) {
+    const was = bossIn;
+    bossIn -= dt;
+    if (was > BOSS.warn && bossIn <= BOSS.warn) [98, 98].forEach((f, i) => setTimeout(() => tone(f, f, 0.5, 0.2, "sawtooth", 0.6), i * 600));
+    if (bossIn < 4 && Math.floor(was) !== Math.floor(bossIn) && bossIn > 0) tone(880, 880, 0.1, 0.12, "square", 0.3);
+    if (bossIn <= 0) callBoss();
+  }
+  const next = crew[met % crew.length], text = boss ? (boss.away ? "" : `${boss.is.name}|${Math.ceil(boss.t)} s|${Math.max(0, Math.round((boss.life / BOSS.life) * 100))}`) : bossIn <= BOSS.warn ? `${next.name} is coming|${Math.ceil(bossIn)} s|${Math.round((bossIn / BOSS.warn) * 100)}` : "";
+  if (text !== shownBoss) {
+    shownBoss = text;
+    bar.hidden = !text;
+    const [name, time, part] = text.split("|");
+    if (text) (bar.querySelector("b")!.textContent = name, bar.querySelector("span")!.textContent = time, bar.querySelector("i")!.style.transform = `scaleX(${+part / 100})`, bar.classList.toggle("soon", !boss));
+  }
+  if (!boss) return;
+  const { mesh, move } = boss.is, p = mesh.position;
+  if (boss.away) {
+    // Beaten or bored: he jumps out of the garden.
+    boss.away += dt;
+    p.y += dt * (4 + boss.away * 26);
+    mesh.rotation.y += dt * 12;
+    move(clock, "hurt");
+    if (boss.away > 1.6) (mesh.visible = false, boss = null, bossIn = BOSS.every);
+    return;
+  }
+  if (p.y > 0) {
+    p.y = Math.max(0, p.y - dt * 30);
+    if (!p.y) (boom(1), shake = 1.3, Array.from({ length: 50 }, (_, i) => sparks.add(p, V(Math.sin(i) * rand(4, 9), rand(1, 5), Math.cos(i) * rand(4, 9)), "#c9c3e6", rand(0.5, 1), 0.9)));
+    mesh.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
+    return;
+  }
+  boss.t -= dt;
+  boss.hurt = Math.max(0, boss.hurt - dt);
+  // He walks from side to side, so you have to follow him with your aim.
+  const side = V(me.z - boss.home.z, 0, boss.home.x - me.x).normalize(), want = clear(boss.home.clone().addScaledVector(side, Math.sin(clock * 0.9) * 2.4), 2.4), gap = want.sub(p).setY(0), walking = gap.length() > 0.25;
+  if (walking) p.addScaledVector(gap.normalize(), dt * 2.2);
+  mesh.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
+  move(clock, boss.hurt ? "hurt" : walking ? "walk" : "steal");
+  // Hands, scissors and the chainsaw work too when you stand close.
+  if (down && !TOOLS[tool].wait && aimBoss() && Math.hypot(me.x - p.x, me.z - p.z) < 6) (hurtBoss(dt * 0.5), kick = 0.4, Math.random() < 0.3 && sparks.add(bossMiddle(), V(rand(-4, 4), rand(1, 5), rand(-4, 4)), "#ffd05a", 0.4, 0.7));
+  if ((boss.coalIn -= dt) < 0) {
+    boss.coalIn = angry() ? 2.6 : 3.4;
+    coalAge = 0;
+    coalFrom = p.clone().setY(4.6);
+    coalTo = me.clone().setY(0.2);
+    coal.visible = mark.visible = true;
+    mark.position.copy(coalTo).setY(0.09);
+    tone(300, 120, 0.3, 0.12, "sawtooth", 0.2);
+  }
+  if (boss.t > 0) return;
+  const taken = Math.floor(cash * BOSS.takes);
+  cash -= taken;
+  boss.away = 0.01;
+  toast(`${boss.is.name} got away`, `He took $${taken.toLocaleString("en-US")}`);
+}
+
+// ---------------------------------------------------------------- the angry present
+/** Cocoa calms the present for some minutes. You buy it from Santa. */
+function cocoa() {
+  const price = cocoaPrice(owned);
+  if (!angry() || !nearSanta()) return;
+  if (cash < price) return void tone(200, 160, 0.15, 0.1, "square");
+  cash -= price;
+  calm = ANGRY.calm;
+  counts.cocoa++;
+  jingle();
+  say("calm", true);
+}
+function temper(dt: number) {
+  const was = calm;
+  calm = Math.max(0, calm - dt);
+  if (angry() && (!told.has("angry") || was > 0)) (say("angry", true), said.angry = 0, tell("angry"), boom(0.8), shake = 1);
+  rage += ((angry() ? 1 : 0) - rage) * Math.min(1, dt * 0.8);
+}
+
+// ---------------------------------------------------------------- Santa by the fire
+const claus = sittingSanta();
+let clausSize = 0, clausJoy = 0;
+claus.position.copy(SANTA_SPOT);
+claus.rotation.y = Math.atan2(-SANTA_SPOT.x * 0.3 + FIRE_SPOT.x * 0.3 - SANTA_SPOT.x * 0.2, FIRE_SPOT.z * 0.3 - SANTA_SPOT.z * 0.5);
+scene.add(claus);
+const nearSanta = () => phase === "play" && !sitting && Math.hypot(me.x - SANTA_SPOT.x, me.z - SANTA_SPOT.z) < 3.8;
+function feed() {
+  const price = santaPrice(santaLevel);
+  if (!nearSanta() || santaLevel >= SANTA) return;
+  if (cash < price) return void tone(200, 160, 0.15, 0.1, "square");
+  cash -= price;
+  santaLevel++;
+  const k = Math.floor(Math.random() * GIFTS.length);
+  gifts[k]++;
+  clausJoy = 1;
+  toast(santaLevel === SANTA ? "Final Claus!" : `Santa gives you: ${GIFTS[k].name}`, `Forever: ${GIFTS[k].about}`);
+  [196, 165, 147].forEach((f, i) => setTimeout(() => { tone(f, f * 0.82, 0.2, 0.22, "triangle", 0.3); puff(400, 0.12, 0.12, 200); }, i * 230));
+  jingle();
+}
+function santaLives(dt: number) {
+  // A thin boy first, a giant at the end. His belly grows faster than he does.
+  clausSize += (santaLevel / SANTA - clausSize) * Math.min(1, dt * 3);
+  clausJoy = Math.max(0, clausJoy - dt * 0.7);
+  const tall = 0.62 + clausSize * 1.05, laugh = Math.sin(clock * 22) * clausJoy * 0.05, breath = Math.sin(clock * 1.7) * 0.012;
+  claus.scale.set(tall * (0.82 + clausSize * 0.42 + laugh), tall * (1 + breath - laugh), tall * (0.85 + clausSize * 0.35 + laugh));
+  claus.rotation.z = Math.sin(clock * 0.8) * 0.02;
 }
 
 // ---------------------------------------------------------------- the chair by the fire
@@ -997,13 +1299,14 @@ let chair = false, sitting = false;
 const chill = new Chill(camera, (f) => tone(f, f, 0.14, 0.025, "triangle"));
 /** Marshmallows pay a little, the best ones the most. */
 function taste(how: "raw" | "soft" | "perfect" | "burnt") {
-  const money = Math.max(1, Math.round((TOOLS[owned]?.price ?? 120_000) * { raw: 0, soft: 0.002, perfect: 0.008, burnt: 0 }[how]));
+  const money = Math.max(1, Math.round(goalPrice(owned) * { raw: 0, soft: 0.002, perfect: 0.008, burnt: 0 }[how]));
   for (let i = 0; i < 5; i++) setTimeout(() => puff(rand(900, 1700), 0.05, 0.14), i * 110);
   if (how === "perfect" || how === "burnt") counts[how]++;
-  if (how === "raw") return float("Still cold");
-  if (how === "burnt") return (puff(300, 0.5, 0.2, 90), float("Charcoal", "BURNT"));
+  if (how === "raw") return toast("Still cold");
+  if (how === "burnt") return (puff(300, 0.5, 0.2, 90), toast("Burnt to charcoal"));
   cash += money;
-  float(`+$${money}`, how === "perfect" ? "PERFECT MARSHMALLOW" : "NICE AND WARM");
+  gained(money, how === "perfect" ? "PERFECT MARSHMALLOW" : "NICE AND WARM");
+  if (how === "perfect") toast("Perfect marshmallow!");
   if (how === "perfect") jingle();
 }
 const nearChair = () => phase === "play" && !sitting && Math.hypot(me.x - SEAT.x, me.z - SEAT.z) < 3.4;
@@ -1011,7 +1314,7 @@ function sit() {
   if (sitting) return stand();
   if (!nearChair()) return;
   if (!chair) {
-    if (cash < CHAIR) return toast(`The chair costs $${CHAIR}`);
+    if (cash < CHAIR) return void tone(200, 160, 0.15, 0.1, "square");
     cash -= CHAIR;
     chair = true;
     jingle();
@@ -1042,11 +1345,13 @@ function screen(dt: number) {
   shownCash += (cash - shownCash) * Math.min(1, dt * 14);
   const text = show(shownLeft);
   if (text !== before || !$("#left").textContent) $("#left").textContent = text;
-  $("#left").style.transform = `scale(${1 + pop * 0.16 + Math.min(0.04, speed * 0.004)})`;
+  $("#left").style.transform = `scale(${1 + pop * 0.07})`;
   $("#cash").textContent = `$${Math.floor(shownCash + 0.01).toLocaleString("en-US")}`;
   $("#whole").style.transform = `scaleX(${1 - left / TOTAL})`;
   const canUp = levels[tool] < LEVELS && cash >= upgradePrice(tool, levels[tool]), next = HELPERS.findLastIndex((_, k) => canHire(k));
-  const key = `${tool} ${owned} ${canUp} ${next} ${cash >= (TOOLS[owned]?.price ?? 1e9)} ${phase === "play"} ${ripped}`;
+  // The bar under the next tool fills with your money.
+  const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / TOOLS[owned].price) * 50) / 50 : 0;
+  const key = `${tool} ${owned} ${canUp} ${next} ${saved} ${levels[tool]} ${phase === "play"} ${ripped}`;
   if (wheel.open) wheel.update(slices());
   if (key !== shownKey) {
     shownKey = key;
@@ -1054,10 +1359,11 @@ function screen(dt: number) {
     $("#shop").style.display = phase === "play" && ripped ? "" : "none";
     $("#shop").classList.toggle("can", canUp || next >= 0 || cash >= (TOOLS[owned]?.price ?? 1e9));
     buttons.forEach((b, i) => {
-      const can = i === owned && cash >= TOOLS[i].price;
+      const can = i === owned && saved >= 1;
       b.className = i === tool ? "on" : i < owned ? "" : can ? "can" : "locked";
-      b.hidden = i > owned + 1;
-      b.querySelector("small")!.textContent = i < owned ? (i === tool ? "in hand" : "ready") : can ? "BUY NOW" : `$${near(TOOLS[i].price)}`;
+      b.hidden = i > owned;
+      b.querySelector("small")!.textContent = i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : `$${near(TOOLS[i].price)}`;
+      b.style.setProperty("--full", i === owned ? String(saved) : "0");
     });
   }
   const dot = $("#dot"), wall = pull?.wall ?? (locked && !sitting && !wheel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
@@ -1068,14 +1374,17 @@ function screen(dt: number) {
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
   const buy = cash >= (TOOLS[owned]?.price ?? Infinity) ? [String(owned + 1), `Buy ${TOOLS[owned].name}`] : next >= 0 ? ["Q", `Hire: ${HELPERS[next].name}`] : canUp ? ["E", `Stronger ${TOOLS[tool].name}`] : null;
-  const tip = imp.visible && !impAway && !wheel.open && stolen > 0 ? `Krampus took $${Math.floor(stolen).toLocaleString("en-US")}. Click him ${THIEF.hits - impHits}x!` : sitting && !wheel.open ? (idleSeat > 9 ? "" : "Hold the mouse to roast <kbd>Q</kbd>Phone <kbd>Scroll</kbd>Next video <kbd>W</kbd>Stand up") : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
+  const price = santaPrice(santaLevel), money = (n: number) => `$${n.toLocaleString("en-US")}`, key2 = (k: string, text: string, ok = true) => `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
+  const byFire = nearSanta() && !touch && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(owned))}`, cash >= cocoaPrice(owned)) : "") : nearChair() && !touch && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
+  // One line above the tools: the most useful thing you can do right now.
+  const tip = wheel.open ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : TOOLS[tool].wait ? "Shoot the boss" : "Scroll to a tool you can throw") : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (buy ? key2(buy[0], buy[1]) : "") : "Click the present to go on");
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
   const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
   const right = x + gap + wide + 10 < innerWidth, bx = !front ? innerWidth / 2 - wide / 2 : clamp(right ? x + gap : x - wide / 2, 10, innerWidth - wide - 10), by = !front ? 130 : clamp(right ? y - 26 : y + gap * 0.9, innerWidth < 700 ? 150 : 50, innerHeight - 230);
   bubble.style.transform = `translate(${bx}px, ${by}px)`;
-  bubble.style.opacity = words && !teller ? "1" : "0";
-  $("#story").style.opacity = words && teller ? "1" : "0";
+  bubble.style.opacity = words && !teller && !boss ? "1" : "0";
+  messages(dt);
 }
 
 // ---------------------------------------------------------------- every frame
@@ -1122,6 +1431,8 @@ function step(dt: number) {
     // The fire is hot.
     const fx = me.x - FIRE_SPOT.x, fz = me.z - FIRE_SPOT.z, heat = Math.hypot(fx, fz);
     if (heat < 1.5) (me.x = FIRE_SPOT.x + (fx / (heat || 1)) * 1.5, me.z = FIRE_SPOT.z + (fz / (heat || 1)) * 1.5);
+    // Santa and the boss are solid too.
+    for (const [p, r] of [[SANTA_SPOT, 0.9 + clausSize * 0.8], [boss && !boss.away ? boss.is.mesh.position : null, 2.2]] as [THREE.Vector3 | null, number][]) if (p) { const x = me.x - p.x, z = me.z - p.z, d = Math.hypot(x, z) || 1; if (d < r) (me.x = p.x + (x / d) * r, me.z = p.z + (z / d) * r); }
     // It crackles, louder when you are close.
     if (heat < 11 && Math.random() < dt * 9) puff(rand(900, 3400), rand(0.015, 0.05), (1 - heat / 11) ** 2 * rand(0.05, 0.3));
     const flat = Math.hypot(me.x, me.z);
@@ -1132,13 +1443,16 @@ function step(dt: number) {
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
+    if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
     helpersWork(dt);
     helped += before - left;
     cookies(dt);
     thief(dt);
+    fight(dt);
+    temper(dt);
+    santaLives(dt);
     pet(dt);
     goals(dt);
     idleSeat = sitting ? idleSeat + dt : 0;
@@ -1147,8 +1461,8 @@ function step(dt: number) {
     ending(dt);
     talk(dt);
     idle += dt;
-    if (idle > 14 && ripped && phase === "play") (idle = 0, say("idle"));
-    if (phase === "play" && ripped && !hop && (surprise -= dt) < 0) {
+    if (idle > 30 && ripped && phase === "play") (idle = 0, say("idle"));
+    if (phase === "play" && ripped && !hop && !boss && (surprise -= dt) < 0) {
       const kind = (["hop", "sneeze", "bribe"] as Trick[])[tricks++ % 3];
       surprise = 90;
       announce(LINES[kind][Math.floor(Math.random() * LINES[kind].length)]);
@@ -1185,7 +1499,7 @@ function step(dt: number) {
   swing = clamp(swing + swingSpeed * dt, -0.7, 0.7);
   gift.card.rotation.z = swing;
   lid(dt);
-  const feel: Mood = pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000) ? "sad" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
+  const feel: Mood = pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
   if (feel !== mood) gift.setMood((mood = feel));
   walls.forEach((w) => (w.uniforms.uSize.value = s));
   pool.position.set(home.x, 0.035, home.z);
@@ -1219,7 +1533,7 @@ function step(dt: number) {
   sparks.step(dt);
 
   const tall = renderer.domElement.height * 0.5 * camera.projectionMatrix.elements[5];
-  world.update(clock, tall, camera.position, treeLight);
+  world.update(clock, tall, camera.position, treeLight, rage);
   sparks.set(clock, tall);
   starGlow.set(clock, tall, star.visible ? 1 : 0, star.scale.x);
   if ((shadowAt -= dt) < 0) (shadowAt = hop ? 0 : 0.2, renderer.shadowMap.needsUpdate = true);
@@ -1240,7 +1554,7 @@ const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
 window.addEventListener("wheel", (e) => { if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
-document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; if (!locked) (down = false, letGo()); });
+document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
   // The right button opens the wheel, too.
@@ -1272,6 +1586,8 @@ window.addEventListener("keydown", (e) => {
   if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
   if (live && e.code === "KeyF") sit();
   if (live && e.code === "KeyE") upgrade();
+  if (live && e.code === "KeyR") feed();
+  if (live && e.code === "KeyC") cocoa();
   if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; else hire(); }
   if (e.code === "KeyM") quiet();
 });
@@ -1340,7 +1656,10 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   look: (y: number, p: number) => ((yaw = y), (pitch = p)),
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
-  bake, sneak, adopt, hitThief,
+  bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  /** Moves a clock of the game, to test what comes later. */
+  time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
+  more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */

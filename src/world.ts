@@ -251,7 +251,7 @@ const engine = join(
 );
 const wagon = (color: string, load: THREE.BufferGeometry[]) => join(part(soft(1.9, 0.65, 0.95), color, [0, 0.78, 0], 1, [0, 0, 0], 0.25), part(soft(2, 0.1, 1.04), "#edb23c", [0, 1.1, 0]), part(soft(0.5, 0.1, 0.14), "#2a2238", [1.15, 0.5, 0]), ...load, ...wheels([-0.55, 0.55], 0.27));
 const box = (x: number, c: string, s: number) => [part(soft(s, s, s, 0.05), c, [x, 1.1 + s / 2, 0]), part(soft(0.12, s + 0.02, s + 0.02, 0.02), "#fff0d8", [x, 1.1 + s / 2, 0])];
-const TRAIN = [engine, wagon("#c9302a", [...box(-0.45, "#2f8a57", 0.7), ...box(0.42, "#edb23c", 0.6)]), wagon("#2f7a55", [part(ball, "#f4f4ff", [0, 1.1, 0], [0.8, 0.42, 0.42])]), wagon("#3d63b8", [...box(-0.4, "#c9302a", 0.6), ...box(0.4, "#8450ae", 0.75)]), wagon("#c9302a", [part(cone, "#2e7f61", [0, 1.55, 0], [0.46, 0.95, 0.46]), part(cone, "#2e7f61", [0, 1.95, 0], [0.34, 0.75, 0.34]), part(ball, "#edb23c", [0, 2.36, 0], 0.09)])];
+export const TRAIN = [engine, wagon("#c9302a", [...box(-0.45, "#2f8a57", 0.7), ...box(0.42, "#edb23c", 0.6)]), wagon("#2f7a55", [part(ball, "#f4f4ff", [0, 1.1, 0], [0.8, 0.42, 0.42])]), wagon("#3d63b8", [...box(-0.4, "#c9302a", 0.6), ...box(0.4, "#8450ae", 0.75)]), wagon("#c9302a", [part(cone, "#2e7f61", [0, 1.55, 0], [0.46, 0.95, 0.46]), part(cone, "#2e7f61", [0, 1.95, 0], [0.34, 0.75, 0.34]), part(ball, "#edb23c", [0, 2.36, 0], 0.09)])];
 const RAIL = 28.1;
 export const FIRE_SPOT = new THREE.Vector3(-14.5, 0, 9.5);
 const campfire = join(
@@ -287,6 +287,9 @@ const slope = (x: number, z: number) => {
 /** Every house stands on its own flat piece of ground, or one side of it would hang in the air. */
 const hill = (x: number, z: number) => homes.reduce((y, h) => y + (slope(h.x, h.z) - y) * smooth(h.s * 4, h.s * 2.9, Math.hypot(h.x - x, h.z - z)), slope(x, z));
 
+const CALM = new THREE.Color("#3b3668"), RAGE = new THREE.Color("#5e1f2c");
+/** Santa sits on the other side of the fire. */
+export const SANTA_SPOT = FIRE_SPOT.clone().add(new THREE.Vector3(FIRE_SPOT.z, 0, -FIRE_SPOT.x).normalize().multiplyScalar(3.3));
 const V3 = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const random = seeded(77);
@@ -309,9 +312,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   clouds.minFilter = clouds.magFilter = THREE.LinearFilter;
   clouds.needsUpdate = true;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 40, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime: { value: 0 }, uAurora: { value: 0 }, uSoft: { value: clouds } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime: { value: 0 }, uAurora: { value: 0 }, uAngry: { value: 0 }, uSoft: { value: clouds } },
     vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vDir; uniform float uTime, uAurora; uniform sampler2D uSoft;
+    fragmentShader: `varying vec3 vDir; uniform float uTime, uAurora, uAngry; uniform sampler2D uSoft;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float ridge(float a, float f, float s) { return abs(sin(a * f + s)) * 0.55 + abs(sin(a * f * 2.3 + s * 2.0)) * 0.3 + abs(sin(a * f * 5.1 + s)) * 0.15; }
       vec3 stars(vec2 p, float many, float size) { vec2 id = floor(p); float n = hash(id); vec2 o = vec2(hash(id + 7.0), hash(id + 13.0)) * 0.6 + 0.2;
@@ -351,6 +354,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
         float far = 0.055 + ridge(a, 3.0, 0.4) * 0.11, close = 0.03 + ridge(a, 4.0, 2.0) * 0.065, crag = texture2D(uSoft, vec2(a * 2.5, h * 5.0)).r;
         vec3 rock = mix(vec3(0.15, 0.1, 0.23), vec3(0.4, 0.33, 0.52), smoothstep(0.045, 0.0, far - h) * step(0.45, crag + (h - 0.09) * 2.0));
         c = mix(c, rock, smoothstep(0.002, -0.002, h - far)); c = mix(c, vec3(0.085, 0.07, 0.165), smoothstep(0.002, -0.002, h - close));
+        // An angry present turns the night red, with slow lightning in the clouds.
+        float lum = dot(c, vec3(0.4, 0.45, 0.35)), flash = pow(max(0.0, sin(uTime * 0.9) * sin(uTime * 2.3 + 1.0)), 24.0);
+        c = mix(c, vec3(0.2, 0.012, 0.02) * (1.3 - h) + lum * vec3(1.5, 0.42, 0.3) + flash * thick * vec3(0.9, 0.25, 0.2), uAngry * 0.88);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -545,7 +551,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
 
   return {
     shine,
-    update(clock: number, height: number, eye: THREE.Vector3, tree: number) {
+    update(clock: number, height: number, eye: THREE.Vector3, tree: number, angry: number) {
+      sky.material.uniforms.uAngry.value = angry;
+      (scene.fog as THREE.Fog).color.lerpColors(CALM, RAGE, angry);
       sky.material.uniforms.uTime.value = clock;
       sky.material.uniforms.uAurora.value = tree;
       sky.position.set(eye.x, 0, eye.z);

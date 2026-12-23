@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BOOST, CELLS, cookiePrize, HELPERS, Side, TOOLS } from "./rules";
+import { BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, steal } from "./goals";
 import { MILESTONES } from "./voice";
@@ -33,10 +33,10 @@ test("the wheel finds the slice you push toward", () => {
 });
 test("golden cookies always give something", () => {
   expect(cookiePrize(0.1, true, 1).kind).toBe("gold");
-  expect(cookiePrize(0.6, true, 1).kind).toBe("rush");
+  expect(["storm", "frenzy", "rush"]).toEqual([0.3, 0.5, 0.6].map((r) => cookiePrize(r, true, 1).kind));
   // Nobody to speed up yet, and nothing left to buy.
   expect(cookiePrize(0.6, false, 2)).toEqual({ kind: "luck", cash: 100 });
-  expect(cookiePrize(0.9, true, TOOLS.length)).toEqual({ kind: "luck", cash: 12_000 });
+  expect(cookiePrize(0.9, true, TOOLS.length)).toEqual({ kind: "luck", cash: 15_000 });
   expect(BOOST).toBeGreaterThan(1);
 });
 test("Krampus never takes more than a third", () => {
@@ -47,11 +47,23 @@ test("Krampus never takes more than a third", () => {
   expect(steal(0, 0, 1)).toBe(0);
 });
 test("achievements start locked and can all be reached", () => {
-  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
+  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false, santa: 0 }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, bosses: 4, storms: 1, cocoa: 1, santa: SANTA, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
   expect(GOALS.filter((g) => g.done(none)).length).toBe(0);
   expect(GOALS.every((g) => g.done(all))).toBe(true);
   expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length);
 });
 test("the news never repeats at once", () => {
   for (const roll of [0, 0.3, 0.999]) { const a = headline(0, "", roll); expect(headline(0, a, roll)).not.toBe(a); }
+});
+test("a red cookie never takes more than you have", () => {
+  for (const roll of [0, 0.6, 0.9]) { const p = redPrize(roll, 100, 3); if (p.kind === "ruin") expect(p.cash).toBeLessThanOrEqual(100); }
+});
+test("every throwing tool can beat a boss in time", () => {
+  const best = TOOLS[TOOLS.length - 1];
+  // Hits per second times damage: even the first throwing tool needs less than the time he stays.
+  for (const t of TOOLS.filter((t) => t.wait)) expect(BOSS.life / (bossHit(t, best) / t.wait!)).toBeLessThan(BOSS.stay);
+});
+test("old saves keep their tools and upgrades", () => {
+  expect(moveTools(OLD_TOOLS, 4, 3, [1, 2, 3, 4, 0, 0])).toEqual({ owned: 5, tool: 4, levels: [1, 2, 3, 0, 4, 0, 0, 0, 0] });
+  expect(moveTools(OLD_TOOLS, 9, 0, [0, 0, 0, 0, 0, 0])).toBe(null);
 });

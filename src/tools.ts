@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CUP, type P, PINCH, type Pose, RELAXED, TRIGGER, WRAP, cone, handShape, melt, skin } from "./hand";
-import { ball, cone as spike, join, painted, part, ring, soft, softDisc, tube, woolly } from "./world";
+import { TRAIN, ball, cone as spike, join, painted, part, ring, soft, softDisc, tube, woolly } from "./world";
 
 const RED = "#c4281f", STEEL = "#cfd6e4", DARK = "#2d2833";
 const solid = (g: THREE.BufferGeometry, rough = 0.6) => new THREE.Mesh(g, painted(rough));
@@ -351,15 +351,62 @@ function santaBell() {
   clapper.position.y = y(262) * k;
   return make(-0.08, 0.24, -0.14, scaled(k, shiny, 0.24), scaled(k, dressed, 0.5), scaled(k, wood, 0.45), clapper, gripped(WRAP, [0, 0, 0], 0.045));
 }
+/** A candy cane as a string of short red and white pieces. It stands upright, and is about 1.5 high. */
+const candyCane = () => {
+  const line = new THREE.CatmullRomCurve3([[0, -0.75, 0], [0, -0.3, 0], [0, 0.15, 0], [0, 0.45, 0], [0.07, 0.66, 0], [0.26, 0.76, 0], [0.45, 0.66, 0], [0.51, 0.44, 0]].map((p) => new THREE.Vector3(...p))), n = 17;
+  return join(...Array.from({ length: n }, (_, i) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 4 }, (_, j) => line.getPointAt((i + j / 3) / n))), 4, 0.105, 16), i % 2 ? SNOW : "#dd2a24", [0, 0, 0], 1, [0, 0, 0], 0.12)), part(ball, "#dd2a24", [0, -0.75, 0], [0.105, 0.05, 0.105]), part(ball, "#dd2a24", [0.51, 0.44, 0], [0.105, 0.05, 0.105]));
+};
+const dressed = () => join(once("cane", candyCane), bow().scale(0.5, 0.5, 0.5).translate(0, 0.2, 0.14));
+function caneInHand() {
+  const k = 0.5, cane = scaled(k, dressed().translate(0, 0.42, 0), 0.22);
+  cane.name = "cane";
+  cane.rotation.set(-0.35, 0.5, -0.1);
+  return make(-0.06, 0.1, -0.16, cane, gripped(WRAP, [0, 0, 0], 0.052));
+}
+function snowCannon() {
+  const on = sheet(816, 303), k = 0.37, BLUE = "#3a78c9", up = (px: number, py: number) => on(px, py);
+  const shiny = join(
+    // The barrel with a wide mouth, golden bands and a cold blue body.
+    barrel(on, 254, BLUE, [690, 0.2], [688, 0.27], [694, 0.29], [704, 0.25], [722, 0.18], [760, 0.18], [762, 0]), barrel(on, 254, "#12203a", [692, 0.2], [712, 0]), band(on, 254, BRIGHT, 718, 727, 0.21), band(on, 254, BRIGHT, 750, 760, 0.25), band(on, 254, BLUE, 758, 816, 0.27, 5), band(on, 254, BRIGHT, 808, 818, 0.285),
+    // The funnel on top.
+    ...[["#3a78c9", 0]].map(([c]) => part(new THREE.LatheGeometry([[0.1, -0.02], [0.13, 0.08], [0.3, 0.3], [0.33, 0.34], [0.3, 0.35], [0.26, 0.3]].map(([r, y]) => new THREE.Vector2(r, y)), 30), c as string, up(786, 230), 1, [0, 0, 0], 0.2)), part(new THREE.TorusGeometry(0.325, 0.028, 10, 34), BRIGHT, up(786, 196), 1, [Math.PI / 2, 0, 0]),
+    // A small gauge on the side.
+    part(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 22), BRIGHT, up(784, 254).map((v, i) => (i ? v : -0.27)) as At, 1, [0, 0, Math.PI / 2]), part(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 22), "#fffdf8", up(784, 254).map((v, i) => (i ? v : -0.275)) as At, 1, [0, 0, Math.PI / 2]), part(soft(0.02, 0.07, 0.016, 0.004, 1), "#d8241f", up(784, 251).map((v, i) => (i ? v : -0.312)) as At, 1, [0.6, 0, 0]),
+    ...trigger(on, 788, 290),
+  );
+  const wood = join(plate(on, "#4a2a1c", 0.27, [[796, 277], [828, 277], [839, 325], [809, 333]], 6, 0, 0.05), plate(on, "#8b5130", 0.3, [[804, 284], [822, 284], [830, 320], [813, 324]], 4), plate(on, WOOD, 0.24, [[735, 270], [815, 278], [815, 284], [738, 280]], 3));
+  const snow = scaled(k, join(...[[0, 0.34, 0, 0.21], [0.13, 0.33, 0.09, 0.14], [-0.14, 0.32, 0.05, 0.15], [0.03, 0.32, -0.16, 0.14], [0, 0.48, 0.02, 0.15]].map(([x, y, z, r]) => { const p = up(786, 230); return part(woolly(new THREE.SphereGeometry(1, 16, 12), 0.05, 6), "#f7f9ff", [x, p[1] + y, p[2] + z], r, [0, 0, 0], 0.12); })), 0.95);
+  snow.name = "snow";
+  return aimed(make(-0.1, 0.05, -0.18, scaled(k, shiny, 0.28), scaled(k, wood, 0.7), snow, gripped(TRIGGER, on(818, 305).map((v) => v * k) as At, 0.05, 0.2), under(on(740, 254).map((v) => v * k) as At, 0.09)), 0.2, 0.04);
+}
+/** You hold the engine of the toy train like a toy car. The real one comes when you throw it. */
+function trainInHand() {
+  const toy = new THREE.Mesh(TRAIN[0].clone().rotateY(Math.PI / 2 + 0.55).scale(0.17, 0.17, 0.17), painted(0.4));
+  toy.name = "toy";
+  toy.position.set(-0.02, 0.02, -0.12);
+  return make(-0.1, 0.02, -0.12, toy, holding(CUP, [0, 0.05, -0.02], 0.07, [0.3, -0.25, 1], [0.5, -1, 0], [0.42, -0.5, 1]));
+}
+export const flyingCane = () => { const g = new THREE.Group(), m = solid(dressed(), 0.22); m.rotation.x = Math.PI / 2; g.add(m); return g; };
+export const snowball = () => { const g = new THREE.Group(); g.add(solid(once("snowball", () => part(woolly(new THREE.SphereGeometry(0.34, 16, 12), 0.03, 8), "#f7f9ff", [0, 0, 0], 1, [0, 0, 0], 0.15)), 0.95)); return g; };
+/** The engine and two wagons, one behind the other, nose toward +z. */
+export const toyTrain = () => { const g = new THREE.Group(); [0, 1, 3].forEach((n, i) => { const m = new THREE.Mesh(TRAIN[n], painted(0.55)); m.rotation.y = -Math.PI / 2; m.position.z = -i * 2.5; g.add(m); }); return g; };
+/** Santa on a tree stump, with his legs in front of him. */
+export function sittingSanta() {
+  const g = new THREE.Group(), legs = [-1, 1].flatMap((s) => [part(new THREE.CapsuleGeometry(0.2, 0.42, 6, 16), "#c81c1c", [s * 0.25, 0.72, 0.42], 1, [Math.PI / 2, 0, s * -0.1]), part(new THREE.CapsuleGeometry(0.17, 0.32, 6, 16), "#c81c1c", [s * 0.28, 0.45, 0.78]), part(woolly(new THREE.TorusGeometry(0.17, 0.06, 10, 24), 0.014, 26), "#fbf7f2", [s * 0.28, 0.28, 0.78], 1, [Math.PI / 2, 0, 0], 0.1), part(soft(0.3, 0.24, 0.5, 0.1), "#2b2026", [s * 0.28, 0.12, 0.86])]);
+  g.add(solid(join(...santa(), ...legs, part(new THREE.CylinderGeometry(0.52, 0.6, 0.6, 22), "#6b4028", [0, 0.3, -0.05]), part(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 22), "#d9a066", [0, 0.61, -0.05])), 0.7));
+  g.traverse((o) => { o.castShadow = true; });
+  return g;
+}
 /** What you hold. Moving parts are named so the game can animate them. */
-export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED, PINCH)), scissors(), chainsaw(), carrotGun(), launcher(), santaBell()];
-/** A round golden cookie with icing and sweets on both sides. */
-export function goldenCookie() {
+export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED, PINCH)), scissors(), chainsaw(), caneInHand(), carrotGun(), snowCannon(), launcher(), trainInHand(), santaBell()];
+/** A round golden cookie with icing and sweets on both sides. The red one is for the angry time. */
+export function goldenCookie(red = false) {
   const g = new THREE.Group(), cookie = solid(join(
     part(woolly(new THREE.SphereGeometry(0.5, 40, 26), 0.02, 14), "#f0ad2c", [0, 0, 0], [1, 1, 0.26], [0, 0, 0], 0.2),
     ...[-1, 1].flatMap((s) => [part(woolly(new THREE.SphereGeometry(0.38, 36, 20), 0.035, 9), SNOW, [0, 0, s * 0.055], [1, 1, 0.26], [0, 0, 0], 0.08), ...Array.from({ length: 16 }, (_, i) => { const a = i * 2.4, q = 0.075 * Math.sqrt(i + 0.6); return part(ball, ["#d92b27", "#2f9a48", "#f2b92e", "#3f86d8"][i % 4], [Math.cos(a) * q, Math.sin(a) * q, s * (0.155 - q * q * 0.28)], [0.045, 0.02, 0.02], [0, 0, i * 1.7]); })]),
   ), 0.35), shine = cookie.material as THREE.MeshStandardMaterial;
-  shine.emissive.set("#a85c00");
+  shine.emissive.set(red ? "#b00a08" : "#a85c00");
+  if (red) shine.color.set("#ff4a3c");
   shine.emissiveIntensity = 0.45;
   g.add(cookie);
   return g;

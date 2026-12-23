@@ -12,7 +12,7 @@ export function play() {
     const before = time;
     if (t.wait) {
       // People aim at what is left, but not perfectly.
-      time += Math.max(t.wait, 0.6);
+      time += Math.max(t.wait, 0.4);
       cells = side.rip(((x += 0.37) % 1), ((y += 0.23) % 1), x % 1, y % 1, t.width / s);
     } else {
       const reach = Math.min(1, (6 * 0.25) / s), nx = Math.max(0, Math.min(1, x + reach * way));
@@ -31,7 +31,7 @@ export function play() {
     left -= gain;
     trail.push([left, time]);
     // Special paper pays more, and catching half of the golden cookies means x3 money for about 4% of the time.
-    const purse = cash + gain * 1.25 * purr(true, 4 + (12 * (TOTAL - left)) / TOTAL);
+    const purse = cash + gain * 1.25 * purr(true, 4 + (15 * (TOTAL - left)) / TOTAL);
     cash = purse;
     const next = HELPERS.findIndex((h, k) => hired[k] < h.max && cash >= hirePrice(h, hired[k]));
     if (owned < TOOLS.length && cash >= TOOLS[owned].price) (cash -= TOOLS[owned++].price, bought.push(Math.round(time)), x = 0, y = 0.05);

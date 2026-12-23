@@ -5,7 +5,7 @@ import { Side, WALL } from "./rules";
 import { ball } from "./world";
 
 const MASK = 512;
-export type Mood = "happy" | "talk" | "ouch" | "sad" | "shut";
+export type Mood = "happy" | "talk" | "ouch" | "sad" | "shut" | "angry";
 
 const noise = () => {
   const n = 128, d = new Uint8Array(n * n * 4).map(() => Math.random() * 255), t = new THREE.DataTexture(d, n, n);
@@ -127,11 +127,12 @@ function drawFace(mood: Mood) {
     if (mood === "ouch") { g.moveTo(x + s * 24, y - 24); g.lineTo(x - s * 16, y); g.lineTo(x + s * 24, y + 24); g.stroke(); }
     else if (mood === "shut") { g.arc(x, y + 12, 24, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
     else { g.ellipse(x, y, 17, 23, 0, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(x + 6, y - 9, 6, 0, 7); g.fill(); g.fillStyle = "#4a2424"; }
+    if (mood === "angry") { g.beginPath(); g.moveTo(x + s * 34, y - 58); g.lineTo(x - s * 28, y - 26); g.stroke(); }
     if (mood === "sad") { g.beginPath(); g.moveTo(x + s * 26, y - 40); g.lineTo(x - s * 16, y - 54); g.stroke(); }
   }
   g.beginPath();
   if (mood === "talk") { g.ellipse(256, 252, 32, 30, 0, 0, 7); g.fill(); g.fillStyle = "#e0654a"; g.beginPath(); g.ellipse(256, 266, 19, 12, 0, 0, 7); g.fill(); }
-  else if (mood === "sad") { g.arc(256, 284, 32, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+  else if (mood === "sad" || mood === "angry") { g.arc(256, 284, 32, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
   else if (mood === "ouch") { g.moveTo(212, 260); g.quadraticCurveTo(227, 236, 242, 258); g.quadraticCurveTo(257, 280, 272, 256); g.quadraticCurveTo(286, 236, 300, 258); g.stroke(); }
   else { g.arc(256, 228, 34, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); }
   const t = new THREE.CanvasTexture(c);
@@ -174,7 +175,7 @@ export class Gift {
     this.lid.scale.y = 1 / WALL;
     this.body.add(this.lid);
 
-    this.faces = { happy: drawFace("happy"), talk: drawFace("talk"), ouch: drawFace("ouch"), sad: drawFace("sad"), shut: drawFace("shut") };
+    this.faces = { happy: drawFace("happy"), talk: drawFace("talk"), ouch: drawFace("ouch"), sad: drawFace("sad"), shut: drawFace("shut"), angry: drawFace("angry") };
     this.face = new THREE.MeshStandardMaterial({ map: this.faces.happy, roughness: 0.8, emissive: "#ffffff", emissiveMap: this.faces.happy, emissiveIntensity: 0.22 });
     const edge = new THREE.MeshStandardMaterial({ color: "#e3cfa6", roughness: 0.9 });
     add(new RoundedBoxGeometry(0.37, 0.295, 0.014, 3, 0.007), edge, this.card, 0, -0.2);

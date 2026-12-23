@@ -1,7 +1,8 @@
+import { SANTA, TOOLS } from "./rules";
 /** What the game counts. Everything here is saved. */
-export const freshCounts = () => ({ cookies: 0, perfect: 0, burnt: 0, beaten: 0, videos: 0 });
+export const freshCounts = () => ({ cookies: 0, perfect: 0, burnt: 0, beaten: 0, videos: 0, bosses: 0, storms: 0, cocoa: 0 });
 export type Counts = ReturnType<typeof freshCounts>;
-type Now = Counts & { ripped: number; owned: number; hired: number; chair: boolean };
+type Now = Counts & { ripped: number; owned: number; hired: number; chair: boolean; santa: number };
 /** Achievements, like in Cookie Clicker. Each one makes the kitten stronger. */
 export const GOALS: { id: string; name: string; how: string; done: (n: Now) => boolean }[] = [
   { id: "tickle", name: "It tickles", how: "Rip 100 layers", done: (n) => n.ripped >= 100 },
@@ -19,7 +20,12 @@ export const GOALS: { id: string; name: string; how: string; done: (n: Now) => b
   { id: "monster", name: "Cookie monster", how: "Catch 10 golden cookies", done: (n) => n.cookies >= 10 },
   { id: "fear", name: "Krampus fears you", how: "Beat Krampus 5 times", done: (n) => n.beaten >= 5 },
   { id: "half", name: "Half the present", how: "Rip 500,000 layers", done: (n) => n.ripped >= 500_000 },
-  { id: "box", name: "Full toolbox", how: "Own every tool", done: (n) => n.owned >= 6 },
+  { id: "box", name: "Full toolbox", how: "Own every tool", done: (n) => n.owned >= TOOLS.length },
+  { id: "big", name: "Boss of the boss", how: "Beat a mini boss", done: (n) => n.bosses >= 1 },
+  { id: "bigger", name: "Garden hero", how: "Beat 4 mini bosses", done: (n) => n.bosses >= 4 },
+  { id: "storm", name: "Bad weather, good cookies", how: "Stand in a cookie storm", done: (n) => n.storms >= 1 },
+  { id: "cocoa", name: "Peace talks", how: "Calm the present with cocoa", done: (n) => n.cocoa >= 1 },
+  { id: "claus", name: "Final Claus", how: "Feed Santa until he is full", done: (n) => n.santa >= SANTA },
 ];
 export const KITTEN = 400;
 /** The kitten adds 2% money for every achievement. */
