@@ -986,7 +986,7 @@ renderer.setAnimationLoop((now) => {
   // Slow computers get a softer picture instead of a slow game. Long gaps are a hidden tab, not a slow frame.
   if (now - last < 200) (frames++, spent += now - last);
   if (frames === 40) {
-    if (spent / frames > 20) renderer.setPixelRatio(Math.max(0.6, renderer.getPixelRatio() * 0.86));
+    if (spent / frames > 20) renderer.setPixelRatio(Math.max(0.9, renderer.getPixelRatio() * 0.86));
     frames = spent = 0;
   }
   step(clamp((now - last) / 1000, 0.001, 0.05));

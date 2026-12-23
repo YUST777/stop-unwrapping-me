@@ -99,25 +99,29 @@ export function softDisc(stops: [number, string][]) {
   return t;
 }
 
-/** One layer of fir branches: a cone with a wavy, drooping rim. */
-function branches(waves: number, droop: number) {
-  const g = new THREE.ConeGeometry(1, 1, 19, 2, true), p = g.getAttribute("position");
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), low = 0.5 - y, a = Math.atan2(z, x);
-    const wave = 1 + Math.cos(a * waves) * 0.13 * low * low, belly = 1 + Math.sin(low * Math.PI) * 0.16;
-    p.setXYZ(i, x * wave * belly, y - Math.cos(a * waves) * droop * low * low, z * wave * belly);
+/** A fir made of skirts of branches. Every branch tip hangs down and carries its own patch of snow. */
+const TIERS = 6;
+function skirt(i: number, sides: number) {
+  const pos: number[] = [], col: number[] = [], index: number[] = [], rows = 6, waves = 9, R = 1.2 * (1 - i / 7.2), low = 0.5 + i * 0.5, high = 1.06 - i * 0.03;
+  const dark = new THREE.Color("#123a35"), green = new THREE.Color("#2e7f61"), snow = new THREE.Color("#f3f4ff"), c = new THREE.Color();
+  for (let v = 0; v <= rows; v++) for (let u = 0; u <= sides; u++) {
+    // The last row turns back under the branches, so you never look into a hollow cone.
+    const under = v === rows, t = under ? 0.55 : v / (rows - 1), a = (u / sides) * Math.PI * 2, wave = 0.5 + 0.5 * Math.cos(a * waves + i * 2.1), big = Math.sin(a * 2 + i * 1.7) * 0.05;
+    const r = R * Math.pow(t, 0.82) * (1 + big - (1 - wave) * 0.2 * t * t);
+    pos.push(Math.cos(a) * r, low + high * (1 - t) * (under ? 0.62 : 1) - 0.17 * R * t * t * wave + (under ? -0.12 : 0), Math.sin(a) * r);
+    const patch = smooth(0.42, 0.72, wave * 0.72 + Math.sin(a * 5 + i * 3) * 0.16 + (1 - t) * 0.3) * smooth(1.02, 0.86, t);
+    c.copy(dark).lerp(green, under ? 0 : 0.25 + t * 0.75 * (0.5 + wave * 0.5)).lerp(snow, under ? 0 : patch);
+    col.push(c.r, c.g, c.b);
   }
+  for (let v = 0; v < rows; v++) for (let u = 0; u < sides; u++) { const p = v * (sides + 1) + u, q = p + sides + 1; index.push(p, p + 1, q, p + 1, q + 1, q); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(index);
   g.computeVertexNormals();
-  return g;
+  return g.toNonIndexed();
 }
-const TIERS = 4;
-const fir = (() => {
-  const green = branches(9, 0.12), white = branches(7, 0.2);
-  return join(part(tube, "#4c2d1c", [0, 0.35, 0], [0.17, 0.8, 0.17]), ...Array.from({ length: TIERS }, (_, i) => {
-    const r = 1.15 - i * 0.25, y = 1.05 + i * 0.72;
-    return [part(green, ["#1f5a49", "#23644f", "#286f56", "#2f7d5f"][i], [0, y, 0], [r, 1.15, r], [0, i * 0.5, 0], 0.65), part(white, "#eef0ff", [0, y + 0.24, 0], [r * 0.7, 0.74, r * 0.7], [0, i, 0], 0.22)];
-  }).flat());
-})();
+const fir = (sides: number) => join(part(tube, "#4c2d1c", [0, 0.35, 0], [0.16, 0.8, 0.16]), ...Array.from({ length: TIERS }, (_, i) => skirt(i, sides)));
 export const FIR_TOP = 4;
 
 const cottage = (wall: string, roof: string, door: string) => {
@@ -147,11 +151,28 @@ const parcel = (a: string, b: string) => join(part(soft(1, 1, 1, 0.05), a, [0, 0
 const fence = join(part(soft(0.26, 1.25, 0.26, 0.07, 1), "#8c3a28", [0, 0.6, 0]), part(soft(0.36, 0.16, 0.36, 0.08, 1), "#f3f3ff", [0, 1.28, 0]), ...[0.45, 0.92].map((y) => part(soft(3.05, 0.17, 0.12, 0.05, 1), "#a84a30", [1.45, y, 0])), part(soft(2.9, 0.09, 0.16, 0.04, 1), "#f3f3ff", [1.45, 1.03, 0]));
 const lantern = join(part(soft(0.34, 0.07, 0.34, 0.03), "#e0a53a", [0, 0, 0]), part(cone, "#c4281f", [0, 0.56, 0], [0.3, 0.24, 0.3]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => part(tube, "#e0a53a", [x * 0.13, 0.22, z * 0.13], [0.018, 0.42, 0.018]))));
 
+/** A toy train. Its nose points to +x. */
+const wheels = (xs: number[], r: number) => xs.flatMap((x) => [-1, 1].flatMap((s) => [part(tube, "#2a2238", [x, r, s * 0.46], [r, 0.12, r], [Math.PI / 2, 0, 0]), part(tube, "#edb23c", [x, r, s * 0.5], [r * 0.55, 0.12, r * 0.55], [Math.PI / 2, 0, 0])]));
+const engine = join(
+  part(soft(2.5, 0.22, 0.95), "#2a2238", [0, 0.5, 0]), part(tube, "#c9302a", [0.4, 1.0, 0], [0.42, 1.5, 0.42], [0, 0, Math.PI / 2], 0.2), ...[-0.1, 0.45, 1.0].map((x) => part(tube, "#edb23c", [x, 1.0, 0], [0.435, 0.07, 0.435], [0, 0, Math.PI / 2])),
+  part(ball, "#edb23c", [1.16, 1.0, 0], [0.12, 0.34, 0.34]), part(soft(0.9, 1.25, 0.98), "#2f7a55", [-0.78, 1.2, 0], 1, [0, 0, 0], 0.2), part(soft(1.12, 0.14, 1.2), "#c9302a", [-0.78, 1.9, 0]), part(soft(1.02, 0.12, 1.1), "#f3f3ff", [-0.78, 2.0, 0]),
+  part(tube, "#2a2238", [0.85, 1.6, 0], [0.13, 0.5, 0.13]), part(cone, "#edb23c", [0.85, 1.9, 0], [0.24, 0.3, 0.24], [Math.PI, 0, 0]), part(ball, "#edb23c", [0.3, 1.44, 0], 0.15), part(cone, "#c9302a", [1.35, 0.35, 0], [0.42, 0.5, 0.42], [0, 0, -Math.PI / 2]), ...wheels([-0.8, 0, 0.75], 0.32),
+);
+const wagon = (color: string, load: THREE.BufferGeometry[]) => join(part(soft(1.9, 0.65, 0.95), color, [0, 0.78, 0], 1, [0, 0, 0], 0.25), part(soft(2, 0.1, 1.04), "#edb23c", [0, 1.1, 0]), part(soft(0.5, 0.1, 0.14), "#2a2238", [1.15, 0.5, 0]), ...load, ...wheels([-0.55, 0.55], 0.27));
+const box = (x: number, c: string, s: number) => [part(soft(s, s, s, 0.05), c, [x, 1.1 + s / 2, 0]), part(soft(0.12, s + 0.02, s + 0.02, 0.02), "#fff0d8", [x, 1.1 + s / 2, 0])];
+const TRAIN = [engine, wagon("#c9302a", [...box(-0.45, "#2f8a57", 0.7), ...box(0.42, "#edb23c", 0.6)]), wagon("#2f7a55", [part(ball, "#f4f4ff", [0, 1.1, 0], [0.8, 0.42, 0.42])]), wagon("#3d63b8", [...box(-0.4, "#c9302a", 0.6), ...box(0.4, "#8450ae", 0.75)]), wagon("#c9302a", [part(cone, "#2e7f61", [0, 1.55, 0], [0.46, 0.95, 0.46]), part(cone, "#2e7f61", [0, 1.95, 0], [0.34, 0.75, 0.34]), part(ball, "#edb23c", [0, 2.36, 0], 0.09)])];
+const RAIL = 28.1, FIRE_SPOT = new THREE.Vector3(-14.5, 0, 9.5);
+const campfire = join(
+  ...Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 6.283; return part(ball, "#8d8798", [Math.sin(a) * 0.85, 0.12, Math.cos(a) * 0.85], [0.24, 0.2, 0.22]); }), ...[0, 1, 2, 3, 4].map((i) => part(tube, "#5a3320", [Math.sin(i * 1.257) * 0.22, 0.42, Math.cos(i * 1.257) * 0.22], [0.1, 1, 0.1], [Math.cos(i * 1.257) * -0.5, 0, Math.sin(i * 1.257) * 0.5])),
+  ...[0.4, 2.3, 4.2].flatMap((a) => [part(tube, "#7a4a2c", [Math.sin(a) * 2.3, 0.28, Math.cos(a) * 2.3], [0.3, 1.7, 0.3], [0, a, Math.PI / 2]), part(ball, "#f3f3ff", [Math.sin(a) * 2.3, 0.5, Math.cos(a) * 2.3], [0.8, 0.12, 0.26], [0, a, 0])]),
+);
+const hut = join(part(soft(3, 2, 2.6, 0.1, 1), "#8a4a36", [0, 1, 0]), ...[-1, 1].map((s) => part(soft(2.4, 0.4, 3.1, 0.15, 1), "#eceaff", [s * 0.85, 2.55, 0], 1, [0, 0, -s * 0.75], 0.15)), part(soft(0.5, 1.2, 0.5, 0.05, 1), "#6e3a30", [0.8, 3.2, -0.3]));
+
 const LIGHTS = ["#ffcf6b", "#ff6a55", "#7dffa0", "#6fc4ff", "#ff9be0"];
 /** Lights wound around a fir of this size. */
 const wind = (x: number, y: number, z: number, scale: number, n: number, size: number) => Array.from({ length: n }, (_, i) => {
-  const t = (i + 0.5) / n, up = 0.75 + t * 2.75, tier = Math.min(TIERS - 1, Math.floor((up - 0.5) / 0.72)), inTier = (up - 0.5 - tier * 0.72) / 1.1, a = i * 2.05;
-  const r = (1.15 - tier * 0.25) * Math.max(0.12, 1 - inTier) * 1.12;
+  const t = (i + 0.5) / n, up = 0.62 + t * 2.95, tier = Math.min(TIERS - 1, Math.floor((up - 0.42) / 0.5)), low = (up - 0.5 - tier * 0.5) / 1.02, a = i * 2.05;
+  const r = 1.2 * (1 - tier / 7.2) * Math.pow(Math.max(0.05, 1 - low), 0.82) * 1.04;
   return { at: new THREE.Vector3(x + Math.cos(a) * r * scale, y + up * scale, z + Math.sin(a) * r * scale), color: LIGHTS[i % LIGHTS.length], size };
 });
 export const BIG_TREE = new THREE.Vector3(-18, 0, -26), BIG_SCALE = 5.2;
@@ -163,6 +184,7 @@ const hill = (x: number, z: number) => {
   return smooth(27, 37, r) * (0.9 + w * 0.9) + smooth(42, 90, r) * 6 + Math.sin(x * 0.55) * Math.sin(z * 0.47 + 1) * 0.05 * smooth(8, 12, r);
 };
 
+const V3 = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const random = seeded(77);
   scene.fog = new THREE.Fog("#3b3668", 34, 120);
@@ -232,8 +254,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   }));
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight("#a59ccc", "#ff9d57", 1.0));
-  const lamp = new THREE.DirectionalLight("#ffd29a", 2.9);
+  scene.add(new THREE.HemisphereLight("#a9b6ee", "#e08a58", 1.0));
+  const lamp = new THREE.DirectionalLight("#ffdcae", 2.8);
   lamp.position.set(14, 23, 27);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
@@ -272,20 +294,45 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   g.globalCompositeOperation = "lighter";
   posts.forEach((p) => spot(p.x, p.z, 8.5, "#c98d38"));
   homes.forEach((h) => { const l = Math.hypot(h.x, h.z), k = 1 - (h.s * 2.2) / l; spot(h.x * k, h.z * k, 10, "#b87a30"); });
+  spot(FIRE_SPOT.x, FIRE_SPOT.z, 9, "#ff8a30");
   const poolMap = new THREE.CanvasTexture(pools);
   poolMap.colorSpace = THREE.SRGBColorSpace;
   poolMap.flipY = false;
+  // Trodden paths with footprints, drawn from above. The same picture presses them into the snow.
+  const trod = document.createElement("canvas"), DOT = 2048 / SPAN;
+  trod.width = trod.height = 2048;
+  const p2 = trod.getContext("2d")!;
+  p2.fillStyle = "#fff";
+  p2.fillRect(0, 0, 2048, 2048);
+  p2.setTransform(DOT, 0, 0, DOT, 1024, 1024);
+  p2.lineCap = "round";
+  const ways: [number, number][][] = [...homes.map((h): [number, number][] => { const l = Math.hypot(h.x, h.z), at = (r: number, a: number): [number, number] => [(h.x / l) * r + (h.z / l) * a, (h.z / l) * r - (h.x / l) * a]; return [at(l - h.s * 1.3, 0), at(22, 1.5), at(15, -1.2), at(9, 0)]; }), [[FIRE_SPOT.x, FIRE_SPOT.z], [-11, 6], [-8.5, 3]], [[0, 24], [0.8, 18], [-0.5, 12], [0, 8]]];
+  const curves = [...ways.map((w) => new THREE.CatmullRomCurve3(w.map(([x, z]) => V3(x, z)))), new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => V3(Math.sin(i * 0.2618) * (9.4 + (i % 3) * 0.3), Math.cos(i * 0.2618) * (9.4 + (i % 2) * 0.4))), true)];
+  for (const [wide, color] of [[2.6, "#eceaf5"], [2, "#dcdaec"], [1.3, "#cfcde3"]] as const) for (const c of curves) {
+    p2.strokeStyle = color; p2.lineWidth = wide; p2.beginPath();
+    c.getSpacedPoints(80).forEach((p, i) => (i ? p2.lineTo(p.x, p.z) : p2.moveTo(p.x, p.z)));
+    p2.stroke();
+  }
+  p2.fillStyle = "#a3a1c4";
+  for (const c of curves) for (const line of [-0.55, 0.5]) { const n = Math.floor(c.getLength() / 0.42); for (let i = 0; i < n; i++) {
+    const t = i / n, p = c.getPointAt(t), d = c.getTangentAt(t), s = line + (i % 2 ? 0.16 : -0.16) + (random() - 0.5) * 0.14;
+    p2.beginPath(); p2.ellipse(p.x - d.z * s, p.z + d.x * s, 0.17, 0.09, Math.atan2(d.z, d.x) + (random() - 0.5) * 0.4, 0, 7); p2.fill();
+  } }
+  const trodMap = new THREE.CanvasTexture(trod);
+  trodMap.colorSpace = THREE.SRGBColorSpace;
+  trodMap.flipY = false;
+  trodMap.anisotropy = 8;
   const land = new THREE.PlaneGeometry(260, 260, 140, 140).rotateX(-Math.PI / 2), lp = land.getAttribute("position"), uv = land.getAttribute("uv");
   for (let i = 0; i < lp.count; i++) { lp.setY(i, hill(lp.getX(i), lp.getZ(i))); uv.setXY(i, lp.getX(i) / SPAN + 0.5, lp.getZ(i) / SPAN + 0.5); }
   land.computeVertexNormals();
-  const snowMat = new THREE.MeshStandardMaterial({ color: "#d9cfd8", roughness: 0.95, emissive: "#ffffff", emissiveMap: poolMap });
+  const snowMat = new THREE.MeshStandardMaterial({ color: "#dcdcee", map: trodMap, bumpMap: trodMap, bumpScale: 5, roughness: 0.95, emissive: "#ffffff", emissiveMap: poolMap });
   snowMat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLand;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLand = position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vLand;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.54); }
       float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`)
-      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat near = smoothstep(26.0, 4.0, length(vViewPosition));\ndiffuseColor.rgb *= 0.9 + 0.1 * lump(vLand.xz * 0.9) + (lump(vLand.xz * 14.0) - 0.5) * 0.1 * near;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat near = smoothstep(26.0, 4.0, length(vViewPosition));\ndiffuseColor.rgb *= 0.82 + 0.12 * lump(vLand.xz * 0.35) + 0.08 * lump(vLand.xz * vec2(0.5, 1.7)) + (lump(vLand.xz * 14.0) - 0.5) * 0.1 * near;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       vec2 grain = vLand.xz * 26.0; float pick = hash(floor(grain));
       totalEmissiveRadiance += near * step(0.985, pick) * smoothstep(0.3, 0.05, length(fract(grain) - 0.5)) * pow(0.5 + 0.5 * sin(pick * 900.0 + dot(normalize(vViewPosition), vec3(90.0, 40.0, 70.0))), 6.0) * vec3(1.1, 0.95, 0.8);`);
@@ -305,9 +352,19 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   };
   const paint = painted();
   const free = (x: number, z: number, r: number) => homes.every((h) => Math.hypot(h.x - x, h.z - z) > r + h.s * 1.6) && Math.hypot(BIG_TREE.x - x, BIG_TREE.z - z) > 8;
-  const trees = Array.from({ length: 110 }, () => { const a = random() * 6.283, r = 30 + Math.pow(random(), 1.2) * 38; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s: 1.7 + random() * 1.5, a: random() * 6 }; }).filter((t) => free(t.x, t.z, 2));
+  const trees = Array.from({ length: 110 }, () => { const a = random() * 6.283, r = 33.5 + Math.pow(random(), 1.2) * 36; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s: 1.7 + random() * 1.5, a: random() * 6 }; }).filter((t) => free(t.x, t.z, 2));
   // Only the ground inside the fence shows shadows clearly, so the forest casts none.
-  crowd(fir, paint, [...trees, { x: BIG_TREE.x, z: BIG_TREE.z, y: 0, s: BIG_SCALE, a: 1 }], false);
+  crowd(fir(45), paint, [...trees.filter((t) => Math.hypot(t.x, t.z) < 46), { x: BIG_TREE.x, z: BIG_TREE.z, y: 0, s: BIG_SCALE, a: 1 }], false);
+  crowd(fir(27), paint, trees.filter((t) => Math.hypot(t.x, t.z) >= 46), false);
+  // A village up in the hills, far away.
+  const huts = Array.from({ length: 16 }, (_, i) => { const a = i * 0.39 + (random() - 0.5) * 0.25, r = 62 + random() * 14; return { x: Math.sin(a) * r, z: Math.cos(a) * r, a: a + Math.PI + (random() - 0.5), s: 1.5 + random() * 0.6 }; });
+  crowd(hut, paint, huts, false);
+  // The toy train runs around the fence.
+  const metal = new THREE.MeshStandardMaterial({ color: "#8f8ba6", metalness: 0.7, roughness: 0.35, envMap: shine });
+  for (const r of [RAIL - 0.42, RAIL + 0.42]) { const rail = new THREE.Mesh(new THREE.TorusGeometry(r, 0.055, 6, 160).rotateX(Math.PI / 2), metal); rail.position.y = 0.16; scene.add(rail); }
+  crowd(part(soft(0.3, 0.1, 1.5, 0.03, 1), "#6b4030", [0, 0, 0]), paint, Array.from({ length: 150 }, (_, i) => { const a = (i / 150) * 6.283; return { x: Math.sin(a) * RAIL, z: Math.cos(a) * RAIL, y: 0.08, a }; }), false);
+  const train = TRAIN.map((g) => { const m = new THREE.Mesh(g, paint); m.castShadow = true; scene.add(m); return m; });
+  crowd(campfire, paint, [{ x: FIRE_SPOT.x, z: FIRE_SPOT.z, y: 0 }]);
   const RING = 54;
   crowd(fence, paint, Array.from({ length: RING }, (_, i) => { const a = (i / RING) * 6.283; return { x: Math.sin(a) * 26.2, z: Math.cos(a) * 26.2, a: a + Math.PI / RING, y: 0 }; }));
   crowd(snowman, paint, [{ x: 15, z: -18, s: 1.7, a: -0.7 }, { x: -20, z: 11, s: 1.5, a: 2.1 }, { x: 17.6, z: -16.2, s: 1.2, a: -0.9 }]);
@@ -343,6 +400,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   ];
   // Strings of bulbs hang from cane to cane.
   posts.forEach((p, i) => { const q = posts[(i + 1) % posts.length]; for (let k = 1; k < 15; k++) { const t = k / 15; lights.push({ at: new THREE.Vector3(p.x + (q.x - p.x) * t, 4 - Math.sin(t * Math.PI) * 1.1, p.z + (q.z - p.z) * t), color: LIGHTS[(i + k) % 5], size: 0.42 }); } });
+  // Two warm windows for every far house.
+  huts.forEach((h) => [-0.7, 0.7].forEach((s) => lights.push({ at: new THREE.Vector3(h.x + (Math.sin(h.a) * 1.4 + Math.cos(h.a) * s) * h.s, hill(h.x, h.z) + 1.1 * h.s, h.z + (Math.cos(h.a) * 1.4 - Math.sin(h.a) * s) * h.s), color: "#ffb657", size: 1.5 })));
+  const flames = new Glow(scene, [[0, 0.5, 0, "#ff5a1e", 2.6], [0.12, 0.8, 0.1, "#ff8a2a", 2.1], [-0.12, 0.85, -0.08, "#ff7a22", 2], [0, 1.15, 0, "#ffc04a", 1.5], [0.03, 1.45, 0.02, "#ffd98a", 0.8], [0, 0.9, 0, "#ff6a1a", 7]].map(([x, y, z, color, size]) => ({ at: FIRE_SPOT.clone().add(new THREE.Vector3(x as number, y as number, z as number)), color: color as string, size: size as number })));
+  const headlight = new Glow(scene, [{ at: new THREE.Vector3(1.4, 1, 0), color: "#ffe2a0", size: 2.4 }]);
+  train[0].add(headlight.points);
   const glow = new Glow(scene, lights), treeGlow = new Glow(scene, wind(BIG_TREE.x, 0, BIG_TREE.z, BIG_SCALE, 230, 1.3));
 
   // Snow falls past you on the wind. Every flake has its own speed, size and swing.
@@ -360,6 +422,22 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   flakes.frustumCulled = false;
   scene.add(flakes);
 
+  // Smoke climbs out of every chimney and off the fire, then thins out.
+  const stacks = [...homes.map((h) => { const a = Math.atan2(-h.x, -h.z); return new THREE.Vector3(h.x + (Math.cos(a) * 0.85 - Math.sin(a) * 0.4) * h.s, hill(h.x, h.z) + 4.7 * h.s, h.z + (-Math.sin(a) * 0.85 - Math.cos(a) * 0.4) * h.s); }), FIRE_SPOT.clone().setY(1.6)];
+  const PUFFS = 26, smokeGeo = new THREE.BufferGeometry().setFromPoints(stacks.flatMap((s) => Array(PUFFS).fill(s)));
+  smokeGeo.setAttribute("age", new THREE.Float32BufferAttribute(stacks.flatMap((_, k) => Array.from({ length: PUFFS }, (_, i) => i / PUFFS + k * 0.013)), 1));
+  const smoke = new THREE.Points(smokeGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uHeight: { value: 800 } },
+    vertexShader: `attribute float age; uniform float uTime, uHeight; varying float vA;
+      void main() { float t = fract(age + uTime * 0.06); vec3 p = position; p.y += t * 8.0; p.x += t * t * 4.5 + sin(age * 40.0 + uTime * 0.5) * t * 0.7; p.z += t * t * 2.0 + cos(age * 57.0) * t * 0.5;
+        vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = min(300.0, (0.5 + t * 2.6) * uHeight / max(1.0, -v.z)); vA = smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.6) * 0.3; }`,
+    fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(0.62, 0.55, 0.74, smoothstep(1.0, 0.0, d) * vA);
+      #include <colorspace_fragment>
+    }`,
+  }));
+  smoke.frustumCulled = false;
+  scene.add(smoke);
+
   return {
     shine,
     update(clock: number, height: number, eye: THREE.Vector3, tree: number) {
@@ -371,6 +449,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
       flakes.material.uniforms.uEye.value.copy(eye);
       glow.set(clock, height);
       treeGlow.set(clock, height, tree);
+      flames.set(clock * 5, height, 0.85 + Math.sin(clock * 13) * 0.08 + Math.sin(clock * 23.7) * 0.07);
+      headlight.set(clock, height);
+      smoke.material.uniforms.uTime.value = clock;
+      smoke.material.uniforms.uHeight.value = height;
+      train.forEach((m, i) => { const a = clock * 0.09 - i * 0.088 - (i ? 0.012 : 0); m.position.set(Math.sin(a) * RAIL, 0.18 + Math.abs(Math.sin(clock * 6 + i)) * 0.015, Math.cos(a) * RAIL); m.rotation.y = a; });
     },
   };
 }
