@@ -1,6 +1,6 @@
 import { EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
-import { backPay, BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, TOTAL, layersFor, tough, upgraded } from "./rules";
+import { backPay, BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, PARTS, TOTAL, layersFor, leveled, tough, upgraded } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
@@ -41,6 +41,12 @@ test("a dearer tool is always better, at every size of the present", () => {
     });
     for (let i = 1; i < real.length; i++) expect(real[i] / real[i - 1]).toBeGreaterThan(1.3);
   }
+});
+test("every upgrade is felt, adds a part, and a new tool still beats the old one", () => {
+  for (const t of TOOLS) expect(PARTS[t.id].length).toBe(10);
+  for (let n = 0; n < 10; n++) expect(leveled(n + 1) / leveled(n)).toBeGreaterThan(1.1);
+  for (let n = 0; n < 200; n++) expect(leveled(n + 1)).toBeGreaterThan(leveled(n));
+  for (let i = 1; i < TOOLS.length; i++) expect(TOOLS[i].power).toBeGreaterThan(TOOLS[i - 1].power * leveled(7) * 0.99);
 });
 test("an old save from the middle of the game goes on well", () => {
   const left = 562_000, { minutes, wait, buys } = play(0.5, { mine: { owned: 9, levels: [5, 0, 5, 0, 3, 0, 3, 0, 0], team: [5, 3, 1], cat: true }, left, cash: backPay(TOTAL - left) });

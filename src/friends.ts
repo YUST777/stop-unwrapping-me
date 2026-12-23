@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { elf } from "./helpers";
+import { hero } from "./hero";
 import { NAMES } from "./room";
 
 const COLORS = ["#e0483c", "#3f9e57", "#3d7fd6", "#e0a020"];
@@ -11,11 +11,11 @@ function nameTag(id: number) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false }));
-  s.position.y = 1.78;
+  s.position.y = 1.64;
   s.scale.set(0.72, 0.225, 1);
   return s;
 }
-/** Another player: an elf as tall as you, with a name above the hat. */
+/** Another player, as tall as you, with a name above the hat. */
 export class Friend {
   mesh: THREE.Group;
   to = { x: 0, z: 0, yaw: 0, hold: false };
@@ -23,7 +23,7 @@ export class Friend {
   seen = false;
   private stride = 0;
   constructor(public id: number) {
-    this.mesh = elf(id);
+    this.mesh = hero(id);
     this.mesh.add(nameTag(id));
     this.mesh.scale.setScalar(1.25);
     this.mesh.visible = false;

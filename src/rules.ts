@@ -14,17 +14,17 @@ export const DONE = 0.72;
 export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "deer" | "snow" | "rocket" | "train" | "sleigh"; name: string; about: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number; /** Big tools also tear the sides next to the one they hit. */ sides?: number };
 export const TOOLS: Tool[] = [
   { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
-  { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 100, power: 30, width: 1.8, speed: 14, range: 9 },
-  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 900, power: 68, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 8000, power: 150, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 65_000, power: 330, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 500_000, power: 740, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 4_000_000, power: 1700, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "train", name: "Toy train", about: "Drives through three sides", price: 30_000_000, power: 4100, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 300_000_000, power: 10_000, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 100, power: 36, width: 1.8, speed: 14, range: 9 },
+  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 1000, power: 95, width: 2.6, speed: 17, range: 10 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 15000, power: 255, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 250000, power: 690, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 4000000, power: 1860, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 70000000, power: 5000, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 1200000000, power: 13500, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 20000000000, power: 36000, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 1.1], [100000, 4], [200000, 23], [350000, 160], [500000, 2800], [650000, 19000], [800000, 59000], [900000, 380000], [1000000, 380000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 2], [100000, 17], [200000, 42], [350000, 370], [500000, 1100], [650000, 31000], [800000, 190000], [900000, 190000], [1000000, 190000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
@@ -39,13 +39,27 @@ export const steps = (level: number, part: number, jump = 1.5) => (1 + level * p
 const usual = (area: number, s: number) => Math.max(1, CELLS * CELLS * 0.6 * Math.min(1, area / (s * s)));
 /** Power for one square of paper, so that `seconds` of work on `area` square metres is worth what it should be. */
 export const each = (power: number, seconds: number, area: number, s: number) => (power * seconds) / usual(area, s);
-/** A tool after some upgrades, for a present of this size. */
+/** Each of the first ten levels bolts a new part on the tool, and you see it in your hand. */
+export const PARTS: Record<Tool["id"], string[]> = {
+  hands: ["Golden knuckles", "Candy claws", "Snowflake badge", "Fairy lights", "Jingle bells", "Holly", "Golden armour", "Big ruby", "Wings", "Ring of stars"],
+  scissors: ["Saw teeth", "Golden spine", "Longer tips", "Fairy lights", "Second blades", "Jingle bells", "Big ruby", "Holly", "Wings", "Ring of stars"],
+  saw: ["Golden bar", "Big exhausts", "Fairy lights", "Second blade", "Turbo", "Jingle bells", "Cocoa tank", "Candy spikes", "Wings", "Ring of stars"],
+  cane: ["Golden rings", "Candy spikes", "Fairy lights", "Star tip", "Jingle bells", "Second cane", "Holly", "Big ruby", "Wings", "Ring of stars"],
+  deer: ["Golden muzzle", "Fairy lights", "Extra carrots", "Jingle bells", "Scope", "Cocoa tanks", "Holly", "Big exhausts", "Wings", "Candy spikes"],
+  snow: ["Golden rings", "Ice spikes", "Fairy lights", "Side barrels", "Frost tanks", "Snowflake badge", "Scope", "Holly", "Wings", "Ring of stars"],
+  rocket: ["Golden rings", "Side rockets", "Fairy lights", "Scope", "Candy spikes", "Top rockets", "Cocoa tanks", "Holly", "Wings", "Ring of stars"],
+  train: ["Snow plough", "Fairy lights", "Second chimney", "Jingle bells", "Big exhausts", "Holly", "Star lamp", "Cocoa tanks", "Wings", "Ring of stars"],
+  sleigh: ["Golden rim", "Little bells", "Fairy lights", "Snowflake badge", "Rubies", "Second rim", "Holly", "Candy spikes", "Wings", "Ring of stars"],
+};
+/** How much stronger a level makes a tool. Big jumps come at 5, 25 and every 50. */
+export const leveled = (level: number) => 1.11 ** Math.min(level, 10) * (1 + Math.max(0, level - 10) * 0.06) * 1.2 ** ([5, 25].filter((n) => level >= n).length + Math.floor(level / 50));
+/** A tool after some upgrades, for a present of this size. It rips wider and faster, too, so you feel it. */
 export function upgraded(t: Tool, level: number, s: number) {
-  const power = t.power * steps(level, 0.07), width = t.width * (1 + Math.min(level, 50) * 0.004), area = t.wait ? (Math.PI / 4) * width ** 2 * (1 + 2 * (t.sides ?? 0) ** 2) : width * t.speed * 0.15 + (Math.PI / 4) * width ** 2;
-  return { ...t, power, width, each: each(power, t.wait ?? 0.25, area, s) };
+  const early = Math.min(level, 10), power = t.power * leveled(level), width = t.width * (1 + early * 0.05), speed = t.speed * (1 + early * 0.04), wait = t.wait && t.wait / (1 + early * 0.05), area = t.wait ? (Math.PI / 4) * width ** 2 * (1 + 2 * (t.sides ?? 0) ** 2) : width * speed * 0.15 + (Math.PI / 4) * width ** 2;
+  return { ...t, power, width, speed, wait, each: each(power, wait ?? 0.25, area, s) };
 }
 export type Sharp = Pick<ReturnType<typeof upgraded>, "power" | "each">;
-export const levelPrice = (i: number, level: number) => Math.round(Math.max(30, TOOLS[i].price * 0.12) * 1.25 ** level);
+export const levelPrice = (i: number, level: number) => Math.round(Math.max(30, TOOLS[i].price * 0.12) * 1.45 ** level);
 
 /** Helpers work by themselves. Power is a part of your best tool, turn is seconds per job, area is square metres per job, grow is how fast the price climbs. */
 export type Helper = { id: "elf" | "snowman" | "bear"; name: string; max: number; price: number; grow: number; power: number; turn: number; about: string };

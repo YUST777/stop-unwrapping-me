@@ -9,10 +9,11 @@ import { type Item, type Mine, STANDS, dollars, fresh, longer, perSecond, perTro
 import { stalls } from "./stalls";
 import { BACK, type Life, remark } from "./remarks";
 import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
-import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, cocoaPrice, cookiePrize, each, gifted, jobArea, layersFor, moveTools, prizeGoal, redPrize, santaPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, cocoaPrice, cookiePrize, each, gifted, jobArea, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
+import { bolt } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
@@ -233,6 +234,8 @@ const grip = new THREE.Group(), models = heldTools(), impModel = krampus(), clau
 camera.add(grip);
 grip.scale.setScalar(0.78);
 grip.add(...models);
+/** Shows the parts that the upgrades of a tool have added. */
+const showParts = bolt(models);
 const named = (id: string, name: string) => models[TOOLS.findIndex((t) => t.id === id)].children.filter((c) => c.name === name);
 const bare = models[0].children[0], hands = models.map((m) => { const found: THREE.Object3D[] = []; m.traverse((o) => { if (o.userData.base) found.push(o); }); return found; });
 /** How far the bare hand is closed on the paper, and how far it is on the kitten. */
@@ -591,7 +594,7 @@ function rip(dt: number) {
       const right = V(n.z, 0, -n.x), c = w.top.colors;
       if (t.id === "saw") {
         shake = Math.max(shake, 0.14);
-        for (let i = 0; i < 4; i++) scrap(onWall(w, p.x, p.y).addScaledVector(right, rand(-1, 1) * 0.8), n.clone().multiplyScalar(rand(2, 8)).add(V(rand(-3, 3), rand(0, 5), rand(-3, 3))), rand(0.08, 0.26), c[i % c.length]);
+        for (let i = 0; i < 4 + Math.min(levels[tool], 10) / 2; i++) scrap(onWall(w, p.x, p.y).addScaledVector(right, rand(-1, 1) * t.width * 0.3), n.clone().multiplyScalar(rand(2, 8)).add(V(rand(-3, 3), rand(0, 5), rand(-3, 3))), rand(0.08, 0.26), c[i % c.length]);
       } else if (fresh || p.ribbon) {
         if (!p.ribbon) {
           const a = Math.atan2(p.dir.y, p.dir.x), across = right.clone().multiplyScalar(-Math.sin(a)).add(V(0, Math.cos(a), 0));
@@ -627,7 +630,7 @@ const FLIGHT: Record<Kind, { build: () => THREE.Object3D; time: number; scale: n
 };
 const shots: Shot[] = [], spare = new Map<Kind, THREE.Object3D[]>();
 function fire() {
-  const t = TOOLS[tool];
+  const t = using();
   if (!t.wait || wait > 0 || hop || phase !== "play") return;
   const foe = aimBoss(), hit = foe ? undefined : look();
   if (!foe && (!hit || !reaches(hit.object.userData.wall))) return;
@@ -643,7 +646,7 @@ function fire() {
     : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * flip).addScaledVector(ahead, -1.5) : kind === "train" ? me.clone().setY(0).addScaledVector(side, 9 * flip).addScaledVector(ahead, -7) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
   mesh.position.copy(from);
   mesh.rotation.set(0, 0, 0);
-  mesh.scale.setScalar(f.scale);
+  mesh.scale.setScalar(f.scale * (1 + Math.min(levels[tool], 10) * 0.05));
   scene.add(mesh);
   const shot = { kind, mesh, from, t: 0, v: V(), hit: false };
   if (foe) shots.push({ ...shot, end: bossMiddle, out: () => me.clone().sub(bossMiddle()).setY(0).normalize(), land: () => (burst(kind, bossMiddle(), me.clone().sub(bossMiddle()).setY(0).normalize(), ["#ffffff", "#ffd05a"], 0.4), hurtBoss(bossHit(using(tool), using(owned - 1)))) });
@@ -846,7 +849,7 @@ let lidAway = 0;
 const buttons = TOOLS.map((t, i) => {
   const b = document.createElement("button");
   b.onclick = () => { choose(i); back(); };
-  b.innerHTML = `<img src="${icons[i]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd>`;
+  b.innerHTML = `<img src="${icons[i]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd><i></i>`;
   $("#tools").append(b);
   return b;
 });
@@ -899,9 +902,10 @@ function buy(id: string) {
   if (cash < it.price) return counts.poor++, tone(200, 160, 0.15, 0.1, "square"), false;
   cash -= it.price;
   counts.bought++;
+  unspent = 0;
   take(own, id);
   recorder?.note("buy", id);
-  const newTool = own.owned > owned, newCat = own.cat && !cat;
+  const better = /^tool(\d+)$/.exec(id), newTool = own.owned > owned, newCat = own.cat && !cat;
   let hired = false;
   owned = own.owned;
   cat = own.cat;
@@ -920,10 +924,78 @@ function buy(id: string) {
     tone(700, 1100, 0.18, 0.1, "triangle", 0.2);
     setTimeout(() => tone(1050, 620, 0.32, 0.1, "triangle", 0.2), 170);
   } else if (hired) jingle();
+  else if (better) upgradeShow(Number(better[1]));
   else [659, 880, 1175].forEach((f, k) => setTimeout(() => bell(f, 0.09), k * 50));
   lookAgain();
   return true;
 }
+/** The tool comes up to your eyes, the new part lands on it, and it tells you what you got. `fitted` is how long ago that was. */
+let fitted = 9, fresher: THREE.Object3D[] = [];
+function upgradeShow(i: number) {
+  const n = levels[i], part = PARTS[TOOLS[i].id][n - 1];
+  if (tool !== i) (letGo(), (tool = i), (wait = 0));
+  fresher = showParts(i, n);
+  fresher.forEach((m) => m.scale.setScalar(0.001));
+  fitted = 0;
+  fittedTo = `${i} ${n}`;
+// Many upgrades in a row only show the newest one.
+  for (let k = lines.length - 1; k >= 0; k--) if (lines[k].small.includes(" as strong as new")) lines.splice(k, 1);
+  if (onLine?.small.includes(" as strong as new")) lineLeft = 0;
+  toast(part ?? `${TOOLS[i].name} level ${n}`, `${TOOLS[i].name} level ${n}: ${leveled(n).toFixed(1)} times as strong as new`);
+  puff(900, 0.16, 0.2, 2600);
+  setTimeout(() => { tone(180, 90, 0.12, 0.2, "square"); [523, 784, 1047, 1568].forEach((f, k) => setTimeout(() => bell(f, 0.12), k * 55)); }, 260);
+}
+function fitParts(dt: number) {
+  if (fitted > 1.3) return;
+  const was = fitted;
+  fitted += dt;
+  const k = clamp((fitted - 0.26) / 0.3, 0, 1), up = Math.sin(clamp(fitted / 1.15, 0, 1) * Math.PI) ** 0.7;
+  // It grows past its size and settles.
+  fresher.forEach((m) => m.scale.setScalar(Math.max(0.001, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2)));
+  if (was < 0.3 && fitted >= 0.3 && fresher[0]) { const at = fresher[0].getWorldPosition(V()); for (let i = 0; i < 26; i++) sparks.add(at, V(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).multiplyScalar(0.9), i % 3 ? "#ffd860" : "#ffffff", rand(0.02, 0.06), rand(0.3, 0.7)); }
+  if (pull) return;
+  grip.position.add(V(-0.07 * up, 0.06 * up, -0.14 * up));
+  grip.rotation.x += up * 0.1;
+  grip.rotation.y += up * 0.22;
+  grip.rotation.z += Math.sin(clamp((fitted - 0.26) / 0.5, 0, 1) * Math.PI * 2) * 0.09;
+}
+/** Parts of the tool in your hand, after a change or when the game was loaded. */
+let fittedTo = "";
+const fitNow = () => { const key = `${tool} ${levels[tool]}`; if (key !== fittedTo) (fittedTo = key, showParts(tool, levels[tool])); };
+/** Teaches the three things nobody finds alone: buy a tool, upgrade it, open the shop. Later it speaks up only when you leave money lying around for a while. */
+type Lesson = { art: string; title: string; text: string; key: string; price: number; buy?: string };
+let unspent = 0;
+function coach(): Lesson | undefined {
+  if (!live || phase !== "play" || !ripped || panel.open || sitting || petting || boss || hop) return;
+  const next = TOOLS[owned], i = owned - 1, mineNow = TOOLS[i], up = levelPrice(i, levels[i]), raise = `+${Math.round((leveled(levels[i] + 1) / leveled(levels[i]) - 1) * 100)}% power${PARTS[mineNow.id][levels[i]] ? `, new part: ${PARTS[mineNow.id][levels[i]].toLowerCase()}` : ""}`;
+  const tool1 = (text: string): Lesson => ({ art: next.id, title: cash >= next.price ? `Buy the ${next.name.toLowerCase()}!` : `Next: ${next.name}`, text: cash >= next.price ? text : "Rip paper to earn money", key: "E", price: next.price, buy: `tool${owned}` });
+  if (owned === 1) return tool1("You can pay for them now");
+  if (!levels.some((n, k) => k && n)) return { art: mineNow.id, title: cash >= up ? `Upgrade your ${mineNow.name.toLowerCase()}!` : `Next: better ${mineNow.name.toLowerCase()}`, text: cash >= up ? raise : "Every upgrade adds a new part", key: "E", price: up, buy: `tool${i}` };
+  if (!counts.shopped) return items.some((it) => it.in > 1 && !it.locked && cash >= it.price) ? { art: "elf", title: "Open the shop", text: "Hire elves and build a garden that earns for you", key: "P", price: 0 } : undefined;
+  if (unspent < 30) return;
+  return next && cash >= next.price ? tool1("Three times as strong") : cash >= up ? { art: mineNow.id, title: `Upgrade your ${mineNow.name.toLowerCase()}!`, text: raise, key: "E", price: up, buy: `tool${i}` } : undefined;
+}
+let shownLesson = "";
+function teach(dt: number) {
+  const i = owned - 1;
+  unspent = phase === "play" && (cash >= levelPrice(i, levels[i]) || (TOOLS[owned] && cash >= TOOLS[owned].price)) ? unspent + dt : 0;
+  const c = coach(), can = !!c && cash >= c.price, box = $("#coach"), key = c ? `${c.title} ${c.text} ${can}` : "";
+  if (key !== shownLesson) {
+    shownLesson = key;
+    box.hidden = !c;
+    if (c) {
+      box.classList.toggle("can", can);
+      box.querySelector("img")!.src = ART[c.art];
+      box.querySelector("b")!.textContent = c.title;
+      box.querySelector("em")!.textContent = c.text;
+      box.querySelector("kbd")!.textContent = c.key;
+      if (can) (bell(784, 0.08), setTimeout(() => bell(1175, 0.08), 90));
+    }
+  }
+  if (c?.price) (box.querySelector("strong")!.textContent = `${dollars(Math.min(cash, c.price))} / ${dollars(c.price)}`, box.style.setProperty("--full", String(Math.min(1, cash / c.price))));
+  else box.querySelector("strong")!.textContent = "";
+}
+$("#coach").onclick = () => { const c = coach(); if (c) c.buy ? buy(c.buy) : openShop(); if (!panel.open) back(); };
 let advice: ReturnType<typeof pick>, couldTool = false;
 /** The best thing, if you can pay for it now. */
 const best = () => (advice && cash >= advice.price ? advice : undefined);
@@ -1779,10 +1851,10 @@ function screen(dt: number) {
   $("#cash").textContent = dollars(shownCash + 0.01);
   // Twice a second, so you can read it.
   if (clock < paceAt - 1 || clock > paceAt) (paceAt = clock + 0.5, $("#pace").textContent = `+${dollars(pace)}/s`);
-  const next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
+  const upgrade = cash >= levelPrice(tool, levels[tool]), next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / TOOLS[owned].price) * 50) / 50 : 0;
-  const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped}`;
+  const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped} ${levels}`;
   if (key !== shownKey) {
     shownKey = key;
     $("#tools").style.display = phase === "play" ? "" : "none";
@@ -1795,6 +1867,7 @@ function screen(dt: number) {
       b.className = i === tool ? "on" : i < owned ? "" : can ? "can" : "locked";
       b.hidden = i > owned;
       b.querySelector("small")!.textContent = i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : dollars(TOOLS[i].price);
+      b.querySelector("i")!.textContent = i < owned && levels[i] ? `Lv ${levels[i]}` : "";
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
     });
   }
@@ -1808,7 +1881,7 @@ function screen(dt: number) {
   const price = santaPrice(santaLevel), money = dollars, key2 = (k: string, text: string, ok = true) => `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
   const byFire = nearSanta() && !touch && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(goal()))}`, cash >= cocoaPrice(goal())) : "") : nearChair() && !touch && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
   // One line above the tools: the most useful thing you can do right now.
-  const tip = panel.open ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : TOOLS[tool].wait ? "Shoot the boss" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() && !touch ? (tool ? key2("1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : next ? key2("E", `${next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "") : "Click the present to go on");
+  const tip = panel.open || shownLesson ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : TOOLS[tool].wait ? "Shoot the boss" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() && !touch ? (tool ? key2("1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : (upgrade && next?.id !== `tool${tool}` ? key2("Q", `Upgrade ${TOOLS[tool].name.toLowerCase()} ${dollars(levelPrice(tool, levels[tool]))}`) : "") + (next ? key2("E", `${next.id === `tool${tool}` ? "Upgrade " : next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "")) : "Click the present to go on");
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   // After the last layer all words go to the bottom, so the star, the tree and the present stay free.
   document.body.classList.toggle("finale", phase !== "play" && phase !== "last");
@@ -1965,6 +2038,8 @@ function step(dt: number) {
   grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
   grip.rotation.set(kick * 0.25, 0, 0);
   liveTool(dt);
+  fitNow();
+  fitParts(dt);
   if (kneel > 0.02 && !tool) {
     // The hand goes to its head and strokes from front to back.
     const s = Math.sin(clock * 3.4), to = camera.worldToLocal(pussHead().add(V(0, 0.07, 0))).add(V(0.05 + s * 0.045, 0.05 + Math.abs(s) * 0.012, 0.13));
@@ -1992,7 +2067,7 @@ function step(dt: number) {
   sparks.set(clock, tall);
   starGlow.set(clock, tall, star.visible ? 1 : 0, star.scale.x);
   if ((shadowAt -= dt) < 0) (shadowAt = hop ? 0 : 0.2, renderer.shadowMap.needsUpdate = true);
-  if (live) screen(dt);
+  if (live) (teach(dt), screen(dt));
   renderer.render(scene, camera);
 }
 /** The lid hops a little on loud words, and flies off at the end. */
@@ -2056,12 +2131,12 @@ window.addEventListener("keydown", (e) => {
   const n = Number(e.code.replace("Digit", ""));
   if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
   if (live && e.code === "KeyF") sit();
-  if (live && e.code === "KeyE" && !e.repeat) { const it = best(); if (it) buy(it.id); }
+  if (live && e.code === "KeyE" && !e.repeat) { const c = coach(), it = c?.buy ?? best()?.id; if (it) buy(it); }
   if (live && e.code === "KeyT") return board.open ? board.close() : openBoard();
   if (live && paused()) return;
   if (live && e.code === "KeyR") feed();
   if (live && e.code === "KeyC") cocoa();
-  if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; }
+  if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; else if (!e.repeat) buy(`tool${tool}`); }
   if (e.code === "KeyM") quiet();
 });
 window.addEventListener("keyup", (e) => { keys.delete(e.code); });

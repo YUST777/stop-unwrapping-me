@@ -6,7 +6,7 @@ import { play } from "../src/sim";
 const minutes = Number(process.argv[2] ?? 45);
 /** Slow at first, then a little faster all the time. */
 const when = (ripped: number) => (ripped / TOTAL) ** (1 / 1.6) * minutes * 60;
-for (let round = 0; round < 60; round++) {
+for (let round = 0; round < 30; round++) {
   const { trail } = play(), at = (n: number) => trail.find(([left]) => left <= Math.max(1, TOTAL - n))?.[1] ?? 20_000;
   for (let i = 2; i < TOUGH.length; i++) {
     const real = at(TOUGH[i][0]) - at(TOUGH[i - 1][0]), want = when(TOUGH[i][0]) - when(TOUGH[i - 1][0]);

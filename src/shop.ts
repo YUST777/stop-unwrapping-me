@@ -1,4 +1,4 @@
-import { HELPERS, TOOLS, hirePrice, levelPrice, steps } from "./rules";
+import { HELPERS, PARTS, TOOLS, hirePrice, leveled, levelPrice, steps } from "./rules";
 
 /** Businesses in the garden. They earn money every second, you can buy as many as you like, and each one costs 20% more than the last. */
 export const STANDS = [
@@ -59,13 +59,14 @@ const standPrice = (i: number, n: number) => Math.round(STANDS[i].price * 1.2 **
 const trainPrice = (k: number, n: number) => nice(HELPERS[k].price * 8 * 1.42 ** n);
 /** What the next level gives, in a few words. */
 const better = (level: number, part: number, jump?: number) => `+${Math.round((steps(level + 1, part, jump) / steps(level, part, jump) - 1) * 100)}% ripping`;
+export const sharper = (i: number, level: number) => `+${Math.round((leveled(level + 1) / leveled(level) - 1) * 100)}%, ${PARTS[TOOLS[i].id][level]?.toLowerCase() ?? "more power"}`;
 export function stock(m: Mine): Item[] {
   const list: Item[] = [];
   if (!m.cat && m.ripped > 30) list.push({ id: "cat", in: 0, name: "Kitten", about: "Trophies pay more", price: KITTEN, art: "kitten" });
   list.push(...UPS.filter((u) => !m.ups.has(u.id) && u.open(m)).map(({ id, name, about, price, art }) => ({ id, in: 0, name, about, price, art })).sort((a, b) => a.price - b.price));
   const next = TOOLS[m.owned];
-  if (next) list.push({ id: `tool${m.owned}`, in: 1, name: next.name, about: "New tool, x2", price: next.price, art: next.id, place: m.owned });
-  for (let i = m.owned - 1; i >= 0; i--) list.push({ id: `tool${i}`, in: 1, name: TOOLS[i].name, about: better(m.levels[i], 0.07), place: i, price: levelPrice(i, m.levels[i]), art: TOOLS[i].id, level: m.levels[i] });
+  if (next) list.push({ id: `tool${m.owned}`, in: 1, name: next.name, about: "New tool, x3", price: next.price, art: next.id, place: m.owned });
+  for (let i = m.owned - 1; i >= 0; i--) list.push({ id: `tool${i}`, in: 1, name: TOOLS[i].name, about: sharper(i, m.levels[i]), place: i, price: levelPrice(i, m.levels[i]), art: TOOLS[i].id, level: m.levels[i] });
   if (TOOLS[m.owned + 1]) list.push({ id: "tool?", in: 1, name: "???", about: "Later", place: m.owned + 1, price: TOOLS[m.owned + 1].price, art: TOOLS[m.owned + 1].id, locked: true });
   HELPERS.forEach((h, k) => {
     if (m.team[k] === h.max) list.push({ id: `full${k}`, in: 2, name: `${h.name} team`, about: "Complete", price: 0, art: h.id, level: h.max, locked: true, place: k * 2 });

@@ -7,16 +7,16 @@ import { ball, cone, join, painted, part, scarf, snowman, soft, turned, twig, wo
 const ELF_TURN = HELPERS[0].turn;
 
 const SKIN = "#f6b48a", GOLD = "#edb23c", WHITE = "#fffaf2", SHOE = "#5a3320", HAIR = ["#c25a1c", "#8a4a22", "#e0a13a", "#5a3018"], SUITS = [["#3f8a2f", "#d02c26"], ["#d8342a", "#2f9a5a"], ["#2f7fc4", "#f0b63c"], ["#8450ae", "#2f9a5a"]];
-const limb = (name: string, x: number, y: number, z: number, g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, painted(0.75)); m.name = name; m.position.set(x, y, z); m.castShadow = true; return m; };
+export const limb = (name: string, x: number, y: number, z: number, g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, painted(0.75)); m.name = name; m.position.set(x, y, z); m.castShadow = true; return m; };
 /** Shapes that take a while to build are made once. */
 const kept = new Map<string, THREE.BufferGeometry>();
-const once = (name: string, make: () => THREE.BufferGeometry) => { let g = kept.get(name); if (!g) kept.set(name, (g = make())); return g; };
-const bones = (...line: [number, number, number, number][]): Bone[] => line.slice(1).map((b, i) => ({ a: line[i].slice(0, 3) as P, b: b.slice(0, 3) as P, ra: line[i][3], rb: b[3] }));
-const blend = (p: P, list: Bone[], k: number) => list.reduce((d, b) => melt(d, capsule(p, b), k), 9);
+export const once = (name: string, make: () => THREE.BufferGeometry) => { let g = kept.get(name); if (!g) kept.set(name, (g = make())); return g; };
+export const bones = (...line: [number, number, number, number][]): Bone[] => line.slice(1).map((b, i) => ({ a: line[i].slice(0, 3) as P, b: b.slice(0, 3) as P, ra: line[i][3], rb: b[3] }));
+export const blend = (p: P, list: Bone[], k: number) => list.reduce((d, b) => melt(d, capsule(p, b), k), 9);
 /** Distance to an egg, close enough for modelling. */
-const egg = (p: P, c: P, r: P) => { const k = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return (k - 1) * Math.min(...r); };
-const rgb = (c: string): P => new THREE.Color(c).toArray() as P;
-const mix = (a: P, b: P, t: number): P => { const k = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+export const egg = (p: P, c: P, r: P) => { const k = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return (k - 1) * Math.min(...r); };
+export const rgb = (c: string): P => new THREE.Color(c).toArray() as P;
+export const mix = (a: P, b: P, t: number): P => { const k = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
 /** A round cloth edge cut into points: the collar and the hem of the jacket. */
 function petals(top: [number, number], low: [number, number], points: number, drop: number) {
   const g = new THREE.CylinderGeometry(1, 1, 1, points * 6, 5, true), p = g.getAttribute("position");

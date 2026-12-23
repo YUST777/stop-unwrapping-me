@@ -142,7 +142,7 @@ export const firework = () => {
   g.add(solid(join(rocket(on), part(tube, "#c89a5c", [0.16, 0, 0.7], [0.022, 1.1, 0.022], [Math.PI / 2, 0, 0])).rotateY(Math.PI).scale(0.8, 0.8, 0.8), 0.4));
   return g;
 };
-const holly = (x: number, y: number, z: number, turn: number, size = 1) => {
+export const holly = (x: number, y: number, z: number, turn: number, size = 1) => {
   const s = new THREE.Shape(), n = 40;
   for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2, spike = 1 + 0.32 * Math.abs(Math.cos(a * 3.5)) ** 3; s[i ? "lineTo" : "moveTo"](Math.sin(a) * 0.075 * spike, (1 - Math.cos(a)) * 0.15 * (0.9 + spike * 0.1)); }
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
@@ -294,7 +294,7 @@ const gripped = (pose: Pose, at: At, fat = 0.045, lean = 0) => holding(pose, at,
 const under = (at: At, fat: number) => holding(CUP, at, fat, [-1, -0.35, 0.5], [-0.35, -1, 0.1], [-0.62, -0.6, 0.75], true);
 /** Points the front of a tool a little to the middle of the screen, so you see its side. */
 const aimed = (g: THREE.Group, turn: number, up = 0) => (g.rotation.set(up, turn, 0), g);
-const make = (x: number, y: number, z: number, ...m: THREE.Object3D[]) => { const g = new THREE.Group(); m.forEach((o) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); }); return g; };
+const make = (x: number, y: number, z: number, ...m: THREE.Object3D[]) => { const g = new THREE.Group(); g.userData.at = [x, y, z]; m.forEach((o) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); }); return g; };
 /** Many small pieces that fly out of one spot, forever. The game moves them. */
 function bits(name: string, count: number, geo: THREE.BufferGeometry, material: THREE.Material, at: At) {
   const m = new THREE.InstancedMesh(geo, material, count);
