@@ -8,8 +8,8 @@ export type Fight = [state: number, which: number, life: number, max: number, t:
 export type At = { id: number; x: number; z: number; yaw: number; hold: boolean; n: number; cuts: Cut[]; done: boolean; tool?: number; lv?: number; owned?: number; shots?: Shot[]; hit?: number; boss?: Fight };
 type News = ({ t: "hi"; id: number; left: number; done: boolean; who: number[] }) | { t: "join" | "leave"; id: number } | ({ t: "at" } & At);
 
-/** Where the room server lives. Without one, the game has no button for it. */
-export const SERVER: string = import.meta.env?.VITE_ROOMS ?? "";
+/** Where the room server lives. Verse8 builds without our .env file, so the address is here, too. An empty VITE_ROOMS takes the button away. */
+export const SERVER: string = import.meta.env?.VITE_ROOMS ?? "https://stop-unwrapping-me.pages.dev";
 export const NAMES = ["Red", "Green", "Blue", "Gold"];
 
 /** What a friend's computer sent becomes a save on this one, so only plain numbers and short words may pass. */

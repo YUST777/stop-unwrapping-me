@@ -1618,7 +1618,10 @@ function playTogether(dt: number) {
     } catch { say("The room server did not answer. Try again in a moment."); }
   };
   $<HTMLFormElement>("#joinroom").onsubmit = (e) => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (/^[A-HJ-NP-Z2-9]{6}$/.test(c)) visit(c); else say("A code has 6 letters and numbers."); };
-  $("#copyroom").onclick = async () => { try { await navigator.clipboard.writeText(/^(localhost|127\.)/.test(location.hostname) ? `${SERVER}/?room=${room.code}` : location.href); say("Copied. Send it to your friends."); } catch { say(`Tell your friends the code ${room.code}.`); } };
+  // Inside another page, like Verse8, a link would open the game without that page. There friends join with the code.
+  const framed = window !== window.top;
+  if (framed) $("#copyroom").textContent = "Copy the code";
+  $("#copyroom").onclick = async () => { try { await navigator.clipboard.writeText(framed ? room.code : /^(localhost|127\.)/.test(location.hostname) ? `${SERVER}/?room=${room.code}` : location.href); say(framed ? "Copied. Your friends press Play together and type it." : "Copied. Send it to your friends."); } catch { say(`Tell your friends the code ${room.code}.`); } };
   $("#leaveroom").onclick = () => visit("");
   let invite = !!room.problem;
   try { invite ||= !!sessionStorage.getItem("invite"); sessionStorage.removeItem("invite"); } catch { /* Then it opens closed. */ }
@@ -2520,7 +2523,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
-  aura, beatBoss, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
+  aura, beatBoss, gift, scene, camera, lobby, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */
