@@ -69,12 +69,14 @@ const hair = () => once("hair", () => skin((p) => {
   for (const [a, b, c, x, y, z] of TUFTS) d = melt(d, capsule(p, { a: [a, b, c], b: [x, y, z], ra: 0.038, rb: 0.013 }), 0.008);
   return Math.max(d, p[1] - rim(p[2])) + Math.sin(p[0] * 95 + p[1] * 40) * Math.cos(p[1] * 50 - p[2] * 90) * 0.0022;
 }, [-0.24, 0.81, -0.25], [0.24, 1.28, 0.25], 0.0195));
-const hat = () => once("hat", () => skin((p) => Math.max(rim(p[2]) - 0.01 - p[1], blend(p, bones([0, 1.19, 0.02, 0.212], [0.01, 1.27, 0.02, 0.172], [0.05, 1.335, 0.015, 0.135], [0.13, 1.355, 0.0, 0.098], [0.215, 1.31, -0.015, 0.068], [0.275, 1.23, -0.025, 0.046], [0.3, 1.15, -0.03, 0.032]), 0.03) + Math.sin(p[0] * 34 + p[1] * 12) * Math.max(0, p[0] - 0.08) * 0.02), [-0.24, 1.1, -0.24], [0.38, 1.5, 0.26], 0.024));
+const hat = () => once("hat", () => skin((p) => Math.max(rim(p[2]) - 0.01 - p[1], blend(p, bones([0, 1.19, 0.02, 0.212], [0.01, 1.27, 0.02, 0.172], [0.05, 1.335, 0.015, 0.135], [0.13, 1.355, 0.0, 0.098]), 0.03)), [-0.24, 1.1, -0.24], [0.28, 1.5, 0.26], 0.024));
+/** The loose end of the hat, which swings. */
+const tip = () => once("tip", () => skin((p) => blend(p, bones([0.13, 1.355, 0.0, 0.098], [0.215, 1.31, -0.015, 0.068], [0.275, 1.23, -0.025, 0.046], [0.3, 1.15, -0.03, 0.032]), 0.03) + Math.sin(p[0] * 34 + p[1] * 12) * Math.max(0, p[0] - 0.08) * 0.02, [0.0, 1.08, -0.14], [0.38, 1.48, 0.12], 0.022));
 const brim = () => once("brim", () => woolly(new THREE.TorusGeometry(0.218, 0.054, 14, 64), 0.011, 88));
 const pompom = () => once("pompom", () => woolly(new THREE.SphereGeometry(0.066, 30, 22), 0.008, 100));
 const cuff = () => once("cuff", () => woolly(new THREE.TorusGeometry(0.042, 0.032, 12, 32), 0.007, 100));
 const jacket = () => once("jacket", () => turned([0, 0.5], [0.13, 0.51], [0.136, 0.56], [0.132, 0.64], [0.122, 0.71], [0.088, 0.77], [0.05, 0.8], [0, 0.805]));
-const sleeve = () => once("sleeve", () => skin((p) => blend(p, bones([0, 0, 0, 0.05], [0, -0.09, 0, 0.055], [0, -0.21, 0, 0.05]), 0.02) + Math.sin(p[1] * 90 + p[0] * 25) * 0.0016, [-0.08, -0.28, -0.08], [0.08, 0.07, 0.08], FINE));
+const sleeve = (low: boolean) => once(`sleeve${low}`, () => skin((p) => blend(p, low ? bones([0, -0.1, 0, 0.055], [0, -0.21, 0, 0.05]) : bones([0, 0, 0, 0.05], [0, -0.1, 0, 0.055]), 0.02) + Math.sin(p[1] * 90 + p[0] * 25) * 0.0016, [-0.08, low ? -0.28 : -0.18, -0.08], [0.08, low ? -0.02 : 0.07, 0.08], FINE));
 const mitten = () => once("mitten", () => skin((p) => melt(blend(p, bones([0, -0.24, 0, 0.034], [0, -0.3, -0.004, 0.047], [0, -0.355, -0.01, 0.032]), 0.02), capsule(p, { a: [0, -0.275, -0.02], b: [0, -0.315, -0.066], ra: 0.02, rb: 0.019 }), 0.012), [-0.07, -0.42, -0.11], [0.07, -0.19, 0.07], 0.0135));
 const boot = () => once("boot", () => skin((p) => {
   let d = blend(p, bones([0, -0.225, 0.005, 0.063], [0, -0.32, 0.0, 0.06], [0, -0.355, -0.03, 0.062], [0, -0.362, -0.105, 0.055]), 0.03);
@@ -84,6 +86,9 @@ const boot = () => once("boot", () => skin((p) => {
   d = Math.min(d, Math.hypot(Math.hypot(p[0], p[2] - 0.005) - 0.058, p[1] + 0.215) - 0.016);
   return Math.max(d, -0.415 - p[1]);
 }, [-0.1, -0.43, -0.27], [0.1, -0.17, 0.1], 0.0175));
+/** Where the joints are. Hands and feet hang below the elbow and the knee. */
+const WAIST = 0.52, NECK = 0.8, ELBOW = -0.1, KNEE = -0.1555;
+const TIP: P = [0.13, 1.355, 0];
 /** A small helper with a big head, about 1.5 metres tall with the hat. It looks toward -z. Built after a character sheet: front, side and back. */
 export function elf(i: number) {
   const [suit, trim] = SUITS[i % 4], g = new THREE.Group(), locks = HAIR[i % 4], dark = "#2a1712";
@@ -93,60 +98,109 @@ export function elf(i: number) {
     // Upper lash line and eyebrow.
     part(new THREE.TorusGeometry(0.05, 0.0065, 6, 18, 2.3), dark, [s * 0.084, 1.031, -0.176], [1, 1.1, 1], [0, -s * 0.3, 0.42], 0), part(new THREE.TorusGeometry(0.05, 0.0105, 7, 16, 1.7), locks, [s * 0.09, 1.067, -0.178], [1, 0.95, 1], [0.1, -s * 0.36, 0.72], 0),
   ];
-  g.add(limb("body", 0, 0, 0, join(
+  const body = limb("body", 0, WAIST, 0, join(
     part(jacket(), suit, [0, 0, 0], [1, 1, 0.88], [0, 0, 0], 0.15), ...both(petals([0.13, 0.545], [0.205, 0.44], 9, 0.05), suit, "#1d3d2a"), ...both(petals([0.055, 0.815], [0.165, 0.735], 9, 0.055), trim, trim),
     part(new THREE.TorusGeometry(0.137, 0.02, 10, 36), SHOE, [0, 0.555, 0], [1, 0.9, 1.5], [Math.PI / 2, 0, 0]), part(new THREE.TorusGeometry(0.034, 0.0085, 8, 4).rotateZ(Math.PI / 4), GOLD, [0, 0.555, -0.148], [1.15, 1, 1], [0, 0, 0], 0.1), part(soft(0.035, 0.008, 0.012, 0.003), GOLD, [0.012, 0.555, -0.15]),
     ...[0.69, 0.63].map((y) => part(ball, GOLD, [0, y, y > 0.65 ? -0.113 : -0.118], [0.0165, 0.0165, 0.011])),
+  ).translate(0, -WAIST, 0));
+  const top = limb("head", 0, NECK - WAIST, 0, join(
     head(), ...eye(-1), ...eye(1), part(hair(), locks, [0, 0, 0], 1, [0, 0, 0], 0.45),
     part(new THREE.TorusGeometry(0.07, 0.006, 6, 20, 1.75), "#8c3a30", [0, 0.983, -0.168], 1, [0.12, 0, Math.PI + 0.7], 0), ...[-1, 1].map((s) => part(ball, "#d9755d", [s * 0.056, 0.942, -0.166], 0.008)),
-    part(hat(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(brim(), WHITE, [0, 1.183, 0.012], [1, 1, 1.05], [Math.PI / 2 + 0.235, 0, 0], 0.15), part(pompom(), WHITE, [0.305, 1.115, -0.03], 1, [0, 0, 0], 0.15),
-  )));
+    part(hat(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(brim(), WHITE, [0, 1.183, 0.012], [1, 1, 1.05], [Math.PI / 2 + 0.235, 0, 0], 0.15),
+  ).translate(0, -NECK, 0));
+  top.add(limb("tip", TIP[0], TIP[1] - NECK, TIP[2], join(part(tip(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(pompom(), WHITE, [0.305, 1.115, -0.03], 1, [0, 0, 0], 0.15)).translate(-TIP[0], -TIP[1], -TIP[2])));
+  body.add(top);
+  g.add(body);
+  const stripes = (from: number, to: number) => Array.from({ length: to - from }, (_, j) => { const k = from + j; return part(new THREE.CylinderGeometry(0.053 - k * 0.0008, 0.0522 - k * 0.0008, 0.031, 20), k % 2 ? WHITE : "#cf2f29", [0, 0.015 - k * 0.031, 0], 1, [0, 0, 0], 0.08); });
   for (const s of [-1, 1]) {
-    g.add(limb("arm", s * 0.118, 0.74, 0, join(part(sleeve(), suit, [0, 0, 0], 1, [0, 0, 0], 0.15), part(cuff(), WHITE, [0, -0.215, 0], [1, 1, 1.15], [Math.PI / 2, 0, 0], 0.15), part(mitten(), WHITE, [0, 0, 0], 1, [0, 0, 0], 0.12))));
-    g.add(limb("leg", s * 0.078, 0.415, 0, join(...Array.from({ length: 8 }, (_, k) => part(new THREE.CylinderGeometry(0.053 - k * 0.0008, 0.0522 - k * 0.0008, 0.031, 20), k % 2 ? WHITE : "#cf2f29", [0, 0.015 - k * 0.031, 0], 1, [0, 0, 0], 0.08)), part(boot(), SHOE, [0, 0, 0], 1, [0, -s * 0.5, 0], 0.4), part(ball, GOLD, [s * 0.085, -0.235, -0.155], 0.029), part(ball, "#7a5215", [s * 0.095, -0.238, -0.181], [0.012, 0.005, 0.005], [0, -s * 0.5, 0]))));
+    const arm = limb("arm", s * 0.118, 0.74 - WAIST, 0, part(sleeve(false), suit, [0, 0, 0], 1, [0, 0, 0], 0.15)), leg = limb("leg", s * 0.078, 0.415, 0, join(...stripes(0, 6)));
+    arm.add(limb("elbow", 0, ELBOW, 0, join(part(sleeve(true), suit, [0, 0, 0], 1, [0, 0, 0], 0.15), part(cuff(), WHITE, [0, -0.215, 0], [1, 1, 1.15], [Math.PI / 2, 0, 0], 0.15), part(mitten(), WHITE, [0, 0, 0], 1, [0, 0, 0], 0.12)).translate(0, -ELBOW, 0)));
+    // A ball fills the bent knee.
+    leg.add(limb("knee", 0, KNEE, 0, join(...stripes(6, 8), part(ball, WHITE, [0, KNEE, 0], 0.0485), part(boot(), SHOE, [0, 0, 0], 1, [0, -s * 0.5, 0], 0.4), part(ball, GOLD, [s * 0.085, -0.235, -0.155], 0.029), part(ball, "#7a5215", [s * 0.095, -0.238, -0.181], [0.012, 0.005, 0.005], [0, -s * 0.5, 0])).translate(0, -KNEE, 0)));
+    body.add(arm);
+    g.add(leg);
   }
   return g;
 }
 /** A torn line on a wall: from and to in wall positions from 0 to 1, then the width in metres. */
 export type Cut = [number, number, number, number, number];
-/** What one elf does: walks to a place, jumps up, then slides down and tears the paper with both hands. */
+/** Angles of an elf. Positive bends forward for arms, elbows and legs, and backward for the body and the head. Pairs are left, right. */
+type Pose = { body: P; head: P; arm: [number, number]; wide: number; elbow: [number, number]; leg: [number, number]; knee: [number, number] };
+const flatPose = (p: Pose) => [...p.body, ...p.head, ...p.arm, p.wide, ...p.elbow, ...p.leg, ...p.knee];
+/** What one elf does: runs to a place, crouches, jumps up, then slides down and tears the paper hand over hand. */
 export class ElfWorker {
   mesh: THREE.Group;
   time = Math.random() * 0.6;
   x = 0.5;
   top = 0.6;
   last = 0;
+  /** The angles right now. They follow the wanted pose, so every move flows into the next one. */
+  now: number[] = Array(15).fill(0);
+  swing = { x: 0, z: 0, vx: 0, vz: 0, y: 0, turn: 0 };
   constructor(public i: number) { this.mesh = elf(i); }
   step(dt: number, size: number, wall: THREE.Object3D, busy: boolean, clock: number) {
     const m = this.mesh, scale = Math.min(1.9, Math.max(0.6, size * 0.2)), before = this.time / ELF_TURN;
     this.time += dt;
-    let cut: Cut[] = [], t = this.time / ELF_TURN, high = 0, out = 0.5, reach = 0;
-    if (!busy) { this.time = 0; t = 0; out = 1.6; high = Math.abs(Math.sin(clock * 5 + this.i)) * 0.35 * scale; }
-    else if (t >= 1) { this.time = 0; t = 0; this.x = 0.08 + Math.random() * 0.84; this.top = 0.45 + Math.random() * 0.5; }
+    let cut: Cut[] = [], t = this.time / ELF_TURN, high = 0, out = 0.5;
+    if (!busy) { this.time = 0; t = 0; out = 1.6; }
+    else if (t >= 1) {
+      this.time = 0;
+      t = 0;
+      // The next place is close enough to run to.
+      const way = this.x < 0.35 ? 1 : this.x > 0.65 ? -1 : Math.random() < 0.5 ? 1 : -1;
+      this.x = Math.min(0.92, Math.max(0.08, this.x + way * (0.12 + Math.random() * 0.36)));
+      this.top = 0.45 + Math.random() * 0.5;
+    }
     // The hands are at the height it jumps to, so the feet stay a little lower.
-    const lift = Math.max(0, this.top * size - 1.15 * scale);
-    if (busy && t > 0.3 && t < 0.5) { const k = (t - 0.3) / 0.2; high = lift * (1 - (1 - k) ** 2); reach = 1; }
-    else if (busy && t >= 0.5) {
+    const lift = Math.max(0, this.top * size - 1.15 * scale), jump = busy && t > 0.3 && t < 0.5, slide = busy && t >= 0.5, rise = Math.min(1, (t - 0.3) / 0.2);
+    if (jump) high = lift * (1 - (1 - rise) ** 2);
+    else if (slide) {
       const k = Math.min(1, (t - 0.5) / 0.45);
-      high = lift * (1 - k); reach = 1; out = 0.32;
+      high = lift * (1 - k);
+      out = 0.32;
       const y = (high + 1.15 * scale) / size;
       if (before >= 0.5 && before < 0.95) cut = [[this.x, this.last, this.x, Math.max(0, y), 1.1]];
       this.last = Math.max(0, y);
     }
-    const spot = wall.localToWorld(new THREE.Vector3(this.x - 0.5, -0.5, 0)), away = new THREE.Vector3(0, 0, 1).applyQuaternion(wall.getWorldQuaternion(new THREE.Quaternion()));
+    const spot = wall.localToWorld(new THREE.Vector3(this.x - 0.5, -0.5, 0)), away = facing(wall);
     spot.addScaledVector(away, out * scale);
-    const walk = t < 0.3 && busy, near = 1 - Math.exp(-dt * (t < 0.3 ? 9 : 26));
-    m.position.x += (spot.x - m.position.x) * near;
-    m.position.z += (spot.z - m.position.z) * near;
-    m.position.y = high + (walk ? Math.abs(Math.sin(clock * 16 + this.i)) * 0.08 : 0);
-    m.rotation.set(0, Math.atan2(away.x, away.z), reach ? Math.sin(clock * 30 + this.i) * 0.06 : 0);
+    const gx = spot.x - m.position.x, gz = spot.z - m.position.z, far = Math.hypot(gx, gz), onWall = jump || slide;
+    const go = onWall ? 1 - Math.exp(-dt * 26) : Math.min(1, (dt * (far > 6 ? 16 : 10)) / (far + 0.001));
+    m.position.x += gx * go;
+    m.position.z += gz * go;
+    const run = !onWall && far > 0.25, w = clock * 17 + this.i * 2, s = Math.sin(w), c = Math.cos(w), cheer = Math.abs(Math.sin(clock * 5 + this.i));
+    let pose: Pose;
+    if (run) pose = { body: [-0.3, s * 0.28, 0], head: [0.2, -s * 0.28, s * 0.06], arm: [s * 1.1, -s * 1.1], wide: 0.2, elbow: [1.5, 1.5], leg: [-s * 1.05, s * 1.05], knee: [-0.25 - Math.max(0, -c) * 1.5, -0.25 - Math.max(0, c) * 1.5] };
+    // Hands up and hops, while there is nothing to do.
+    else if (!busy) pose = { body: [0.08, 0, Math.sin(clock * 5 + this.i) * 0.14], head: [0.15, 0, -Math.sin(clock * 5 + this.i) * 0.2], arm: [2.7 + Math.sin(clock * 11) * 0.25, 2.7 - Math.sin(clock * 11) * 0.25], wide: 0.45, elbow: [0.35 + s * 0.35, 0.35 - s * 0.35], leg: [cheer * 0.5, -cheer * 0.2], knee: [-0.15 - cheer * 0.9, -0.15 - cheer * 0.9] };
+    // There early: it looks up at the paper and rubs its hands.
+    else if (t > 0.05 && t < 0.2) pose = { body: [0.1, 0, s * 0.05], head: [0.5, Math.sin(clock * 6) * 0.25, 0], arm: [0.75 + s * 0.12, 0.75 - s * 0.12], wide: -0.25, elbow: [1.2, 1.2], leg: [0.05, -0.05], knee: [-0.12, -0.12] };
+    // Low, with the arms back, before the jump. The same after landing.
+    else if (!onWall || t > 0.95) pose = { body: [-0.6, 0, 0], head: [0.75, 0, 0], arm: onWall ? [1.3, 1.3] : [-0.9, -0.9], wide: 0.3, elbow: [0.5, 0.5], leg: [1.15, 1.15], knee: [-1.95, -1.95] };
+    // Stretched on the way up, knees pulled in at the top.
+    else if (jump) pose = { body: [0.12, 0, 0], head: [0.35, 0, 0], arm: [2.85, 2.85], wide: 0.3, elbow: [0.05, 0.05], leg: [-0.35 + rise * 1.2, -0.15 + rise * 0.7], knee: [-0.2 - rise * 1.2, -0.3 - rise * 0.7] };
+    else { const q = Math.sin(clock * 15 + this.i), k = Math.cos(clock * 15 + this.i); pose = { body: [0.14, q * 0.22, q * 0.1], head: [0.3 - Math.abs(q) * 0.15, -q * 0.35, -q * 0.12], arm: [2.6 + q * 0.4, 2.6 - q * 0.4], wide: 0.3, elbow: [0.65 - q * 0.6, 0.65 + q * 0.6], leg: [0.8 - k * 0.4, 0.8 + k * 0.4], knee: [-1.05 + k * 0.45, -1.05 - k * 0.45] }; }
+    const flow = 1 - Math.exp(-dt * 24), a = (this.now = flatPose(pose).map((v, i) => this.now[i] + (v - this.now[i]) * flow));
+    const [body, legL, legR] = m.children, [top, armL, armR] = body.children, [hat] = top.children;
+    body.rotation.set(a[0], a[1], a[2]);
+    top.rotation.set(a[3], a[4], a[5]);
+    [armL, armR].forEach((arm, k) => { arm.rotation.set(a[6 + k], 0, (k ? 1 : -1) * a[8]); arm.children[0].rotation.x = a[9 + k]; });
+    [legL, legR].forEach((leg, k) => { leg.rotation.x = a[11 + k]; leg.children[0].rotation.x = a[13 + k]; });
+    // The longest leg stands on the snow, so bent knees bring the whole elf down.
+    const stand = Math.max(...[0, 1].map((k) => -KNEE * Math.cos(a[11 + k]) + (0.415 + KNEE) * Math.cos(a[11 + k] + a[13 + k]))) - 0.415;
+    m.position.y = high + (stand * (onWall ? Math.max(0, 1 - high) : 1) + (busy ? 0 : run ? 0 : cheer * 0.35)) * scale;
+    // It looks where it runs, and at the paper when it works. While waiting it looks at you.
+    const to = run ? Math.atan2(-gx, -gz) : Math.atan2(away.x, away.z) + (busy ? 0 : Math.PI), turn = Math.atan2(Math.sin(to - m.rotation.y), Math.cos(to - m.rotation.y)) * (1 - Math.exp(-dt * 16));
+    m.rotation.set(0, m.rotation.y + turn, 0);
     m.scale.setScalar(scale);
-    m.children.forEach((c, k) => {
-      const s = Math.sign(c.position.x);
-      if (c.name === "arm") c.rotation.z = s * (reach || !busy ? -0.55 : 0.25);
-      if (c.name === "arm") c.rotation.x = reach ? 2.7 + Math.sin(clock * 24 + k) * 0.18 : busy ? Math.sin(clock * 16 + this.i) * 0.9 * s : 2.6 + Math.sin(clock * 9 + k) * 0.4;
-      if (c.name === "leg") c.rotation.x = reach ? 0.5 * s + Math.sin(clock * 20) * 0.3 * s : walk ? Math.sin(clock * 16 + this.i) * -0.9 * s : 0;
-    });
+    // The end of the hat is a spring that lags behind every move.
+    const h = this.swing, d = Math.min(dt, 0.03), fall = Math.max(-7, Math.min(7, (m.position.y - h.y) / Math.max(dt, 0.001)));
+    h.vz += (-h.z * 150 - h.vz * 9 - fall * 14 - a[2] * 60) * d;
+    h.vx += (-h.x * 150 - h.vx * 9 + (run ? 70 : 0) + s * 25) * d;
+    h.z += h.vz * d;
+    h.x += h.vx * d;
+    h.y = m.position.y;
+    hat.rotation.set(Math.max(-0.7, Math.min(0.7, h.x)), 0, Math.max(-0.5, Math.min(1.1, h.z)));
     return cut;
   }
 }
