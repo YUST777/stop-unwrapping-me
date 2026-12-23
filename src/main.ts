@@ -1465,7 +1465,6 @@ function screen(dt: number) {
   if (text !== before || !$("#left").textContent) $("#left").textContent = text;
   $("#left").style.transform = `scale(${1 + pop * 0.07})`;
   $("#cash").textContent = `$${Math.floor(shownCash + 0.01).toLocaleString("en-US")}`;
-  $("#whole").style.width = `${(1 - left / TOTAL) * 100}%`;
   const canUp = levels[tool] < LEVELS && cash >= upgradePrice(tool, levels[tool]), next = HELPERS.findLastIndex((_, k) => canHire(k));
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / TOOLS[owned].price) * 50) / 50 : 0;

@@ -15,18 +15,13 @@
       button { font: 600 17px Fredoka, sans-serif; color: var(--ink); background: var(--cream); border: 0; border-radius: 14px; cursor: pointer; }
       button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
       /* The screen has three places. Top left: your numbers. Top middle: one message or the boss. Bottom: tools and one tip. */
-      /* The numbers are written on a gift tag, like the one on the present. */
-      #top { position: fixed; top: 16px; left: 16px; pointer-events: none; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-      #sheet { position: relative; width: 262px; padding: 11px 18px 13px 40px; background: var(--cream); clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 26px), 0 26px); }
-      #sheet::before { content: ""; position: absolute; left: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #2a1c3d; box-shadow: 0 0 0 3px var(--gold); }
-      #paper { position: relative; width: max-content; } #paper > i { position: absolute; inset: 6px -5px -5px 5px; background: #2a0f1e80; clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 26px), 0 26px); }
-      #left { font-size: 38px; line-height: 1; transform-origin: 0 50%; }
-      #sheet p { font-size: 15px; font-weight: 400; line-height: 1.2; }
-      #track { height: 10px; margin: 7px 0 8px; border-radius: 10px; background: #3a1a2024; overflow: hidden; }
-      #whole { height: 100%; background: repeating-linear-gradient(115deg, var(--red) 0 9px, #e8604f 9px 14px); width: 0; min-width: 6px; border-radius: 10px; }
-      #money { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-      #money svg { flex: none; width: 25px; height: 25px; } #cash { font-size: 25px; line-height: 1; } #gain { font-size: 16px; color: #2b7a3a; }
-      #boost { display: grid; justify-items: start; gap: 5px; margin-top: 13px; } #boost b { padding: 3px 11px 4px; border-radius: 8px; background: var(--gold); color: var(--ink); font-size: 16px; font-weight: 600; } #boost .clot { background: #e2604f; color: #fff; } #boost .frenzy { background: #86dd7c; }
+      /* Only the numbers, nothing around them. */
+      #top { position: fixed; top: 20px; left: 24px; pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; text-shadow: 0 1px 2px #1a0c2299, 0 0 14px #1a0c2280; }
+      #left { font-size: 34px; transform-origin: 0 50%; }
+      #top small { font-size: 15px; font-weight: 400; margin-left: 7px; opacity: 0.8; }
+      #count { display: flex; align-items: baseline; }
+      #money { display: flex; align-items: baseline; gap: 9px; margin-top: 9px; } #cash { font-size: 23px; color: var(--gold); } #gain { font-size: 15px; color: #a9ec9c; }
+      #boost { display: grid; gap: 7px; margin-top: 13px; } #boost b { font-size: 15px; font-weight: 600; } #boost .clot { color: #ff9a8c; } #boost .frenzy { color: #a9ec9c; }
       #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 44vw); pointer-events: none; text-align: center; }
       #boss { width: 100%; padding: 8px 14px 11px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
       #boss div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
@@ -112,7 +107,7 @@
       #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
       body:not(.live) :is(#top, #mid, #tools, #shop, #trophies, #tip, #dot, #bubble) { visibility: hidden; }
       @media (max-width: 700px) {
-        #top { left: 10px; top: 10px; } #sheet { width: 212px; } #left { font-size: 30px; } #cash { font-size: 21px; } #mid { top: 150px; width: 92vw; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
+        #top { left: 10px; top: 10px; } #left { font-size: 28px; } #cash { font-size: 20px; } #mid { top: 150px; width: 92vw; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
         #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #gear { right: 12px; top: 12px; } #gear span { display: none; } #gear { padding: 0 10px; }
         #tools { gap: 4px; max-width: 98vw; } #tools button { width: 40px; height: 48px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 74px; height: 66px; } #tools .on img { width: 46px; height: 42px; } #tools :is(.locked, .can) { width: 60px; } #tools kbd { display: none; } #tip { font-size: 15px; bottom: 92px; }
         #trophies { right: 12px; bottom: 176px; font-size: 14px; } #trophies kbd { display: none; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
@@ -121,7 +116,7 @@
   </head>
   <body>
     <div id="lens"></div>
-    <div id="top"><div id="paper"><i></i><div id="sheet"><div id="left">1,000,000</div><p>layers left</p><div id="track"><div id="whole"></div></div><div id="money"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98a1c" /><circle cx="12" cy="11.500" r="9" fill="#f4c04a" /><path d="M12 5.500l1.800 3.900 4.200.5-3.100 2.900.8 4.200-3.700-2.100L8.300 17l.8-4.200L6 9.900l4.200-.5z" fill="#fff3df" /></svg><div id="cash">$0</div><div id="gain"></div></div></div></div><div id="boost"></div></div>
+    <div id="top"><div id="count"><div id="left">1,000,000</div><small>layers</small></div><div id="money"><div id="cash">$0</div><div id="gain"></div></div><div id="boost"></div></div>
     <div id="mid"><div id="boss" hidden><p><b></b><span></span></p><div><i></i></div></div><div id="line" role="status"><b></b><span></span></div></div>
     <div id="bubble" role="status"></div>
     <div id="dot" style="display: none"></div>
