@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { type At, GOLD, QUARTER, at, bone, both, bright, cable, chain, cute, egg, eggAt, fiveStar, flame, fuse, glassy, many, mirror, sculpt, solid, taper } from "./clay";
+import { type At, GOLD, type Geo, QUARTER, at, bone, both, bright, cable, chain, cute, egg, eggAt, fiveStar, flame, fuse, glassy, many, mirror, sculpt, solid, taper } from "./clay";
 import { type P, melt } from "./hand";
 import { HELPERS, type Helper } from "./rules";
-import { cone, part, scarf, soft, tube, woolly } from "./world";
+import { cone, join, part, scarf, soft, tube, woolly } from "./world";
 
 // The ten magic helpers, built after their ChatGPT sheet. All look toward +z and are about 1.4 metres tall.
 type Id = Exclude<Helper["id"], "elf" | "snowman" | "bear">;
 /** `k` goes from 0 to 1 while it tears paper, and is -1 before and after that. */
-type Model = { mesh: THREE.Group; move: (clock: number, k: number) => void };
+type Model = { mesh: THREE.Group; move: (clock: number, k: number, flip?: number) => void };
 const turnAll = (list: THREE.Object3D[], f: (s: number, i: number) => At) => list.forEach((o, i) => o.rotation.set(...f(i ? 1 : -1, i)));
 
 const smile = (y: number, z: number, r: number) => [egg("#6b1a16", [0, y, z], [r, r * 0.8, r * 0.35], [0.1, 0, 0], 0), egg("#ee6a60", [0, y - r * 0.32, z + r * 0.12], [r * 0.6, r * 0.36, r * 0.28], [0, 0, 0], 0)];
@@ -16,38 +16,107 @@ const hat = (x: number, y: number, z: number, r: number) => [sculpt((p) => fuse(
 const wing = (color: string, k = 1) => { const f = many(5, (i) => { const a = 1.05 - i * 0.42, l = 0.86 - Math.abs(i - 1.2) * 0.13; return chain([0.06, 0, 0, 0.1], [Math.cos(a) * l * 0.55, Math.sin(a) * l * 0.55, 0, 0.13], [Math.cos(a - 0.12) * l, Math.sin(a - 0.12) * l, 0, 0.075]); }).flat(); return sculpt((p) => fuse([p[0], p[1], p[2] * 2.1], f, 0.03) * 0.8, [-0.1, -0.6, -0.16], [0.95, 0.95, 0.16], 0.04, () => color, 0.6).scale(k, k, k); };
 const wings = (x: number, y: number, z: number, color: string, k: number) => { const w = wing(color, k), left = mirror(w); return both((s) => [at(s * x, y, z, solid(0.7, s < 0 ? left : w))]); };
 
-function scissors(): Model {
-  const blade = new THREE.ExtrudeGeometry(new THREE.Shape(([[-0.1, 0.12], [0.1, 0.12], [0.13, -0.2], [0.03, -1.12], [-0.08, -0.3]] as const).map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.03, bevelSize: 0.025, bevelThickness: 0.022, bevelSegments: 2 }).toNonIndexed();
-  const half = (s: number) => solid(0.25, part(blade.clone().scale(s, 1, 1).translate(0, 0, s * 0.045), "#ffc93a", [0, 0, 0], 1, [0, 0, 0], 0.25), ...bone("#f2ab24", [0, 0, s * 0.045, 0.085], [s * 0.2, 0.32, 0.02, 0.075]), part(new THREE.TorusGeometry(0.285, 0.075, 12, 30), "#f7b42b", [s * 0.34, 0.6, 0], [1, 1.1, 1], [0, 0, 0], 0.3), egg("#ffffff", [s * 0.34, 0.6, 0], [0.24, 0.27, 0.1], [0, 0, 0], 0.1), ...cute(s * 0.3, 0.58, 0.085, 0.14));
-  // The light side of a mirrored blade must still look outward.
-  const a = half(1), b = half(-1), w = wings(0.42, 0.42, -0.12, "#ffffff", 0.75), g = new THREE.Group();
-  b.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; });
-  g.add(at(0, 0.1, 0, a, b, solid(0.3, part(tube, "#ffd95e", [0, 0, 0], [0.09, 0.2, 0.09], [QUARTER, 0, 0]))), ...w);
-  return { mesh: g, move: (clock, k) => {
-    const open = k < 0 ? 0.3 + Math.sin(clock * 3) * 0.08 : 0.08 + Math.abs(Math.sin(clock * 16)) * 0.42;
-    (a.rotation.z = -open), (b.rotation.z = open);
-    turnAll(w, (s) => [0, s * -0.35 + s * Math.sin(clock * 17) * 0.5, 0]);
+/** One kind of piece in a swarm. `turn` moves it on its own animal, like a wing. */
+type Bit = { geo: Geo; mat: THREE.Material; turn?: (o: THREE.Object3D, clock: number, i: number, busy: boolean) => void };
+/** Many tiny things that fly like birds: each follows its own place with its own delay, so the whole cloud flows. `place` tells where number i wants to be, in metres from the middle. */
+function swarm(n: number, size: number, bits: Bit[], place: (i: number, k: number, clock: number, flip: number) => At): Model {
+  const g = new THREE.Group(), sky = new THREE.Group(), o = new THREE.Object3D(), limb = new THREE.Object3D(), want = new THREE.Vector3(), all = bits.map((b) => { const m = new THREE.InstancedMesh(b.geo, b.mat, n); m.frustumCulled = false; m.castShadow = true; return m; });
+  const birds = many(n, (i) => ({ at: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, eager: 7 + (i * 7 % n) / n * 8 }));
+  let last = -1;
+  o.add(limb);
+  sky.add(...all);
+  sky.matrixAutoUpdate = false;
+  g.add(sky);
+  return { mesh: g, move: (clock, k, flip = 1) => {
+    const dt = Math.min(0.05, clock - last), first = last < 0 || clock - last > 1 || dt < 0;
+    last = clock;
+    g.updateMatrixWorld();
+    // The birds live in the world, so the cloud does not turn like one stiff thing.
+    sky.matrix.copy(g.matrixWorld).invert();
+    sky.matrixWorldNeedsUpdate = true;
+    const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
+    birds.forEach((b, i) => {
+      const [x, y, z] = place(i, k, clock, flip);
+      want.set(x * c + z * s, y + 0.65 * g.scale.x, z * c - x * s).add(g.position);
+      if (first) b.at.copy(want);
+      else {
+        const was = want.sub(b.at);
+        b.v.lerp(was.multiplyScalar(b.eager), Math.min(1, dt * 9));
+        b.at.addScaledVector(b.v, dt);
+        b.at.y = Math.max(0.15, b.at.y);
+      }
+      const go = Math.hypot(b.v.x, b.v.z), to = go > 0.6 && k < 0 ? Math.atan2(b.v.x, b.v.z) : g.rotation.y;
+      b.yaw += Math.atan2(Math.sin(to - b.yaw), Math.cos(to - b.yaw)) * (first ? 1 : Math.min(1, dt * 10));
+      o.position.copy(b.at);
+      o.rotation.set(Math.max(-0.7, Math.min(0.7, -b.v.y * 0.1)), b.yaw, Math.sin(clock * 5 + i) * 0.2, "YXZ");
+      o.scale.setScalar(size * (0.85 + (i % 4) * 0.1));
+      bits.forEach((bit, n) => {
+        limb.position.set(0, 0, 0);
+        limb.rotation.set(0, 0, 0);
+        bit.turn?.(limb, clock, i, k >= 0);
+        o.updateMatrixWorld();
+        all[n].setMatrixAt(i, limb.matrixWorld);
+      });
+    });
+    all.forEach((m) => { m.instanceMatrix.needsUpdate = true; m.boundingBox = null; });
   } };
 }
+const paper = (rough: number) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, side: THREE.DoubleSide });
+/** A swarm is many small things, so its balls are simple. */
+const ball = new THREE.SphereGeometry(1, 9, 6), dab = (color: string, where: At, r: At | number, rot: At = [0, 0, 0], shade = 0.25) => part(ball, color, where, r, rot, shade), rod = (color: string, a: At, b: At, r: number) => { const from = new THREE.Vector3(...a), way = new THREE.Vector3(...b).sub(from), long = way.length(); return part(new THREE.CylinderGeometry(r * 0.8, r, long, 6), color, [0, 0, 0], 1, [0, 0, 0], 0.1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); };
+const flat = (...g: Geo[]) => join(...g.map((x) => (x.index ? x.toNonIndexed() : x)))!;
+/** Around the middle in a loose ball that never stops turning. */
+const cloud = (i: number, clock: number, r: number): At => { const a = clock * (1.1 + (i % 3) * 0.25) + i * 2.4, b = clock * 0.9 + i * 1.7; return [Math.cos(a) * r * (0.6 + (i % 5) * 0.12), Math.sin(b) * r * 0.55, Math.sin(a) * r * 0.8]; };
+/** Where the sixteen scissors bite: spread like the seeds of a sunflower. */
+const BITES = many(16, (i): [number, number] => { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 16); return [Math.cos(a) * r, Math.sin(a) * r]; });
+function scissors(): Model {
+  // Points forward along +z, the two halves turn around the screw.
+  const half = (s: number) => flat(part(new THREE.ConeGeometry(0.1, 0.85, 4), "#e8edf6", [s * 0.02, 0, 0.46], [1, 1, 0.35], [QUARTER, 0, 0], 0.2), part(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 7), "#e23a34", [s * -0.07, 0, -0.12], 1, [QUARTER, 0, s * 0.35], 0.2), part(new THREE.TorusGeometry(0.15, 0.05, 7, 14), "#e23a34", [s * -0.17, 0, -0.38], [1, 1.2, 1], [QUARTER, 0, 0], 0.25), part(ball, "#1c1014", [s * -0.05, 0.075, 0.1], [0.045, 0.05, 0.045]));
+  const snip = (s: number): Bit["turn"] => (o, clock, i, busy) => { o.rotation.y = s * (0.08 + Math.abs(Math.sin(clock * (busy ? 17 : 6) + i)) * (busy ? 0.5 : 0.28)); };
+  const wing = (s: number) => flat(part(ball, "#ffffff", [s * 0.24, 0.02, 0], [0.24, 0.015, 0.12], [0, s * 0.3, 0], 0));
+  const flap = (s: number): Bit["turn"] => (o, clock, i) => { o.position.y = 0.05; o.rotation.z = s * (0.2 + Math.sin(clock * 34 + i * 2) * 0.75); };
+  return swarm(16, 0.5, [{ geo: half(1), mat: paper(0.25), turn: snip(1) }, { geo: half(-1), mat: paper(0.25), turn: snip(-1) }, { geo: wing(1), mat: paper(0.7), turn: flap(1) }, { geo: wing(-1), mat: paper(0.7), turn: flap(-1) }],
+    (i, k, clock, flip) => { if (k < 0) return cloud(i, clock, 1.1); const [x, y] = BITES[i]; return [-x * 1.6 * flip, y * 1.6, 0.2 + Math.sin(clock * 9 + i) * 0.15]; });
+}
+/** A real gingerbread cookie: flat, baked brown at the rim, with white icing on both sides and one bite missing. */
 function ginger(): Model {
-  const DOUGH = "#b96a2e", icing = (...line: At[]) => cable("#fffaf0", 0.024, false, ...line), limb = (x: number, y: number, long: number, r: number, cuff: number) => at(x, y, 0, solid(0.75, sculpt((p) => fuse([p[0], p[1], p[2] * 1.15], chain([0, 0, 0, r], [0, -long, 0, r * 1.08]), 0.05), [-0.22, -long - 0.25, -0.22], [0.22, 0.22, 0.22], 0.04, () => DOUGH, 0.4), icing(...many(7, (i): At => { const a = (i - 3) * 0.42; return [Math.sin(a) * r * 1.02, cuff + (i % 2) * 0.05, Math.cos(a) * r * 0.92]; }))));
-  const head = at(0, 0.98, 0, solid(0.75, sculpt((p) => eggAt(p, 0, 0.3, 0, 0.42, 0.39, 0.29), [-0.5, -0.15, -0.35], [0.5, 0.75, 0.35], 0.05, () => DOUGH, 0.4), ...both((s) => [...cute(s * 0.145, 0.34, 0.25, 0.085), egg("#e2703c", [s * 0.26, 0.22, 0.2], [0.07, 0.05, 0.03], [0, s * 0.5, 0], 0)]), ...smile(0.2, 0.265, 0.075), icing(...many(9, (i): At => { const x = (i - 4) * 0.055; return [x, 0.55 + (i % 2) * 0.05 - x * x * 1.4, 0.21 - x * x * 0.9]; }))));
-  const body = at(0, 0, 0, solid(0.75, sculpt((p) => melt(eggAt(p, 0, 0.72, 0, 0.27, 0.32, 0.2), eggAt(p, 0, 0.52, 0, 0.25, 0.2, 0.19), 0.1), [-0.35, 0.25, -0.28], [0.35, 1.1, 0.28], 0.045, () => DOUGH, 0.4), egg("#2f9e44", [0, 0.8, 0.2], [0.055, 0.055, 0.035]), egg("#d8262a", [0, 0.63, 0.2], [0.055, 0.055, 0.035])), head);
-  const arms = both((s) => [limb(s * 0.27, 0.88, 0.24, 0.115, -0.2)]), legs = both((s) => [limb(s * 0.14, 0.42, 0.26, 0.13, -0.2)]), g = new THREE.Group();
+  const THICK = 0.075, round = 0.05;
+  /** A flat shape with a soft edge. */
+  const slab = (d: number, z: number) => { const a = d + round, b = Math.abs(z) - THICK + round; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - round; };
+  const pill = (x: number, y: number, ax: number, ay: number, bx: number, by: number, r: number) => { const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))); return Math.hypot(x - ax - ex * t, y - ay - ey * t) - r; };
+  const dough = (flat2: (x: number, y: number) => number) => (p: P): P => { const k = Math.max(0, Math.min(1, -flat2(p[0], p[1]) / 0.1)), c = new THREE.Color("#8a4a1c").lerp(new THREE.Color("#d08a45"), k), spot = Math.sin(p[0] * 61) * Math.sin(p[1] * 53 + 1) > 0.86 ? 0.82 : 1; return [c.r * spot, c.g * spot, c.b * spot]; };
+  const bake = (f: (x: number, y: number) => number, lo: At, hi: At) => sculpt((p) => slab(f(p[0], p[1]), p[2]), lo, hi, 0.03, dough(f), 0.25);
+  // Icing lies on both sides, so he looks good from behind, too.
+  const ice = (r: number, ...line: [number, number][]) => both((s) => [cable("#fffdf6", r, false, ...line.map(([x, y]): At => [x, y, s * (THICK + 0.004)]))]);
+  const wave = (n: number, f: (t: number, up: number) => [number, number]) => many(n, (i, t) => f(t, i % 2 ? 1 : -1));
+  const dot = (color: string, x: number, y: number, r: number) => both((s) => [egg(color, [x, y, s * THICK], [r, r, r * 0.6], [0, 0, 0], 0.15)]);
+  const headAt = (x: number, y: number) => Math.max(Math.hypot(x, y - 0.29) - 0.36, 0.115 - Math.hypot(x - 0.33, y - 0.56), 0.075 - Math.hypot(x - 0.2, y - 0.66));
+  const head = at(0, 0.92, 0, solid(0.8, bake(headAt, [-0.42, -0.12, -0.13], [0.42, 0.7, 0.13]),
+    ...both((s) => [...dot("#fffdf6", s * 0.13, 0.33, 0.075), ...both((f) => [egg("#2a1410", [s * 0.125, 0.325, f * (THICK + 0.035)], [0.05, 0.055, 0.02], [0, 0, 0], 0)]), ...dot("#f08a72", s * 0.23, 0.2, 0.045)]), ...both((s) => both((f) => [egg("#ffffff", [s * 0.125 - 0.018, 0.345, f * (THICK + 0.053)], [0.017, 0.019, 0.008], [0, 0, 0], 0)])),
+    ...ice(0.019, [-0.12, 0.17], [-0.06, 0.12], [0, 0.105], [0.06, 0.12], [0.12, 0.17]), ...ice(0.021, ...wave(8, (t, up): [number, number] => [-0.25 + t * 0.33, 0.51 + Math.sin(t * 2.6) * 0.045 + up * 0.03]))));
+  const bodyAt = (x: number, y: number) => Math.min(pill(x, y, 0, 0.74, 0, 0.5, 0.235), pill(x, y, -0.1, 0.44, 0.1, 0.44, 0.18));
+  const body = at(0, 0, 0, solid(0.8, bake(bodyAt, [-0.34, 0.2, -0.13], [0.34, 1.02, 0.13]), ...dot("#e0322c", 0, 0.7, 0.05), ...dot("#2f9e44", 0, 0.55, 0.05), ...dot("#f2b92e", 0, 0.41, 0.045)),
+    // A red bow tie.
+    solid(0.5, ...both((f) => [...both((s) => [part(new THREE.ConeGeometry(0.085, 0.15, 12), "#d8262a", [s * 0.085, 0.9, f * (THICK + 0.03)], [1, 1, 0.5], [0, 0, s * QUARTER], 0.2)]), egg("#a81a1e", [0, 0.9, f * (THICK + 0.045)], 0.042)])), head);
+  const limb = (x: number, y: number, dx: number, dy: number, r: number) => { const f = (u: number, v: number) => pill(u, v, 0, 0, dx, dy, r), l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l; return at(x, y, 0, solid(0.8, bake(f, [Math.min(0, dx) - r - 0.05, Math.min(0, dy) - r - 0.05, -0.13], [Math.max(0, dx) + r + 0.05, r + 0.08 + Math.max(0, dy), 0.13]), ...ice(0.02, ...wave(7, (t, up): [number, number] => [dx * 0.86 + nx * (t - 0.5) * r * 1.55 + (dx / l) * up * 0.026, dy * 0.86 + ny * (t - 0.5) * r * 1.55 + (dy / l) * up * 0.026])))); };
+  const arms = both((s) => [limb(s * 0.17, 0.79, s * 0.32, -0.04, 0.125)]), legs = both((s) => [limb(s * 0.12, 0.4, s * 0.06, -0.26, 0.14)]), g = new THREE.Group();
   body.add(...arms);
   g.add(body, ...legs);
-  return { mesh: g, move: (clock) => { const w = clock * 13, s = Math.sin(w); body.position.y = Math.abs(Math.cos(w)) * 0.1; body.rotation.set(0.1, 0, s * 0.08); legs.forEach((l, i) => (l.rotation.x = s * (i ? 1 : -1))); turnAll(arms, (e) => [-s * e * 1.1 - 0.4, 0, e * 0.7]); head.rotation.z = -s * 0.1; } };
+  return { mesh: g, move: (clock, k) => {
+    const w = clock * (k < 0 ? 5 : 15), s = Math.sin(w), much = k < 0 ? 0.4 : 1;
+    body.position.y = Math.abs(Math.cos(w)) * 0.09 * much;
+    body.rotation.set(0, s * 0.2 * much, s * 0.13 * much);
+    legs.forEach((l, i) => { l.rotation.set(s * (i ? 0.3 : -0.3) * much, 0, (i ? 1 : -1) * Math.max(0, s * (i ? 1 : -1)) * 0.4 * much); l.scale.z = 0.88; l.position.y = 0.4 + body.position.y + Math.max(0, s * (i ? 1 : -1)) * 0.06 * much; });
+    arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (0.35 + Math.sin(w + i * Math.PI) * 0.65 * much); });
+    head.rotation.z = -s * 0.14 * much;
+  } };
 }
+/** Tiny witch brooms that fly in a row, each with a red ribbon and a bristle tail. */
 function broom(): Model {
-  const straw = new THREE.CylinderGeometry(0.17, 0.42, 0.62, 48, 6, true), p = straw.getAttribute("position"), g = new THREE.Group();
-  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), k = 0.5 - p.getY(i) / 0.62, f = 1 - Math.abs(Math.sin(a * 8)) ** 0.5 * 0.13 * (0.4 + k); p.setXYZ(i, p.getX(i) * f, p.getY(i) + (Math.sin(a * 5) * 0.03 - 0.02) * k, p.getZ(i) * f); }
-  straw.computeVertexNormals();
-  const skirt = at(0, 0.62, 0, solid(0.85, part(straw, "#eeb24e", [0, -0.28, 0], 1, [0, 0, 0], 0.35), part(new THREE.CircleGeometry(0.38, 24), "#a06a24", [0, -0.56, 0], 1, [QUARTER, 0, 0], 0), part(new THREE.TorusGeometry(0.18, 0.045, 8, 24), "#b32a26", [0, 0.03, 0], 1, [QUARTER, 0, 0])));
-  const top = at(0, 0.62, 0, solid(0.7, sculpt((q) => fuse(q, chain([0, 0.05, 0, 0.15], [0, 0.3, 0, 0.2], [0, 0.52, 0, 0.235], [0, 0.7, 0, 0.2]), 0.08) + Math.sin(q[0] * 48) * 0.003, [-0.3, -0.12, -0.3], [0.3, 0.95, 0.3], 0.045, () => "#dfa050", 0.4), taper("#7a4526", [[0.02, 0.55, -0.12, 0.055], [0.42, 1.0, -0.2, 0.06], [0.68, 1.3, -0.24, 0.08], [0.72, 1.36, -0.24, 0.03]]), ...both((s) => [...cute(s * 0.095, 0.55, 0.2, 0.075), egg("#ef7d5a", [s * 0.165, 0.45, 0.17], [0.04, 0.03, 0.02], [0, 0, 0], 0)]), ...smile(0.41, 0.215, 0.055),
-    // A big red bow.
-    ...both((s) => [sculpt((q) => eggAt([q[0] - 0.2, q[1] * (1 + 0.5 * Math.max(0, 0.25 - q[0]) * 4), q[2]], 0, 0, 0, 0.19, 0.16, 0.09), [-0.05, -0.2, -0.13], [0.42, 0.2, 0.13], 0.035, () => "#d6232a", 0.5)].map((m) => (s < 0 ? mirror(m) : m).rotateZ(s * 0.18).translate(0, 0.17, 0.2))), egg("#b81a22", [0, 0.17, 0.24], [0.075, 0.08, 0.07]), ...hat(0, 0.76, 0, 0.23)));
-  g.add(skirt, top);
-  return { mesh: g, move: (clock, k) => { const s = Math.sin(clock * (k < 0 ? 4 : 15)); skirt.rotation.z = s * 0.4; top.rotation.z = -s * 0.12; } };
+  const straw = many(9, (i) => { const a = i * 0.698; return part(new THREE.ConeGeometry(0.075, 0.55, 5), i % 2 ? "#f0b850" : "#d99a34", [Math.cos(a) * 0.1, Math.sin(a) * 0.1, -0.58], 1, [QUARTER + Math.sin(a) * 0.22, 0, -Math.cos(a) * 0.22], 0.3); });
+  const geo = flat(part(new THREE.CylinderGeometry(0.034, 0.042, 1.1, 8), "#8a4f2b", [0, 0, 0.28], 1, [QUARTER, 0, 0], 0.2), part(ball, "#8a4f2b", [0, 0, 0.83], 0.05), ...straw, part(new THREE.ConeGeometry(0.17, 0.4, 10), "#e5a63c", [0, 0, -0.55], 1, [QUARTER, 0, 0], 0.3), part(new THREE.TorusGeometry(0.095, 0.035, 7, 16), "#d8262a", [0, 0, -0.33], 1, [0, 0, 0], 0.2), ...both((s) => [part(ball, "#d8262a", [s * 0.1, 0.11, -0.33], [0.1, 0.055, 0.03], [0, 0, s * 0.5], 0.2)]));
+  return swarm(9, 0.62, [{ geo, mat: paper(0.75), turn: (o, clock, i, busy) => { o.rotation.y = busy ? Math.PI + Math.sin(clock * 15 + i) * 0.55 : 0; o.rotation.z = Math.sin(clock * 6 + i) * 0.3; } }],
+    (i, k, clock) => (k < 0 ? cloud(i, clock, 1.25) : [Math.sin(clock * 7 + i * 0.8) * 0.18, (i / 8 - 0.5) * 2, 0.1]));
 }
 function owl(): Model {
   const g = new THREE.Group(), body = solid(0.8, sculpt((p) => {
@@ -77,15 +146,14 @@ function ghost(): Model {
   g.add(body, deco, ...arms);
   return { mesh: g, move: (clock, k) => { g.children[0].rotation.y = Math.sin(clock * 2) * 0.2; deco.rotation.z = Math.sin(clock * 3) * 0.05; turnAll(arms, (s) => [k < 0 ? Math.sin(clock * 3 + s) * 0.3 : -0.9 + Math.sin(clock * 14) * 0.4, 0, s * 0.2]); } };
 }
+/** A cloud of small fairies with a wand each. */
 function fairy(): Model {
-  const SKIN = "#f8cba4", HAIR = "#7a3fc4", DRESS = "#a45fe0", g = new THREE.Group();
-  const head = at(0, 1.02, 0, solid(0.7, egg(SKIN, [0, 0.24, 0.02], [0.27, 0.25, 0.24], [0, 0, 0], 0.15), sculpt((p) => { let d = eggAt(p, 0, 0.3, -0.05, 0.31, 0.29, 0.28); d = Math.max(d, -eggAt(p, 0.03, 0.14, 0.32, 0.235, 0.27, 0.3)); for (const s of [-1, 1]) d = fuse(p, chain([s * 0.24, 0.24, 0.08, 0.1], [s * 0.32, 0.05, 0.08, 0.07], [s * 0.42, 0.04, 0.05, 0.015]), 0.05, d); return melt(d, eggAt(p, 0, 0.66, -0.06, 0.16, 0.14, 0.15), 0.04); }, [-0.5, -0.1, -0.4], [0.5, 0.85, 0.35], 0.04, () => HAIR, 0.55), part(new THREE.TorusGeometry(0.12, 0.035, 8, 20), "#f4e7ff", [0, 0.56, -0.05], 1, [QUARTER, 0, 0]), ...both((s) => [...cute(s * 0.1, 0.22, 0.235, 0.07), egg("#f08a7a", [s * 0.17, 0.14, 0.2], [0.04, 0.026, 0.02], [0, 0, 0], 0)]), ...smile(0.115, 0.245, 0.04), part(fiveStar(0.09, 0.035), GOLD, [-0.2, 0.5, 0.18], 1, [0, -0.4, 0.2])));
-  const dress = solid(0.7, ...bone(DRESS, [0, 0.98, 0, 0.1], [0, 0.78, 0, 0.14]), ...[0, 1].flatMap((j) => many(8, (i) => { const a = ((i + j * 0.5) / 8) * 6.283; return part(new THREE.SphereGeometry(1, 12, 10), (i + j) % 2 ? "#b273ec" : "#8d47cf", [0, -0.17, 0], [0.13, 0.23 + j * 0.05, 0.04], [-0.75 + j * 0.25, 0, 0], -0.2).translate(0, 0, 0.2).rotateY(a).translate(0, 0.76 - j * 0.03, 0); })), part(fiveStar(0.05, 0.02), GOLD, [0, 0.82, 0.15]));
-  const arm = at(0.13, 0.94, 0.02, solid(0.6, ...bone(SKIN, [0, 0, 0, 0.045], [0.17, 0.02, 0.08, 0.04], [0.32, 0.12, 0.14, 0.045])), solid(0.4, ...bone("#8d8fb0", [0.3, 0.02, 0.14, 0.018], [0.4, 0.38, 0.14, 0.018])), bright(part(fiveStar(0.13, 0.05), "#ffe05a", [0.42, 0.48, 0.14], 1, [0, 0, -0.2], 0.1))), other = at(-0.13, 0.94, 0.02, solid(0.6, ...bone(SKIN, [0, 0, 0, 0.045], [-0.19, -0.07, 0.04, 0.04], [-0.34, -0.03, 0.08, 0.045])));
-  const legs = both((s) => [at(s * 0.08, 0.6, 0, solid(0.6, ...bone(SKIN, [0, 0, 0, 0.06], [0, -0.22, 0.02, 0.05], [0, -0.38, -0.06, 0.04]), ...bone("#7a3fc4", [0, -0.38, -0.05, 0.055], [0, -0.5, 0.02, 0.03])))]);
-  const pane = (s: number, y: number, k: number) => glassy(0.5, "#8a6bff", part(new THREE.SphereGeometry(1, 14, 10), "#e3d6ff", [s * 0.34 * k, 0.24 * k * y, 0], [0.36 * k, 0.19 * k, 0.012], [0, 0, s * y * 0.75], 0.1), ...many(3, (i) => bone("#ffffff", [0, 0, 0.01, 0.008], [s * (0.35 + i * 0.1) * k, y * (0.46 - i * 0.14) * k, 0.01, 0.004])).flat()), sails = both((s) => [at(s * 0.05, 0.92, -0.12, pane(s, 1, 1.15), pane(s, -0.7, 0.8))]);
-  g.add(head, dress, arm, other, ...legs, ...sails);
-  return { mesh: g, move: (clock, k) => { turnAll(sails, (s) => [0, s * Math.sin(clock * 30) * 0.55, 0]); arm.rotation.z = k < 0 ? Math.sin(clock * 3) * 0.2 : Math.sin(clock * 12) * 0.6; other.rotation.z = Math.sin(clock * 3) * 0.15; legs.forEach((l, i) => (l.rotation.x = 0.35 + Math.sin(clock * 4 + i * 1.8) * 0.3)); head.rotation.z = Math.sin(clock * 2.5) * 0.1; } };
+  const SKIN = "#f8cba4", HAIR = "#7a3fc4", eye = both((s) => [dab("#1c1014", [s * 0.085, 0.98, 0.215], [0.035, 0.05, 0.02], [0, 0, 0], 0), dab("#f2917c", [s * 0.15, 0.91, 0.19], [0.035, 0.022, 0.015], [0, 0, 0], 0)]);
+  const geo = flat(dab(SKIN, [0, 0.96, 0], [0.24, 0.225, 0.22]), dab(HAIR, [0, 1.03, -0.06], [0.265, 0.235, 0.235]), dab(HAIR, [0, 1.3, -0.05], [0.12, 0.12, 0.12]), dab("#ffd84a", [0, 1.19, 0.02], [0.13, 0.03, 0.13], [0.2, 0, 0], 0), ...eye, ...many(7, (i) => { const a = i * 0.898; return part(ball, i % 2 ? "#b273ec" : "#8d47cf", [Math.sin(a) * 0.15, 0.46, Math.cos(a) * 0.15], [0.1, 0.2, 0.05], [-0.4, a, 0], 0.2); }), dab("#a45fe0", [0, 0.65, 0], [0.13, 0.17, 0.11]), ...both((s) => [rod(SKIN, [s * 0.07, 0.36, 0], [s * 0.08, 0.1, -0.06], 0.04)]), rod(SKIN, [0.11, 0.72, 0.02], [0.32, 0.8, 0.14], 0.035), rod(SKIN, [-0.11, 0.72, 0.02], [-0.28, 0.6, 0.08], 0.035), rod("#8d8fb0", [0.32, 0.7, 0.15], [0.38, 1.05, 0.17], 0.035), part(fiveStar(0.12, 0.05), "#ffe05a", [0.39, 1.13, 0.17], 1, [0, 0, -0.2], 0.1));
+  const sail = (s: number) => flat(part(ball, "#e6d8ff", [s * 0.3, 0.2, 0], [0.32, 0.17, 0.012], [0, 0, s * 0.6], 0), part(ball, "#c9b4ff", [s * 0.22, -0.1, 0], [0.22, 0.12, 0.012], [0, 0, -s * 0.5], 0));
+  const flap = (s: number): Bit["turn"] => (o, clock, i) => { o.position.set(0, 0.68, -0.1); o.rotation.y = s * (0.25 + Math.sin(clock * 32 + i * 2) * 0.55); };
+  const pane = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, transparent: true, opacity: 0.72, emissive: "#8a6bff", emissiveIntensity: 0.5, side: THREE.DoubleSide });
+  return swarm(7, 0.62, [{ geo, mat: paper(0.7) }, { geo: sail(1), mat: pane(), turn: flap(1) }, { geo: sail(-1), mat: pane(), turn: flap(-1) }], (i, k, clock) => { const [x, y, z] = cloud(i, clock * (k < 0 ? 1 : 2.4), k < 0 ? 1.2 : 0.6); return [x, y - 0.3, k < 0 ? z : 0.1 + Math.abs(z) * -0.4]; });
 }
 function gnome(): Model {
   const RED = "#c9201f", g = new THREE.Group(), tufts = many(7, (i) => { const x = (i - 3) * 0.085; return chain([x, 0.86, 0.22, 0.1], [x * 1.05, 0.62, 0.32 - Math.abs(x) * 0.3, 0.085], [x * 0.55, 0.36 + Math.abs(x) * 0.6, 0.33, 0.02]); }).flat();
@@ -125,9 +193,9 @@ type Way = { flies?: boolean; scale: number; out: number; wide: number; reach: n
 const star = many(6, (i): [number, number] => { const a = QUARTER + (i * 4 * Math.PI) / 5; return [Math.cos(a), Math.sin(a)]; });
 const along = (line: [number, number][], k: number): [number, number] => { const f = Math.min(0.9999, k) * (line.length - 1), i = Math.floor(f), t = f - i; return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]; };
 export const WAYS: Record<Id, Way> = {
-  flyer: { flies: true, scale: 1, out: 0.7, wide: 0.75, reach: 2.6, trail: "#ffd86a", path: (k) => [k * 2 - 1, 0.7 - k * 1.4 + Math.sin(k * 19) * 0.12] },
+  flyer: { flies: true, scale: 1, out: 0.5, wide: 0, reach: 1.6, trail: "#ffd86a", path: () => [0, 0], hits: BITES.map(([x, y], i) => [0.04 + i * 0.06, x, y, 0.6]) },
   ginger: { flies: true, scale: 1, out: 0.45, wide: 0.9, reach: 2.6, path: (k) => [Math.sin(k * 9) * 0.28, k * 2 - 1] },
-  broom: { flies: true, scale: 1, out: 0.7, wide: 1.1, reach: 1.7, trail: "#ffe9a0", path: (k) => [Math.sin(k * Math.PI * 5), 0.8 - k * 1.6] },
+  broom: { flies: true, scale: 1, out: 0.6, wide: 2.2, reach: 1.6, trail: "#ffe9a0", path: (k) => [k * 2 - 1, Math.sin(k * 9) * 0.1] },
   owl: { flies: true, scale: 1, out: 0.9, wide: 1, reach: 3, path: (k) => [k * 2 - 1, (k * 2 - 1) ** 2 * 1.5 - 0.8] },
   robot: { scale: 1.1, out: 0.8, wide: 1.5, reach: 2.6, path: (k) => [k * 2 - 1, Math.sign(Math.sin(k * 25)) * 0.12] },
   ghost: { flies: true, scale: 1.05, out: 0.4, wide: 0.9, reach: 2.7, trail: "#8fd8ff", path: (k) => [Math.cos(k * 12) * k, Math.sin(k * 12) * k] },
@@ -183,7 +251,7 @@ export class MagicWorker {
     m.rotation.y += Math.atan2(Math.sin(to - m.rotation.y), Math.cos(to - m.rotation.y)) * (1 - Math.exp(-dt * 12));
     m.rotation.z = w.flies ? Math.sin(clock * 2.6 + this.i) * 0.08 : 0;
     m.scale.setScalar(scale);
-    this.model.move(clock + this.i * 1.7, on ? k : -1);
+    this.model.move(clock + this.i * 1.7, on ? k : -1, this.flip);
     if (!on && !(before >= 0 && before < 1)) return void (this.last = [px, py]), [];
     if (w.hits) return w.hits.filter(([when]) => before < when && k >= when).map(([, a, b, wide]) => { const x = this.x + a * ru * this.flip, y = this.y + b * ru; return [x, y, x, y, wide]; });
     if (!on) return [];

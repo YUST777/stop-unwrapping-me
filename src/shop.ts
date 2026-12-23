@@ -38,7 +38,13 @@ export const UPS: Up[] = [
   ...row("share", "saw", "Tools rip more", 45_000, 40, (m) => m.stands[2] > 0, ["Free cocoa for workers", "Free cookies for workers", "Free trees for workers", "A gym in the hotel"]),
   ...STANDS.flatMap((s, i) => NEED.map((need, k): Up => ({ id: `${s.id}${k}`, name: BETTER[k], about: `${s.name} x2`, art: s.id, price: nice(s.price * [10, 60, 800, 25_000, 2e6, 4e8, 8e10, 2e15][k]), open: (m) => m.stands[i] >= need }))),
 ];
-const has = (m: Mine, key: string, most = 20) => { let n = 0; while (n < most && m.ups.has(`${key}${n}`)) n++; return n; };
+const names = new Map<string, string[]>();
+const has = (m: Mine, key: string, most = 20) => {
+  let list = names.get(key), n = 0;
+  if (!list) names.set(key, (list = Array.from({ length: 20 }, (_, i) => `${key}${i}`)));
+  while (n < most && m.ups.has(list[n])) n++;
+  return n;
+};
 const sum = (a: readonly number[]) => a.reduce((x, y) => x + y, 0);
 
 /** Every trophy makes you richer and stronger, and the kitten helps. */
@@ -49,8 +55,9 @@ export const stronger = (m: Mine) => 1.15 ** has(m, "grip") * (1 + m.won * 0.003
 export const sooner = (m: Mine) => 1 + 0.12 * has(m, "jar"), longer = (m: Mine) => 1 + 0.15 * has(m, "milk");
 /** What one helper does compared with you, after its training. */
 export const trained = (m: Mine, k: number) => HELPERS[k].power * steps(m.train[k], 0.025, 1.2);
-export const standEarns = (m: Mine, i: number) => m.stands[i] * STANDS[i].earns * 2 ** has(m, STANDS[i].id) * (1 + has(m, "union") * 0.01 * (sum(m.train) + sum(m.team))) * richer(m);
-export const perSecond = (m: Mine) => STANDS.reduce((n, _, i) => n + standEarns(m, i), 0);
+const helpedOut = (m: Mine) => 1 + has(m, "union") * 0.01 * (sum(m.train) + sum(m.team));
+export const standEarns = (m: Mine, i: number) => m.stands[i] * STANDS[i].earns * 2 ** has(m, STANDS[i].id) * helpedOut(m) * richer(m);
+export const perSecond = (m: Mine) => STANDS.reduce((n, s, i) => n + m.stands[i] * s.earns * 2 ** has(m, s.id), 0) * helpedOut(m) * richer(m);
 
 export const SECTIONS = ["Upgrades", "Tools", "Helpers", "Garden"] as const;
 /** One row in the shop. A locked row shows only that there is more to come. */
@@ -89,10 +96,31 @@ export function bulk(it: Item, many: number, cash: number) {
   while (it.next && n < many && price + it.next(n) <= cash) price += it.next(n++);
   return n ? { n, price } : { n: 1, price: it.price };
 }
-/** The one thing to buy now: a new tool first, then the dearest thing you can pay. Levels for old tools never win. */
-export function pick(items: Item[], cash: number, owned: number) {
-  const useful = items.filter((it) => !it.locked && !(it.in === 1 && it.place! < owned - 1)), can = useful.filter((it) => it.price <= cash);
-  return can.find((it) => it.id === `tool${owned}`) ?? can.sort((a, b) => b.price - a.price)[0] ?? useful.sort((a, b) => a.price - b.price)[0];
+/** Money per second with these things, for somebody who rips half of the time. Golden cookies are about a fifth of it. */
+export function worth(m: Mine) {
+  const i = m.owned - 1, crew = m.team.reduce((n, l, k) => n + l * trained(m, k), 0);
+  return TOOLS[i].power * leveled(m.levels[i]) * stronger(m) * (0.5 + crew) * (1.2 + 0.3 * sooner(m) * longer(m)) * richer(m) + perSecond(m);
+}
+const copy = (m: Mine): Mine => ({ ...m, levels: [...m.levels], team: [...m.team], train: [...m.train], stands: [...m.stands], ups: new Set(m.ups) });
+/** The best thing to buy next: the one that has paid for itself first. That is the time you still save up for it, plus the time until it has earned its price back.
+ *  So a cheap thing goes first when it brings the dear one closer, and you save when it does not. */
+export function pick(items: Item[], cash: number, m: Mine): Item | undefined {
+  const now = worth(m);
+  let best: Item | undefined, least = Infinity;
+  for (const it of items) {
+    if (it.locked || (it.in === 1 && it.place! < m.owned - 1)) continue;
+    const then = copy(m);
+    let price = it.price;
+    take(then, it.id);
+    // A new tool starts at level 0, and its first levels are cheap. So it is worth what it can do with them.
+    for (let k = 0; ; k++) {
+      const time = Math.max(0, price - cash) / now + price / Math.max(1e-9, worth(then) - now);
+      if (time < least) (least = time, best = it);
+      if (then.owned === m.owned || k === 10) break;
+      price += levelPrice(then.owned - 1, then.levels[then.owned - 1]++);
+    }
+  }
+  return best;
 }
 /** Puts something you paid for on your side. */
 export function take(m: Mine, id: string) {

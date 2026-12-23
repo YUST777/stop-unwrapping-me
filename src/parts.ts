@@ -132,28 +132,43 @@ const ARRIVES = [1, 3, 5, 6, 8, 9], COAT = [2, 4, 7, 10];
 /** Every coat moves and shines, so it needs the time. */
 export const coatClock = { value: 0 };
 /** Lets a painted material wear a coat: candy stripes, frost, gold or northern lights. Brass stays brass under the first one. */
-function dress(m: THREE.MeshStandardMaterial, coat: { value: number }, second: THREE.Color, shine: THREE.Texture | null) {
+function dress(m: THREE.MeshStandardMaterial, coat: { value: number }, second: THREE.Color, shine: THREE.Texture | null, fine = 1) {
   m.envMap = shine;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCoat: coat, uCoatTime: coatClock, uSecond: { value: second } });
+    Object.assign(s.uniforms, { uCoat: coat, uCoatTime: coatClock, uSecond: { value: second }, uFine: { value: fine } });
     s.vertexShader = `varying vec3 vCoat;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vCoat = position;");
-    s.fragmentShader = `uniform float uCoat, uCoatTime; uniform vec3 uSecond; varying vec3 vCoat;\n${s.fragmentShader}`
+    s.fragmentShader = `uniform float uCoat, uCoatTime, uFine; uniform vec3 uSecond; varying vec3 vCoat;\n${s.fragmentShader}`
       .replace("#include <color_fragment>", `#include <color_fragment>
         vec3 own = diffuseColor.rgb, lights = vec3(0.0);
         float light = dot(own, vec3(0.3, 0.59, 0.11)), brass = smoothstep(0.18, 0.32, own.g - own.b) * step(own.g, own.r), deep = smoothstep(0.0, 0.3, light);
         if (uCoat > 3.5) {
-          vec3 wave = 0.5 + 0.5 * cos(6.283 * (vCoat.z * 1.7 + vCoat.y * 1.3 + vCoat.x + sin(vCoat.y * 21.0 + uCoatTime) * 0.06 - uCoatTime * 0.16 + vec3(0.62, 0.2, 0.0)));
+          vec3 wave = 0.5 + 0.5 * cos(6.283 * ((vCoat.z * 1.7 + vCoat.y * 1.3 + vCoat.x) * (0.3 + 0.7 * uFine) + sin(vCoat.y * 21.0 + uCoatTime) * 0.06 - uCoatTime * 0.16 + vec3(0.62, 0.2, 0.0)));
           wave = wave * wave * vec3(0.75, 1.0, 1.0);
           diffuseColor.rgb = mix(wave * (0.3 + deep * 0.7), vec3(0.9, 0.86, 1.0), brass * 0.75); lights = wave * 0.32 * (1.0 - brass);
-        } else if (uCoat > 2.5) diffuseColor.rgb = mix(vec3(0.2, 0.06, 0.005), vec3(1.0, 0.56, 0.07), deep) + brass * 0.12;
-        else if (uCoat > 1.5) { diffuseColor.rgb = mix(vec3(0.02, 0.13, 0.42), vec3(0.3, 0.62, 0.9), smoothstep(0.0, 0.7, light)) + 0.16 * step(0.8, sin(vCoat.x * 160.0) * sin(vCoat.y * 150.0) * sin(vCoat.z * 140.0 + 1.0)); lights = vec3(0.0, 0.03, 0.07); }
-        else if (uCoat > 0.5) { float band = sin((vCoat.x + vCoat.y + vCoat.z) * 46.0); diffuseColor.rgb = mix(mix(uSecond, vec3(1.0, 0.9, 0.78), smoothstep(-0.12, 0.12, band)) * (0.45 + deep * 0.55), own, brass); }`)
+        } else if (uCoat > 2.5) diffuseColor.rgb = mix(vec3(0.62, 0.29, 0.03), vec3(1.0, 0.62, 0.1), smoothstep(0.0, 0.18, light)) + brass * 0.12;
+        else if (uCoat > 1.5) { diffuseColor.rgb = mix(vec3(0.02, 0.13, 0.42), vec3(0.3, 0.62, 0.9), smoothstep(0.0, 0.7, light)) + 0.16 * step(0.8, sin(vCoat.x * 160.0 * uFine) * sin(vCoat.y * 150.0 * uFine) * sin(vCoat.z * 140.0 * uFine + 1.0)); lights = vec3(0.0, 0.03, 0.07); }
+        else if (uCoat > 0.5) { float band = sin((vCoat.x + vCoat.y + vCoat.z) * 46.0 * uFine); diffuseColor.rgb = mix(mix(uSecond, vec3(1.0, 0.9, 0.78), smoothstep(-0.12, 0.12, band)) * (0.45 + deep * 0.55), own, brass); }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = uCoat > 2.5 ? 0.2 : uCoat > 0.5 ? 0.28 : roughnessFactor;")
-      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n metalnessFactor = uCoat > 3.5 ? 0.35 : uCoat > 2.5 ? 0.8 : metalnessFactor;")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n metalnessFactor = uCoat > 3.5 ? 0.35 : uCoat > 2.5 ? 0.6 : metalnessFactor;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += lights;");
   };
   m.customProgramCacheKey = () => "coat";
   m.needsUpdate = true;
+}
+
+/** The second colour of the candy stripes. What is red already gets green ones. */
+const stripes = (id: Tool["id"]) => new THREE.Color(id === "cane" || id === "wand" ? "#157a3a" : "#c4151a");
+/** Which coat a level wears: none, candy, frost, gold or northern lights. */
+export const coatOf = (level: number) => COAT.filter((n) => level >= n).length;
+/** What a tool throws wears the same coat as the tool. The returned number says which one. */
+export function wear(o: THREE.Object3D, id: Tool["id"], envMap: THREE.Texture | null) {
+  const coat = { value: 0 }, second = stripes(id);
+  o.traverse((c) => {
+    const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    // Bigger things get wider stripes.
+    if (m?.isMeshStandardMaterial && m.vertexColors) dress(((c as THREE.Mesh).material = m.clone()), coat, second, envMap, 0.3);
+  });
+  return coat;
 }
 
 /** Hangs all parts on the tools, hidden. The returned function shows as many as the level says and gives back the newest ones. */
@@ -161,7 +176,7 @@ export function bolt(models: THREE.Group[], envMap: THREE.Texture | null = null)
   const shine = new THREE.MeshBasicMaterial({ vertexColors: true }), sets: ({ parts: THREE.Object3D[][]; coat: { value: number } } | undefined)[] = [];
   /** Parts are only built for tools that need them. */
   const build = (i: number) => {
-    const id = TOOLS[i].id, model = models[i], at: At = model.userData.at, paint = painted(0.3), coat = { value: 0 }, second = new THREE.Color(id === "cane" || id === "wand" ? "#157a3a" : "#c4151a");
+    const id = TOOLS[i].id, model = models[i], at: At = model.userData.at, paint = painted(0.3), coat = { value: 0 }, second = stripes(id);
     dress(paint, coat, second, envMap);
     // Hands keep their glove, except when they are the tool.
     (function wear(o: THREE.Object3D) {
@@ -197,7 +212,7 @@ export function bolt(models: THREE.Group[], envMap: THREE.Texture | null = null)
     if (!level && !sets[i]) return [];
     const { parts, coat } = sets[i] ?? build(i);
     parts.forEach((p, k) => p.forEach((m) => { m.visible = level >= ARRIVES[k]; m.scale.setScalar(1); }));
-    coat.value = COAT.filter((n) => level >= n).length;
+    coat.value = coatOf(level);
     return parts[ARRIVES.indexOf(level)] ?? [];
   };
 }

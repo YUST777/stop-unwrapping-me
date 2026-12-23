@@ -4,7 +4,7 @@ import { backPay, impact, BOOST, BOSS, BOSSES, bossLife, nextBoss, CELLS, OLD_TO
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
-import { STANDS, UPS, bulk, fresh, stock, take } from "./shop";
+import { STANDS, UPS, bulk, fresh, pick, stock, take } from "./shop";
 
 test("tearing pays once per square and finishes a side", () => {
   const s = new Side();
@@ -26,6 +26,13 @@ test("there is something to buy from the first layer to the last", () => {
   expect(wait).toBeLessThan(45);
   expect(Math.min(...per)).toBeGreaterThan(20);
 });
+test("the advice in the shop is a good path, and a careless player still gets there", () => {
+  const cheapest: typeof pick = (items, _, m) => items.filter((it) => !it.locked && !(it.in === 1 && it.place! < m.owned - 1)).sort((x, y) => x.price - y.price)[0];
+  const best = play().minutes, careless = play(0.5, undefined, cheapest).minutes;
+  console.log("advice", best.toFixed(1), "minutes, always the cheapest", careless.toFixed(1));
+  expect(careless).toBeGreaterThan(best * 1.15);
+  expect(careless).toBeLessThan(best * 1.8);
+}, 20_000);
 test("a dearer tool is always better, at every size of the present", () => {
   for (const s of [12, 8, 4, 2]) {
     const real = TOOLS.map((tool) => {

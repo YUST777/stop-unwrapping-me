@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { type Bone, type P, cone as capsule, melt, skin } from "./hand";
 import { kitten } from "./creatures";
 import { HELPERS } from "./rules";
+import { stored } from "./baked";
 import { MODELS, MagicWorker } from "./magic";
 import { ball, cone, join, painted, part, scarf, snowman, soft, turned, twig, woolly } from "./world";
 
@@ -99,16 +100,16 @@ export function elf(i: number) {
     // Upper lash line and eyebrow.
     part(new THREE.TorusGeometry(0.05, 0.0065, 6, 18, 2.3), dark, [s * 0.084, 1.031, -0.176], [1, 1.1, 1], [0, -s * 0.3, 0.42], 0), part(new THREE.TorusGeometry(0.05, 0.0105, 7, 16, 1.7), locks, [s * 0.09, 1.067, -0.178], [1, 0.95, 1], [0.1, -s * 0.36, 0.72], 0),
   ];
-  const body = limb("body", 0, WAIST, 0, join(
+  const body = limb("body", 0, WAIST, 0, stored(`elf body ${i % 4}`, () => join(
     part(jacket(), suit, [0, 0, 0], [1, 1, 0.88], [0, 0, 0], 0.15), ...both(petals([0.13, 0.545], [0.205, 0.44], 9, 0.05), suit, "#1d3d2a"), ...both(petals([0.055, 0.815], [0.165, 0.735], 9, 0.055), trim, trim),
     part(new THREE.TorusGeometry(0.137, 0.02, 10, 36), SHOE, [0, 0.555, 0], [1, 0.9, 1.5], [Math.PI / 2, 0, 0]), part(new THREE.TorusGeometry(0.034, 0.0085, 8, 4).rotateZ(Math.PI / 4), GOLD, [0, 0.555, -0.148], [1.15, 1, 1], [0, 0, 0], 0.1), part(soft(0.035, 0.008, 0.012, 0.003), GOLD, [0.012, 0.555, -0.15]),
     ...[0.69, 0.63].map((y) => part(ball, GOLD, [0, y, y > 0.65 ? -0.113 : -0.118], [0.0165, 0.0165, 0.011])),
-  ).translate(0, -WAIST, 0));
-  const top = limb("head", 0, NECK - WAIST, 0, join(
+  )).translate(0, -WAIST, 0));
+  const top = limb("head", 0, NECK - WAIST, 0, stored(`elf head ${i % 4}`, () => join(
     head(), ...eye(-1), ...eye(1), part(hair(), locks, [0, 0, 0], 1, [0, 0, 0], 0.45),
     part(new THREE.TorusGeometry(0.07, 0.006, 6, 20, 1.75), "#8c3a30", [0, 0.983, -0.168], 1, [0.12, 0, Math.PI + 0.7], 0), ...[-1, 1].map((s) => part(ball, "#d9755d", [s * 0.056, 0.942, -0.166], 0.008)),
     part(hat(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(brim(), WHITE, [0, 1.183, 0.012], [1, 1, 1.05], [Math.PI / 2 + 0.235, 0, 0], 0.15),
-  ).translate(0, -NECK, 0));
+  )).translate(0, -NECK, 0));
   top.add(limb("tip", TIP[0], TIP[1] - NECK, TIP[2], join(part(tip(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(pompom(), WHITE, [0.305, 1.115, -0.03], 1, [0, 0, 0], 0.15)).translate(-TIP[0], -TIP[1], -TIP[2])));
   body.add(top);
   g.add(body);

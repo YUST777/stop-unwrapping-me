@@ -66,6 +66,19 @@ export const ROAR: Record<BossId, Play> = {
   frosty: (v = 1) => { glass(1.3 * v, 10); tone(520, 170, 0.9, 0.14 * v, "sawtooth", 0.8); puff(700, 1, 0.4 * v, 2400, 0.6); },
   nut: (v = 1) => { row([0, 1, 2, 3, 4], 110, () => { tone(480, 220, 0.05, 0.28 * v, "square", 0.2); puff(1900, 0.03, 0.4 * v); }); later(600, () => row([392, 392, 523], 110, (f) => tone(f, f, 0.12, 0.1 * v, "sawtooth", 0.5))); },
 };
+/** His power moves into your tool. */
+export const POWER: Record<BossId, Play> = {
+  king: (v = 1) => { coins(1.4 * v); row([523, 659, 784, 1047], 90, (f) => tone(f, f, 0.22, 0.09 * v, "sawtooth", 0.5)); },
+  tree: (v = 1) => { creak(70, 190, 0.7, 1.4 * v); row([392, 494, 587, 784], 120, (f) => bell(f, 0.09 * v)); },
+  tangle: (v = 1) => { tone(70, 900, 0.6, 0.12 * v, "sawtooth", 0.5); for (let i = 0; i < 10; i++) later(i * 60, () => puff(rand(4000, 7500), 0.03, 0.28 * v)); later(620, () => bell(1568, 0.12 * v)); },
+  golem: (v = 1) => { puff(240, 0.8, 0.5 * v, 2600, 0.4); crackle(1.6 * v, 14); tone(110, 440, 0.7, 0.14 * v, "sawtooth", 0.5); },
+  frosty: (v = 1) => { glass(1.4 * v, 14); puff(6000, 0.9, 0.2 * v, 1500, 0.7); row([2637, 2093, 1568], 140, (f) => bell(f, 0.06 * v)); },
+  nut: (v = 1) => { row([0, 1, 2, 3, 4, 5, 6, 7], 85, (_, i) => puff(1900, 0.03, (i % 4 ? 0.25 : 0.5) * v)); later(700, () => row([523, 523, 784], 130, (f) => tone(f, f, 0.16, 0.11 * v, "sawtooth", 0.5))); },
+};
+/** Its power is used up. */
+export const fade: Play = (v = 1) => { tone(620, 210, 0.45, 0.09 * v, "triangle", 0.6); puff(1800, 0.35, 0.12 * v, 500, 0.4); };
+/** You press buy and cannot pay. */
+export const nope: Play = (v = 1) => row([196, 165], 90, (f) => tone(f, f * 0.96, 0.09, 0.1 * v, "square", 0.1));
 /** Heavy feet, each boss with his own ground sound. */
 export const STOMP: Record<BossId, Play> = { king: (v = 1) => thud(58, v), tree: (v = 1) => { thud(66, 0.7 * v); puff(3000, 0.15, 0.15 * v, 1500); }, tangle: (v = 1) => { puff(1300, 0.12, 0.25 * v, 500); glass(0.35 * v, 2); }, golem: (v = 1) => { thud(40, 1.3 * v); puff(260, 0.25, 0.4 * v, 120); }, frosty: (v = 1) => { thud(52, 0.9 * v); puff(1500, 0.12, 0.3 * v, 500); }, nut: (v = 1) => { tone(300, 160, 0.06, 0.24 * v, "square", 0.2); thud(80, 0.5 * v); } };
 export const HURT: Record<BossId, Play> = { king: (v = 1) => tone(rand(230, 300), 150, 0.16, 0.13 * v, "sawtooth", 0.3), tree: (v = 1) => creak(190, 130, 0.14, 1.2 * v), tangle: (v = 1) => { tone(180, 90, 0.07, 0.18 * v, "square"); glass(0.6 * v, 2); }, golem: (v = 1) => puff(4200, 0.3, 0.35 * v, 2000, 0.3), frosty: (v = 1) => { puff(3000, 0.25, 0.3 * v, 1200, 0.3); tone(700, 420, 0.12, 0.07 * v, "triangle", 0.4); }, nut: (v = 1) => tone(rand(500, 700), 240, 0.06, 0.24 * v, "square", 0.3) };

@@ -1,28 +1,28 @@
-import "@fontsource/fredoka/400.css";
-import "@fontsource/fredoka/600.css";
 import * as THREE from "three";
 import { Gift, type Mood, type Wall } from "./gift";
 import type { Paper } from "./papers";
-import { BearWorker, ElfWorker, SnowWorker, type Worker, hire, portraits } from "./helpers";
+import { BearWorker, ElfWorker, SnowWorker, type Worker, hire } from "./helpers";
 import { MagicWorker } from "./magic";
 import { Panel } from "./panel";
 import { type Item, type Mine, STANDS, dollars, fresh, longer, perSecond, perTrophy, pick, richer, sooner, stock, stronger, bulk, take, toolPrice, trained } from "./shop";
-import { stalls } from "./stalls";
+import { ALONE, saveOf } from "./keys";
+import { ICONS, PICTURES } from "./pictures";
+import { Lobby } from "./lobby";
 import { BACK, type Life, remark } from "./remarks";
 import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
-import { ANGRY, BIG, BOOST, BOSS, BOSSES, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
-import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
+import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, toyTrain } from "./tools";
 import { blackHole, fallingMoon, fallingStar, fireball, flyingBauble, flyingPenguin } from "./arsenal";
-import { bolt, coatClock } from "./parts";
+import { bolt, coatClock, coatOf, wear } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
 import { Friend, spares } from "./friends";
 import { type Boss, monsters } from "./monsters";
-import { DRAW, HIT, HURT, NIGHT, ROAR, STOMP, WORK, click, coins, ouch, step as footstep, swish, till } from "./sfx";
+import { DRAW, fade, HIT, HURT, NIGHT, POWER, ROAR, STOMP, WORK, click, coins, nope, ouch, step as footstep, swish, till } from "./sfx";
 import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { type By, GOALS, GROUPS, THIEF, freshCounts, headline, reached, steal } from "./goals";
 import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
@@ -35,6 +35,7 @@ const ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const EYE = 1.7, YARD = 23.5;
 const FIRE = ["#ffd76b", "#ff9a3d", "#ff5a3d", "#7dffa0", "#6fc4ff", "#ff8be0"];
 
+const touch = matchMedia("(pointer: coarse)").matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -57,7 +58,11 @@ const resize = () => {
 window.addEventListener("resize", resize);
 resize();
 
+/** Gives the page a moment, so the menu answers while the garden is built. */
+const rest = () => new Promise((r) => setTimeout(r));
+await rest();
 const world = buildWorld(scene, renderer);
+await rest();
 const gift = new Gift(scene, world.shine), present = gift.body, walls = gift.walls;
 const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDisc([[0, "#c99248"], [0.35, "#8a6430"], [1, "#000"]]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
 const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDisc([[0, "#180a1ce0"], [0.55, "#180a1cb0"], [1, "#180a1c00"]]), transparent: true, depthWrite: false }));
@@ -67,7 +72,7 @@ scene.add(pool, contact);
 const sparks = new Sparks(scene);
 
 // ---------------------------------------------------------------- loose paper
-const SCRAPS = 1500, bent = new THREE.PlaneGeometry(1, 1, 4, 1), bp = bent.getAttribute("position");
+const SCRAPS = touch ? 600 : 1500, bent = new THREE.PlaneGeometry(1, 1, 4, 1), bp = bent.getAttribute("position");
 for (let i = 0; i < bp.count; i++) bp.setZ(i, Math.sin((bp.getX(i) + 0.5) * Math.PI) * 0.16);
 bent.computeVertexNormals();
 const scraps = new THREE.InstancedMesh(bent, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), SCRAPS);
@@ -234,7 +239,10 @@ class Sheet {
 const sheets = Array.from({ length: 5 }, () => new Sheet());
 
 // ---------------------------------------------------------------- tools in your hand
-const grip = new THREE.Group(), models = heldTools(), impModel = krampus(), clausModel = sittingSanta(), icons = thumbnails([...models, ...portraits(), goldenCookie(), goldenCookie(true), impModel, clausModel, ...stalls()]);
+await rest();
+const grip = new THREE.Group(), models = heldTools();
+await rest();
+const impModel = krampus(), clausModel = sittingSanta();
 camera.add(grip);
 grip.scale.setScalar(0.78);
 grip.add(...models);
@@ -390,7 +398,14 @@ const levels = TOOLS.map(() => 0), train = HELPERS.map(() => 0), stands = STANDS
 /** Everything you own, read again in every frame. */
 let own: Mine = fresh();
 /** A tool with everything that makes it stronger. */
-const using = (i = tool) => { const t = upgraded(TOOLS[i], levels[i], size()), k = stronger(own) * gifted(gifts, 3) * (boosts.power > 0 ? 2 : 1); return { ...t, power: t.power * k, each: t.each * k, width: t.width * (boosts.frenzy > 0 ? 2.5 : 1) }; };
+const using = (i = tool) => {
+  const t = upgraded(TOOLS[i], levels[i], size()), k = stronger(own) * gifted(gifts, 3) * (boosts.power > 0 ? 2 : 1) * (has("tangle") ? 2 : 1), fast = has("golem") ? 1.8 : 1;
+  return { ...t, power: t.power * k, each: t.each * k, width: t.width * (boosts.frenzy > 0 ? 2.5 : has("tree") ? 1.7 : 1), speed: t.speed * fast, wait: t.wait && t.wait / fast };
+};
+/** The power you took from the last boss, and how long it stays. */
+const aura = { id: "", t: 0 }, has = (id: string) => aura.t > 0 && aura.id === id;
+/** Under the power of Big Frosty the paper cracks, so a side falls off much sooner. */
+const bare1 = (w: Wall) => w.side.part >= (has("frosty") ? 0.55 : 1);
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
 /** Money per second on the screen: like income, but it follows the last seconds. */
@@ -410,7 +425,7 @@ const boosts: Record<Boost, number> = { gold: 0, rush: 0, storm: 0, frenzy: 0, c
 let santaLevel = 0, gifts = GIFTS.map(() => 0), calm = 0, rage = 0, ripAgain = 0;
 const angry = () => phase === "play" && left <= ANGRY.from && calm <= 0;
 /** How many times a dollar counts right now. */
-const richness = () => (boosts.gold > 0 ? BOOST : 1) * (boosts.clot > 0 ? 0.5 : 1) * (angry() ? ANGRY.pays : 1) * gifted(gifts, 0) * richer(own);
+const richness = () => (boosts.gold > 0 ? BOOST : 1) * (has("king") ? 2 : 1) * (boosts.clot > 0 ? 0.5 : 1) * (angry() ? ANGRY.pays : 1) * gifted(gifts, 0) * richer(own);
 let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
 let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
 let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
@@ -659,7 +674,7 @@ function rip(dt: number) {
       else if (w.top.fx === "glitter" || w.top.fx === "rainbow") { if (Math.random() < 0.5) sparks.add(onWall(w, p.x, p.y).addScaledVector(n, 0.1), n.clone().multiplyScalar(rand(0.5, 2)).add(V(rand(-1, 1), rand(-1, 1.5), 0)), c[1 + Math.floor(Math.random() * (c.length - 1))], rand(0.12, 0.35), 0.9); }
       else if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
       if (phase === "last") { if (w.side.part * DONE > 0.5) toOpen(); }
-      else if (w.side.part >= 1) finishSide(w);
+      else if (bare1(w)) finishSide(w);
     }
   }
   if (pull) pull.point.copy(onWall(w, pull.x, pull.y)).addScaledVector(n, 0.04);
@@ -684,6 +699,8 @@ const FLIGHT: Record<Kind, { way: "hand" | "ground" | "sky"; gone?: boolean; tra
   moon: { way: "sky", build: fallingMoon, time: 1, scale: 1.25, scraps: 110, noise: 1, shake: 1.6, sparks: 70, flash: 11 },
   globe: { way: "hand", gone: true, trail: "#a86bff", build: blackHole, time: 0.9, scale: 1, scraps: 130, noise: 1, shake: 1.5, sparks: 110, flash: 10 },
 };
+/** The sparks behind a thing you throw have the colours of its coat: candy, frost, gold, northern lights. */
+const COATS = [["#ff4a4a", "#ffffff", "#ff8a8a"], ["#8fd4ff", "#ffffff", "#5aa8ff"], ["#ffc93a", "#ffe58a", "#ff9d1e"], ["#5affb0", "#b06aff", "#5ad0ff"]];
 const shots: Shot[] = [], spare = new Map<Kind, THREE.Object3D[]>();
 function fire() {
   const t = using();
@@ -714,9 +731,10 @@ function fire() {
 function launch(kind: Kind, level: number, who: THREE.Vector3, turned: number, hand: THREE.Vector3) {
   const f = FLIGHT[kind], mesh = spare.get(kind)?.pop() ?? f.build(), side = V(Math.cos(turned), 0, -Math.sin(turned)), ahead = V(-Math.sin(turned), 0, -Math.cos(turned)), flip = Math.random() < 0.5 ? -1 : 1, at = who.clone();
   const from = f.way === "hand" ? hand.clone() : kind === "deer" ? at.clone().setY(0).addScaledVector(side, rand(2.6, 4) * flip).addScaledVector(ahead, -1.5) : kind === "train" ? at.clone().setY(0).addScaledVector(side, 9 * flip).addScaledVector(ahead, -7) : at.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(kind === "moon" ? 34 : 24);
+  (mesh.userData.coat ??= wear(mesh, kind, world.shine)).value = coatOf(level);
   mesh.position.copy(from);
   mesh.rotation.set(0, 0, 0);
-  mesh.scale.setScalar(f.scale * (1 + Math.min(level, 10) * 0.05));
+  mesh.scale.setScalar((mesh.userData.big = f.scale * (1 + Math.min(level, 10) * 0.05)));
   scene.add(mesh);
   return { kind, mesh, from, t: 0, v: V(), hit: false, home: () => (who === me ? me.clone() : at.clone()), yaw: turned };
 }
@@ -765,12 +783,12 @@ function blast(w: Wall, x: number, y: number, kind: Kind) {
   pain = 1;
   squash = Math.max(squash, kind === "snow" || kind === "fire" ? 0.35 : 0.7);
   if (phase !== "play") return;
-  if (w.side.part >= 1) finishSide(w);
+  if (bare1(w)) finishSide(w);
   // The biggest ones also tear the sides next to the one they hit.
   if (t.sides) for (const k of [1, 3]) {
     const o = walls[(w.i + k) % 4];
     earn(layersFor(hole(o, 0.5, 0.5, wide * t.sides!), t), o.top.pays);
-    if (phase === "play" && o.side.part >= 1) finishSide(o);
+    if (phase === "play" && bare1(o)) finishSide(o);
   }
 }
 function stepShots(dt: number) {
@@ -782,7 +800,8 @@ function stepShots(dt: number) {
       if (ground) {
         p.lerpVectors(b.from, end.clone().addScaledVector(n, 0.8), t);
         p.y = (b.kind === "deer" ? Math.abs(Math.sin(t * 9)) * 0.35 * (1 - t) : 0) + Math.max(0, end.y - 1.4) * ease((t - 0.55) / 0.45);
-        if (b.kind === "deer") gallop(b.mesh, b.t);
+        // It starts small next to you and grows on the way, so it never hides the present.
+        if (b.kind === "deer") (gallop(b.mesh, b.t), b.mesh.scale.setScalar(b.mesh.userData.big * (0.4 + 0.6 * Math.min(1, t * 1.6))));
         else sparks.add(p.clone().add(V(0, 2.6, 0)), V(rand(-0.5, 0.5), rand(1, 3), rand(-0.5, 0.5)), "#8d86a8", rand(0.6, 1.2), 0.7);
       } else p.lerpVectors(b.from, end, way === "sky" ? t * t * 0.4 + t * 0.6 : b.kind === "globe" ? t * t * (3 - 2 * t) : t);
       // The cane flies in a bow.
@@ -796,7 +815,8 @@ function stepShots(dt: number) {
       if (b.kind === "moon") b.mesh.rotation.set(b.t * 1.5, b.t, 0);
       if (b.kind === "globe") (b.mesh.rotation.set(0.35, b.t * 5, 0), b.mesh.scale.setScalar(0.25 + ease(t) * 1.15));
       if (b.kind === "sleigh") b.mesh.children.forEach((d) => { if (d.name === "deer") gallop(d, b.t + d.position.x); });
-      if (trail || b.kind === "sleigh") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), trail ?? FIRE[Math.floor(rand(0, 6))], rand(0.3, 0.7), 0.5);
+      const coat = b.mesh.userData.coat.value as number, tail = coat ? COATS[coat - 1][Math.floor(rand(0, 3))] : trail ?? FIRE[Math.floor(rand(0, 6))];
+      if (trail || coat || b.kind === "sleigh") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), tail, rand(0.3, 0.7), 0.5);
       if (t >= 1) {
         b.hit = true;
         b.v.copy(n).multiplyScalar(way === "sky" || b.kind === "train" ? 9 : 5).add(V(rand(-4, 4), way === "sky" ? 11 : b.kind === "train" ? 8 : 5, 0));
@@ -940,12 +960,12 @@ let lidAway = 0;
 const buttons = TOOLS.map((t, i) => {
   const b = document.createElement("button");
   b.onclick = () => { choose(i); back(); };
-  b.innerHTML = `<img src="${icons[i]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd><i></i>`;
+  b.innerHTML = `<img src="${ICONS[t.id]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd><i></i>`;
   $("#tools").append(b);
   return b;
 });
 /** The bar shows a window of nine tools, or four on a phone. It follows the tool in your hand, and the number keys count from its left end. */
-const spots = () => (innerWidth < 700 ? 4 : 9), firstSpot = () => Math.max(0, Math.min(tool, owned - spots()));
+const spots = () => (innerWidth < 700 ? 4 : innerHeight < 480 ? 6 : 9), firstSpot = () => Math.max(0, Math.min(tool, owned - spots()));
 /** Every message goes through this one line at the top. Only two may wait, so it never talks for long. */
 const lines: { text: string; small: string }[] = [];
 let lineLeft = 0, shownLine = "", onLine: (typeof lines)[number] | undefined;
@@ -993,7 +1013,7 @@ let items: Item[] = [];
 function buy(id: string, many = 1) {
   const it = stock((own = mine())).find((x) => x.id === id);
   if (phase !== "play" || !it || it.locked) return false;
-  if (cash < it.price) return counts.poor++, tone(200, 160, 0.15, 0.1, "square"), false;
+  if (cash < it.price) return counts.poor++, nope(), false;
   const lot = it.next && many > 1 ? bulk(it, many, cash) : { n: 1, price: it.price };
   cash -= lot.price;
   counts.bought += lot.n;
@@ -1099,7 +1119,7 @@ let advice: ReturnType<typeof pick>, couldTool = false;
 const best = () => (advice && cash >= advice.price ? advice : undefined);
 function lookAgain() {
   items = stock((own = mine()));
-  advice = pick(items, cash, owned);
+  advice = pick(items, cash, own);
   panel.update(items, cash, pace, advice && { it: advice, wait: Math.max(0, (advice.price - cash) / Math.max(0.01, income)) });
   const can = !!TOOLS[owned] && cash >= toolPrice(own, owned);
   if (can && !couldTool) panel.nudge();
@@ -1113,6 +1133,8 @@ function addHelper(k: number) {
   const e = hire(HELPERS[k].id, team[k].length);
   // They come in from the sides, never in front of your eyes.
   e.mesh.position.set(present.position.x + (team[k].length % 2 ? 15 : -15), 0, present.position.z + rand(2, 8));
+  // On a phone the crowd has no shadows: that is half of its work.
+  if (touch) e.mesh.traverse((o) => (o.castShadow = false));
   scene.add(e.mesh);
   if (e instanceof SnowWorker) scene.add(e.shot);
   team[k].push(e);
@@ -1122,14 +1144,14 @@ function helpersWork(dt: number) {
   team.forEach((list, k) => list.forEach((e, i) => {
     // The first helpers start on the front, the next ones go around the present.
     const { id } = HELPERS[k], w = walls[WALLS[id]?.[i] ?? (k * 3 + i * 2 + (i & 2 ? 1 : 0)) % 4], power = top.power * trained(own, k), t = { ...top, power, each: each(power, HELPERS[k].turn, HELPERS[k].area(s), s) }, n = normalOf(w), c = w.top.colors;
-    for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
+    for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * (has("nut") ? 2.5 : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
       by = `by_${HELPERS[k].id}`;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
       if (fresh) earn(layersFor(fresh, t), w.top.pays);
-      const one = x0 === x1 && y0 === y1, much = one ? 14 : Math.random() < 0.35 ? 1 : 0;
+      const one = x0 === x1 && y0 === y1, much = one ? (id === "flyer" ? 2 : 14) : Math.random() < 0.35 ? 1 : 0;
       for (let j = 0; j < much; j++) scrap(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-3, 3), rand(0, 4), rand(-3, 3))), rand(0.08, 0.26), j % 3 ? c[j % c.length] : "#ffffff");
-      if (one) (id === "snowman" || id === "dragon" ? puff(500, 0.12, 0.08, 200) : WORK[id](near(at)));
+      if (one) (id === "snowman" || id === "dragon" ? puff(500, 0.12, 0.08, 200) : id === "flyer" ? tone(rand(3000, 4200), 2400, 0.03, 0.05 * near(at), "triangle", 0.1) : WORK[id](near(at)));
       if (id === "gnome") for (let j = 0, from = e.mesh.position.clone().setY(e.mesh.position.y + 1.7); j < 16; j++) sparks.add(from.clone().lerp(at, j / 15).add(V(rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2))), V(), "#7fe0ff", 0.45, 0.3);
       if (id === "dragon") for (let j = 0, from = e.mesh.position.clone().setY(e.mesh.position.y + 1); j < 12; j++) sparks.add(from.clone().lerp(at, j / 11), n.clone().multiplyScalar(-2), FIRE[j % 3], 0.5, 0.35);
       if (id === "yeti") for (let j = 0; j < 14; j++) sparks.add(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-4, 4), rand(-1, 4), rand(-4, 4))), "#ffffff", 0.35, 0.5);
@@ -1139,12 +1161,12 @@ function helpersWork(dt: number) {
       if (e.way.trail && Math.random() < dt * 40) sparks.add(e.mesh.position.clone().add(V(rand(-0.4, 0.4), rand(0, 1.2), rand(-0.4, 0.4))), V(0, -0.6, 0), e.way.trail, rand(0.12, 0.3), 0.8);
     } else if (Math.random() < dt * 0.12 && id !== "snowman") WORK[id](near(e.mesh.position));
     by = `by_${HELPERS[k].id}`;
-    if (phase === "play" && w.side.part >= 1) finishSide(w, t);
+    if (phase === "play" && bare1(w)) finishSide(w, t);
   }));
 }
 
 // The shop at the side: every tool, helper and stand, and it never sells out.
-const ART: Record<string, string> = Object.fromEntries([...TOOLS, ...HELPERS, { id: "kitten" }, { id: "cookie" }, { id: "red" }, { id: "krampus" }, { id: "santa" }, ...STANDS, { id: "present" }].map((t, i) => [t.id, icons[i]]));
+const ART: Record<string, string> = { ...ICONS, present: PICTURES["gift-happy"] };
 const panel = new Panel($("#dock"), ART, buy, () => openShop());
 function openShop() {
   if (!live || phase !== "play" || paused()) return;
@@ -1159,11 +1181,8 @@ function openShop() {
 }
 function closeShop() { panel.toggle(false); puff(1500, 0.18, 0.1, 400); back(); }
 
-/** Tests open the page with ?test, so they never touch a real save. */
-const ALONE = `stop-unwrapping-me${import.meta.env.DEV && new URLSearchParams(location.search).has("test") ? "-test" : ""}`;
 await findRoom();
-/** Every room has its own save, so your own present stays as it was. */
-const SAVE = room.code ? `${ALONE}-room-${room.code}` : ALONE;
+const SAVE = saveOf(room.code);
 // The first time in a room you start with the same things as the friend who opened it.
 if (room.kit) try { if (localStorage.getItem(SAVE) === null) localStorage.setItem(SAVE, room.kit); } catch { /* Private windows cannot save. */ }
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
@@ -1289,11 +1308,21 @@ const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
 const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: panel.open, tools: owned, levels: levels.join(), train: train.join(), stands: stands.join(), ups: ups.size, team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open, sleigh: ride >= 0, drops: counts.drops });
-let shownBoost = "", idleSeat = 0;
+let shownBoost = "", shownAura = "", idleSeat = 0;
 function cookies(dt: number) {
   const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money", power: "x2 ripping" };
   let text = "";
   for (const k of Object.keys(boosts) as Boost[]) if (boosts[k] > 0) { boosts[k] -= dt; if (phase === "play") text += `<b class="${k}">${names[k]} ${Math.ceil(Math.max(0, boosts[k]))}</b>`; }
+  if (aura.t > 0 && phase === "play") {
+    aura.t -= dt;
+    const { gift } = BOSSES.find((b) => b.id === aura.id)!;
+    text = `<b class="aura" style="color:${gift.color}">${gift.name} ${Math.ceil(Math.max(0, aura.t))}</b>${text}`;
+    // It burns around the tool in your hand.
+    if (Math.random() < dt * 26) sparks.add(grip.localToWorld(V(rand(-0.25, 0.1), rand(-0.05, 0.3), rand(-0.9, -0.3))), V(rand(-0.4, 0.4), rand(0.4, 1.4), rand(-0.4, 0.4)), gift.color, rand(0.03, 0.09), 0.6);
+  }
+  if (shownAura && aura.t <= 0) fade();
+  const glow = aura.t > 0 && phase === "play" ? aura.id : "";
+  if (glow !== shownAura) (shownAura = glow, $("#lens").style.setProperty("--aura", glow ? BOSSES.find((b) => b.id === glow)!.gift.color : "transparent"));
   if (text !== shownBoost) $("#boost").innerHTML = shownBoost = text;
   pour(dt);
   if (phase !== "play") { if (cookie.visible) gone(); return; }
@@ -1479,8 +1508,8 @@ function openBoard() {
 board.onclose = () => back();
 /** Esc frees the mouse, so it also opens the settings. The game stands still behind it. */
 const settings = $<HTMLDialogElement>("#settings"), howto = $<HTMLDialogElement>("#card");
-const together = $<HTMLDialogElement>("#together");
-const paused = () => board.open || settings.open || howto.open || together.open;
+const together = $<HTMLDialogElement>("#together"), story = $<HTMLDialogElement>("#story");
+const paused = () => story.open || board.open || settings.open || howto.open || together.open;
 function openSettings() {
   if (paused()) return;
   document.exitPointerLock?.();
@@ -1638,7 +1667,6 @@ function goals(dt: number) {
 /** The bosses take a moment to sculpt, so they are made one after the other while you look at the menu. */
 const crew: Boss[] = [], bossAt = (k: number) => { if (!crew[k]) { const b = (crew[k] = monsters[BOSSES[k].id as keyof typeof monsters]()); b.mesh.visible = false; scene.add(b.mesh); } return crew[k]; };
 const makeNext = (k: number) => { if (k < BOSSES.length) (bossAt(k), setTimeout(makeNext, 500, k + 1)); };
-setTimeout(makeNext, 1500, 0);
 let boss: { k: number; is: Boss; max: number; walk: THREE.Vector3; beaten: boolean; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean; swing: number; close: number; purse: number } | null = null, bossIn: number = BOSS.every, coming = -1;
 const met = BOSSES.map(() => 0);
 /** The tool you should take for this boss, when you hold another one. */
@@ -1707,9 +1735,12 @@ function beatBoss() {
   if (!boss.hit) counts.clean++;
   cash += money;
   gained(money, "BOSS BEATEN");
-  start("frenzy");
-  toast(`${boss.is.name} is beaten!`, "Rip frenzy: one swipe tears a whole side");
-  say("won", true);
+  const { id, gift } = BOSSES[boss.k];
+  Object.assign(aura, { id, t: GIFT_LASTS * longer(own) });
+  toast(gift.name, gift.about);
+  say(`gift_${id}` as "won", true);
+  tell(`gift_${id}` as "first");
+  POWER[id as keyof typeof POWER]();
   boom(1);
   shake = 1.2;
   for (let i = 0; i < 130; i++) sparks.add(at, V(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().multiplyScalar(rand(4, 14)), i % 2 ? "#ffd05a" : FIRE[i % 6], rand(0.4, 0.9), rand(0.8, 2));
@@ -2074,10 +2105,10 @@ function screen(dt: number) {
   dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * innerWidth}px`;
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
-  const price = santaPrice(santaLevel), money = dollars, key2 = (k: string, text: string, ok = true) => `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
-  const byFire = nearSanta() && !touch && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(goal()))}`, cash >= cocoaPrice(goal())) : "") : nearChair() && !touch && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
+  const price = santaPrice(santaLevel), money = dollars, key2 = (k: string, text: string, ok = true) => touch ? (k === "Hold" ? `<span>Hold: ${text.toLowerCase()}</span>` : `<button data-key="${k}" class="${ok ? "" : "no"}">${text}</button>`) : `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
+  const byFire = nearSanta() && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(goal()))}`, cash >= cocoaPrice(goal())) : "") : nearChair() && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
   // One line above the tools: the most useful thing you can do right now.
-  const tip = panel.open || shownLesson ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : needed() >= 0 ? (touch ? `Take the ${TOOLS[needed()].name.toLowerCase()}` : key2("F", `Take the ${TOOLS[needed()].name.toLowerCase()}. ${BOSSES[boss.k].how}`)) : TOOLS[tool].wait ? "Shoot the boss" : BOSSES[boss.k].weak ? "Go close and hold the mouse" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() && !touch ? (tool ? key2("1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : (upgrade && next?.id !== `tool${tool}` ? key2("Q", `Upgrade ${TOOLS[tool].name.toLowerCase()} ${dollars(levelPrice(tool, levels[tool]))}`) : "") + (next ? key2("E", `${next.id === `tool${tool}` ? "Upgrade " : next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "")) : "Click the present to go on");
+  const tip = panel.open || shownLesson ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. ${touch ? "Tap" : "Click"} him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : needed() >= 0 ? (key2("F", `Take the ${TOOLS[needed()].name.toLowerCase()}. ${BOSSES[boss.k].how}`)) : TOOLS[tool].wait ? "Shoot the boss" : BOSSES[boss.k].weak ? `Go close and hold ${touch ? "your finger on it" : "the mouse"}` : touch ? "Tap a tool you can throw" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() ? (tool ? key2(touch ? "Hand" : "1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Hold", "Roast") + key2("Q", "Phone") + key2("Scroll", touch ? "Next" : "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : (upgrade && next?.id !== `tool${tool}` ? key2("Q", `Upgrade ${TOOLS[tool].name.toLowerCase()} ${dollars(levelPrice(tool, levels[tool]))}`) : "") + (next ? key2("E", `${next.id === `tool${tool}` ? "Upgrade " : next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "")) : "Click the present to go on");
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   // After the last layer all words go to the bottom, so the star, the tree and the present stay free.
   document.body.classList.toggle("finale", phase !== "play" && phase !== "last");
@@ -2130,18 +2161,19 @@ function step(dt: number) {
     if (dt && (nightIn -= dt) < 0) (nightIn = rand(9, 22), NIGHT[Math.floor(Math.random() * NIGHT.length)]());
     if (phase === "play" || phase === "last") played += dt;
     const on = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
-    let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown");
-    const r = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), gap = Math.hypot(me.x - home.x, me.z - home.z);
+    const f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - stick.y, r = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft") + stick.x, gap = Math.hypot(me.x - home.x, me.z - home.z);
     const walk = V(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
     if (sitting && (walk.lengthSq() || phase !== "play")) stand();
     if (walk.lengthSq()) {
-      me.addScaledVector(walk.normalize(), dt * 6);
-      counts.walked += dt * 6;
+      if (stick.x || stick.y) roams = true;
+      walk.clampLength(0, 1);
+      me.addScaledVector(walk, dt * 6);
+      counts.walked += dt * 6 * walk.length();
       counts.still = 0;
       if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) footstep();
     }
-    // Phones have no walking keys, so the player keeps a good distance by itself.
-    if (touch) { const want = s / 2 + Math.min(phase === "last" ? 2.4 : TOOLS[tool].range - 1, s * 0.65 + 2.8), k = Math.min(1, dt * 1.5) * (1 - want / (gap || 1)); me.x -= (me.x - home.x) * k; me.z -= (me.z - home.z) * k; }
+    // On a phone you keep a good distance by yourself, until you use the stick. Then only holding the paper brings you close.
+    if (touch && !sitting && (!roams || (down && !turning && !petting))) { const want = s / 2 + Math.min(phase === "last" ? 2.4 : TOOLS[tool].range - 1, s * 0.65 + 2.8), k = Math.min(1, dt * 1.5) * (roams ? Math.max(0, 1 - want / (gap || 1)) : 1 - want / (gap || 1)); me.x -= (me.x - home.x) * k; me.z -= (me.z - home.z) * k; }
     me.addScaledVector(push, dt);
     push.multiplyScalar(1 - Math.min(1, dt * 3));
     const edge = s / 2 + 0.95, bx = me.x - home.x, bz = me.z - home.z;
@@ -2197,11 +2229,14 @@ function step(dt: number) {
     recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: panel.open, helped, stolen, x: me.x, z: me.z, yaw, pitch }, facts());
     shake = Math.max(0, shake - dt * 1.9);
     camera.rotation.set(pitch + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
-  } else {
-    const a = 0.35 + Math.sin(clock * 0.16) * 0.45;
-    camera.position.set(Math.sin(a) * 25, 2.6 + Math.sin(clock * 0.2) * 0.4, Math.cos(a) * 25);
-    { const wide = innerWidth > 700; camera.lookAt(wide ? -Math.cos(a) * 6 : 0, wide ? 7.4 : 4, wide ? Math.sin(a) * 6 : 0); }
-  }
+    // The first second flies from the menu to your eyes.
+    if (enter < 1) {
+      enter = Math.min(1, enter + dt / 1.1);
+      camera.position.lerpVectors(from.at, camera.position, ease(enter));
+      camera.quaternion.slerpQuaternions(from.turn, camera.quaternion, ease(enter));
+      camera.updateMatrixWorld();
+    }
+  } else lobby.step(dt, clock, s, camera, gift.card);
   ripping(clamp(speed / 9, 0, 1), TOOLS[tool].id === "saw" ? 600 : pull?.wall.top.kind === "bubble" ? 900 : 1500);
   if (TOOLS[tool].id === "saw" && live && phase === "play" && Math.floor(clock * 22) !== Math.floor((clock - dt) * 22)) tone(pull ? 96 + speed * 3 : 58, pull ? 80 : 48, 0.06, pull ? 0.06 : 0.025, "sawtooth");
 
@@ -2224,7 +2259,7 @@ function step(dt: number) {
   swing = clamp(swing + swingSpeed * dt, -0.7, 0.7);
   gift.card.rotation.z = swing;
   lid(dt);
-  const feel: Mood = pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
+  const feel: Mood = !live ? lobby.mood : pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
   if (feel !== mood) gift.setMood((mood = feel));
   walls.forEach((w) => (w.uniforms.uSize.value = s));
   pool.position.set(home.x, 0.035, home.z);
@@ -2236,7 +2271,7 @@ function step(dt: number) {
   models.forEach((g, i) => (g.visible = live && !sitting && i === tool && !["open", "star", "lit", "wrap", "done"].includes(phase)));
   const reach = pull ? 0.12 : 0;
   kick = Math.max(0, kick - dt * 5);
-  grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
+  grip.position.lerp(V((camera.aspect < 0.8 ? 0.19 : 0.37) - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
   grip.rotation.set(kick * 0.25, 0, 0);
   liveTool(dt);
   fitNow();
@@ -2267,7 +2302,7 @@ function step(dt: number) {
   world.update(clock, tall, camera.position, treeLight, rage);
   sparks.set(clock, tall);
   starGlow.set(clock, tall, star.visible ? 1 : 0, star.scale.x);
-  if ((shadowAt -= dt) < 0) (shadowAt = hop ? 0 : 0.2, renderer.shadowMap.needsUpdate = true);
+  if ((shadowAt -= dt) < 0) (shadowAt = hop ? 0 : touch ? 0.4 : 0.2, renderer.shadowMap.needsUpdate = true);
   if (live) (teach(dt), screen(dt));
   renderer.render(scene, camera);
 }
@@ -2280,6 +2315,9 @@ function lid(_dt: number) {
 // ---------------------------------------------------------------- controls
 const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
 let sensitivity = 1, lastMove = 0;
+/** The finger that rips, and a second one that looks around. Both remember where they were. */
+let finger = -1, looker = -1;
+const was = new Map<number, [number, number]>();
 const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
 /** Browsers sometimes report one huge jump out of nowhere. A real fast move speeds up first. */
 function mouseLook(dx: number, dy: number) {
@@ -2293,13 +2331,15 @@ const lock = (raw = true) => {
     (canvas.requestPointerLock(raw ? { unadjustedMovement: true } : undefined) as Promise<void> | undefined)?.catch?.((e: DOMException) => { if (raw && e.name === "NotSupportedError") lock(false); });
   } catch { /* The game also works with a free cursor. */ }
 };
-const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
 window.addEventListener("wheel", (e) => { if (panel.open && (e.target as Element).closest?.("#panel")) return; if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); if (locked && panel.open) panel.toggle(false); if (!locked && live && !panel.open && document.hasFocus() && (phase === "play" || phase === "last")) openSettings(); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
+  if (touch && finger >= 0 && finger !== e.pointerId) return void ((looker = e.pointerId), was.set(looker, [e.clientX, e.clientY]));
+  finger = e.pointerId;
+  was.set(finger, [e.clientX, e.clientY]);
   // The right button opens the shop, too.
   if (e.button === 2) return openShop();
   if (panel.open) return closeShop();
@@ -2316,10 +2356,48 @@ canvas.addEventListener("pointerdown", (e) => {
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
   if (locked) return void mouseLook(e.movementX, e.movementY);
+  // Not every phone tells how far a finger moved, so the game counts it.
+  const [x, y] = was.get(e.pointerId) ?? [e.clientX, e.clientY];
+  if (was.has(e.pointerId)) was.set(e.pointerId, [e.clientX, e.clientY]);
+  if (e.pointerId === looker) return void turn(x - e.clientX, y - e.clientY, 0.006);
+  if (touch && e.pointerId !== finger) return;
   point(e);
-  if (down && turning) turn(-e.movementX, -e.movementY, 0.005);
+  if (down && turning) turn(x - e.clientX, y - e.clientY, touch ? 0.006 : 0.005);
 });
-for (const n of ["pointerup", "pointercancel", "blur"]) window.addEventListener(n, (e) => { down = turning = false; letGo(); if (n === "blur") keys.clear(); });
+for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEventListener(n, (e) => {
+  const id = (e as PointerEvent).pointerId;
+  was.delete(id);
+  if (id === looker) return void (looker = -1);
+  // Lifting the finger from the stick or a button does not stop the ripping.
+  if (n !== "blur" && touch && id !== finger) return;
+  finger = -1;
+  down = turning = false;
+  letGo();
+  if (n === "blur") (keys.clear(), looker = -1, was.clear());
+});
+/** The walking stick for the left thumb. */
+const stick = { x: 0, y: 0 }, pad = $("#stick");
+let roams = false;
+{
+  const knob = pad.firstElementChild as HTMLElement, aim = (e: PointerEvent) => {
+    const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
+    // A small dead spot in the middle, so a resting thumb does not walk.
+    Object.assign(stick, l < 0.16 ? { x: 0, y: 0 } : { x: x * k, y: y * k });
+    knob.style.translate = `${x * k * 50}% ${y * k * 50}%`;
+  }, rest = () => { stick.x = stick.y = 0; knob.style.translate = ""; };
+  pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); aim(e); };
+  pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) aim(e); };
+  pad.onpointerup = pad.onpointercancel = rest;
+}
+/** On a phone the tips are buttons. They do what the key does. */
+$("#tip").onclick = (e) => {
+  const key = (e.target as HTMLElement).dataset.key;
+  if (!key) return;
+  if (key === "Hand") return choose(0);
+  if (key === "W") return stand();
+  if (key === "Scroll") return void (chill.next(1) && counts.videos++);
+  for (const n of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(n, { code: `Key${key}` }));
+};
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("keydown", (e) => {
   // You type a room code there.
@@ -2354,34 +2432,57 @@ const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
-if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
+if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself. Narrator voice made with ElevenLabs.";
 hint();
-if (load()) (ripped = true, $("#play").textContent = "Keep ripping", $("#fresh").hidden = !!room.code);
-$("#fresh").onclick = () => { store(""); recorder?.forget(); location.reload(); };
-$("#play").onclick = () => {
+if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
+$("#fresh").onclick = (e) => {
+  const b = e.currentTarget as HTMLElement;
+  if (!b.dataset.sure) return void ((b.dataset.sure = "1"), (b.textContent = "Lose everything? Click again"));
+  store(""); recorder?.forget(); location.reload();
+};
+const lobby = new Lobby(scene), from = { at: V(), turn: new THREE.Quaternion() };
+let enter = 1;
+/** Leaves the menu. `told` means that the intro has just said hello. */
+export function begin(told = false) {
+  if (live) return;
   startSound();
   setMusic(Math.min(6, owned));
+  from.at.copy(camera.position);
+  from.turn.copy(camera.quaternion);
+  enter = 0;
+  lobby.leave(camera);
   live = true;
   document.body.classList.add("live");
   $("#menu").hidden = true;
+  setTimeout(makeNext, 1500, 0);
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
   hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
-  speak(`*${STORY.start}`);
+  if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
-};
+}
+/** Prepares the first picture while the menu already works. */
+export async function prepare() {
+  await rest();
+  lobby.fill([bossAt(0), bossAt(1)]);
+  await rest();
+  // The graphics card prepares every material at the same time, before the first frame needs them.
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.setAnimationLoop(frame);
+  return { begin };
+}
 
 let last = performance.now(), frames = 0, spent = 0;
-renderer.setAnimationLoop((now) => {
+function frame(now: number) {
   // Slow computers get a softer picture instead of a slow game. Long gaps are a hidden tab, not a slow frame.
   if (now - last < 200) (frames++, spent += now - last);
   if (frames === 40) {
-    if (spent / frames > 20) renderer.setPixelRatio(Math.max(0.9, renderer.getPixelRatio() * 0.86));
+    if (spent / frames > 20) renderer.setPixelRatio(Math.max(touch ? 0.7 : 0.9, renderer.getPixelRatio() * 0.86));
     frames = spent = 0;
   }
   step(clamp((now - last) / 1000, 0.001, 0.05));
   last = now;
-});
+}
 if (recorder) {
   // Every key and mouse button, down and up.
   for (const n of ["keydown", "keyup"] as const) window.addEventListener(n, (e) => { if (!e.repeat) recorder.note(n, e.code); });
@@ -2396,9 +2497,11 @@ if (import.meta.hot) {
   if (stay && ripped) {
     const [x, z, y, p, px, pz] = JSON.parse(stay);
     me.set(x, EYE, z); yaw = y; pitch = p; present.position.set(px, 0, pz);
+    lobby.leave(camera);
     live = true;
     document.body.classList.add("live");
     $("#menu").hidden = true;
+    setTimeout(makeNext, 1500, 0);
     // The browser allows sound and mouse look only after a click.
     window.addEventListener("pointerdown", () => { startSound(); setMusic(Math.min(6, owned)); }, { once: true });
   }
@@ -2417,7 +2520,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
-  more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
+  aura, beatBoss, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { fingerprint, fresh, unpack } from "./baked";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type P = [number, number, number];
@@ -150,6 +151,8 @@ function handShape(rest: ReturnType<typeof joints>) {
 
 /** Covers a shape with triangles: one point in every small cube that the surface crosses. */
 export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?: (p: P, out: P) => P, exact = false) {
+  const key = fingerprint(field, lo, hi, step, paint), kept = unpack(key);
+  if (kept) return kept;
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / step) + 1), at = (i: number, j: number, k: number) => i + n[0] * (j + n[1] * k);
   const f = new Float32Array(n[0] * n[1] * n[2]), id = new Int32Array(f.length).fill(-1), pos: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
   // Exact distances let us skip a whole block of cubes when its middle is far from the surface.
@@ -197,5 +200,6 @@ export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(index);
+  if (fresh.on) fresh.all.set(key, g);
   return g;
 }

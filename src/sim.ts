@@ -2,7 +2,7 @@ import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, layersFor, sideBonus, sizeAt,
 import { type Mine, fresh, perSecond, pick, richer, stock, stronger, take, trained } from "./shop";
 
 /** Plays the whole game like a relaxed person, who rips half of the time and looks around for the other half. It can also go on from a save. */
-export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }) {
+export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }, shopper: typeof pick = pick) {
   const m = { ...fresh(), ...from.mine }, side = new Side(), bought = [0], buys: { t: number; left: number; id: string; price: number }[] = [], trail: [left: number, seconds: number, cash: number, total: number][] = [];
   let { left, cash } = from, total = 0, time = 0, x = 0, y = 0.05, way = 1, shopIn = 0, hands = 0, helped = 0;
   while (left > 1 && time < 20_000) {
@@ -39,9 +39,8 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
     // Every few seconds a look at the shop, and then up to four things at once.
     shopIn = 6;
     for (let n = 0; n < 4; n++) {
-      const it = pick(stock(m), cash, m.owned), next = TOOLS[m.owned];
-      // People save for a new tool when it is close, but not for ever. Otherwise they buy the dearest thing they can.
-      if (!it || it.price > cash || (next && cash < next.price && cash > next.price * 0.45 && time - (buys.at(-1)?.t ?? 0) < 40)) break;
+      const it = shopper(stock(m), cash, m);
+      if (!it || it.price > cash) break;
       if (it.id === `tool${m.owned}`) bought.push(Math.round(time));
       cash -= it.price;
       take(m, it.id);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { stored } from "./baked";
 import { type P, melt, skin } from "./hand";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -152,7 +153,7 @@ export const scarf = (y: number, r: number, thick: number, long: number) => join
 /** A stick arm with twig fingers. It starts at 0 and grows upward. */
 export const twig = (long: number) => join(part(new THREE.CylinderGeometry(0.026, 0.04, long, 8), "#6b3f22", [0, long / 2, 0]), ...[[-0.5, 0.2], [0, 0.24], [0.55, 0.19]].map(([a, l]) => part(new THREE.CylinderGeometry(0.014, 0.024, l, 7), "#7a4a2a", [-Math.sin(a) * l * 0.45, long + Math.cos(a) * l * 0.42, 0], 1, [0, 0, a])));
 /** Built after its character sheet. Arms: -1 is one side, 1 is the other. */
-export const snowman = (arms: number[]) => join(
+export const snowman = (arms: number[]) => stored(`snowman ${arms}`, () => join(
   part(woolly(turned([0, 0], [0.42, 0.02], [0.6, 0.24], [0.62, 0.48], [0.52, 0.76], [0.44, 0.86], [0.48, 1.0], [0.49, 1.14], [0.41, 1.34], [0.33, 1.43], [0.38, 1.6], [0.4, 1.78], [0.34, 1.97], [0.2, 2.09], [0, 2.12]), 0.007, 23), "#f7f7ff", [0, 0, 0], 1, [0, 0, 0], 0.22),
   scarf(1.32, 0.37, 0.08, 0.62),
   part(new THREE.CapsuleGeometry(0.5, 0.001, 6, 40), "#262130", [0, 2.05, 0], [1, 0.065, 1], [0.05, 0, -0.1]), part(turned([0, 0], [0.33, 0], [0.315, 0.12], [0.33, 0.3], [0.365, 0.46], [0.34, 0.5], [0, 0.5]), "#2c2738", [0, 2.05, 0], 1, [0.05, 0, -0.1], 0.3), part(new THREE.CylinderGeometry(0.328, 0.336, 0.11, 40), "#c8201f", [0.012, 2.14, 0], 1, [0.05, 0, -0.1], 0.2),
@@ -164,7 +165,7 @@ export const snowman = (arms: number[]) => join(
   part(turned([0, -0.02], [0.062, 0], [0.056, 0.1], [0.034, 0.24], [0, 0.34]), "#f08022", [0, 1.71, 0.36], 1, [Math.PI / 2 - 0.05, 0, 0], 0.2), part(new THREE.TorusGeometry(0.15, 0.012, 6, 22, 1.7), "#2a2230", [0, 1.72, 0.384], 1, [0.16, 0, Math.PI + 0.72], 0),
   ...[[1.12, 0.49], [0.95, 0.485], [0.62, 0.585], [0.4, 0.625]].map(([y, z]) => part(ball, "#241f2b", [0, y, z - 0.01], [0.048, 0.048, 0.03])),
   ...arms.map((s) => part(twig(0.55), "#6b3f22", [s * 0.42, 1.12, 0], 1, [0, 0, -s * 1.05], 0.3)),
-);
+));
 /** The roof of a gingerbread house: s is the side, u goes down the slope, v along the ridge, w out of the roof. */
 const SLOPE = 0.82, RIDGE = 3.98, DOWN = Math.cos(SLOPE), DROP = Math.sin(SLOPE);
 const roofAt = (s: number, u: number, v: number, w: number): Vec => [s * (u * DOWN + w * DROP), RIDGE - u * DROP + w * DOWN, v];
@@ -206,8 +207,10 @@ const roofSnow = (() => {
 /** A cheap ball for small sweets. */
 const bead = new THREE.SphereGeometry(1, 10, 7);
 const SWEETS = ["#d92b27", "#f2b92e", "#2f9a48"];
+/** The colours of the houses in the garden: wall, roof and door. */
+export const HOUSES = [["#b8662a", "#a3541f", "#2f7a3c"], ["#b8662a", "#a3541f", "#b8261f"], ["#a85824", "#93481b", "#2d5a92"], ["#b8662a", "#a3541f", "#2f7a3c"], ["#a85824", "#93481b", "#b8261f"]] as [string, string, string][];
 /** A gingerbread house, built after its sheet: front, side and back. The door looks toward +z. */
-export const cottage = (wall: string, roof: string, door: string) => {
+export const cottage = (wall: string, roof: string, door: string) => stored(`cottage ${wall} ${roof} ${door}`, () => {
   const body = new THREE.Shape([[-1.62, 0.15], [1.62, 0.15], [1.62, 2.12], [0, 3.86], [-1.62, 2.12]].map(([x, y]) => new THREE.Vector2(x, y)));
   const mint = (z: number, turn: number) => moved(join(part(new THREE.CylinderGeometry(0.23, 0.23, 0.1, 24), "#fff6ea", [0, 0, 0], 1, [Math.PI / 2, 0, 0], 0.05), part(new THREE.TorusGeometry(0.22, 0.035, 8, 24), "#fff6ea", [0, 0, 0.03]), ...Array.from({ length: 6 }, (_, i) => { const a = i * 1.047; return part(bead, "#d92b27", [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.05], [0.095, 0.036, 0.016], [0, 0, a + 0.5], 0); })), [0, 3.36, z], turn);
   const cane = (x: number) => join(...Array.from({ length: 15 }, (_, i) => part(new THREE.CylinderGeometry(0.105, 0.105, 0.105, 10, 1, true), i % 2 ? "#fff6ea" : "#d92b27", [x, 0.33 + i * 0.1, 1.68], [1, 1, 1], [0.26, 0, 0.2], 0.05)));
@@ -235,7 +238,7 @@ export const cottage = (wall: string, roof: string, door: string) => {
     part(new THREE.TorusGeometry(0.28, 0.05, 9, 30), "#fff6ea", [0, 2.62, 1.12]), ...[0, Math.PI / 2].map((a) => part(soft(0.04, 0.52, 0.05, 0.015, 1), "#fff6ea", [0, 2.62, 1.13], 1, [0, 0, a])),
     ...WINDOWS.map(([x, y, z, a, w, h]) => moved(windowFrame(w, h), [x, y, z], a)),
   );
-};
+});
 export const panes = () => join(...WINDOWS.map(([x, y, z, a, w, h]) => moved(windowGlass(w, h), [x, y, z], a)), part(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 24), "#ffc94f", [0, 2.62, 1.09], 1, [Math.PI / 2, 0, 0], 0));
 
 const parcel = (a: string, b: string) => join(part(soft(1, 1, 1, 0.05), a, [0, 0.5, 0]), part(soft(0.2, 1.03, 1.03, 0.03), b, [0, 0.5, 0]), part(soft(1.03, 1.03, 0.2, 0.03), b, [0, 0.5, 0]), ...[-1, 1].map((s) => part(ring, b, [s * 0.2, 1.12, 0], [0.18, 0.11, 0.2], [0, 0, s * 0.5])), part(ball, b, [0, 1.09, 0], 0.09));
@@ -292,7 +295,8 @@ const CALM = new THREE.Color("#3b3668"), RAGE = new THREE.Color("#5e1f2c");
 export const SANTA_SPOT = FIRE_SPOT.clone().add(new THREE.Vector3(FIRE_SPOT.z, 0, -FIRE_SPOT.x).normalize().multiplyScalar(3.3));
 const V3 = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
-  const random = seeded(77);
+  // A phone gets less snow and softer shadows.
+  const random = seeded(77), small = matchMedia("(pointer: coarse)").matches;
   scene.fog = new THREE.Fog("#3b3668", 34, 120);
   // One soft cloud picture that repeats without a seam. The sky reads it several times.
   const SOFT = 256, puffs = new Uint8Array(SOFT * SOFT);
@@ -367,7 +371,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const lamp = new THREE.DirectionalLight("#ffdcae", 2.8);
   lamp.position.set(14, 23, 27);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.mapSize.setScalar(small ? 1024 : 2048);
   lamp.shadow.normalBias = 0.06;
   lamp.shadow.radius = 5;
   Object.assign(lamp.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, far: 80 });
@@ -483,7 +487,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   crowd(ball, new THREE.MeshStandardMaterial({ color: "#d3cfee", roughness: 0.95 }), Array.from({ length: 20 }, (_, i) => { const a = i * 2.4, r = 22.4 + (i % 3); return { x: Math.sin(a) * r, z: Math.cos(a) * r, y: -0.55, s: 1.1 + (i % 4) * 0.3 }; }));
   homes.forEach((h, i) => {
     const y = hill(h.x, h.z) - 0.15, a = Math.atan2(-h.x, -h.z);
-    crowd(cottage(...([["#b8662a", "#a3541f", "#2f7a3c"], ["#b8662a", "#a3541f", "#b8261f"], ["#a85824", "#93481b", "#2d5a92"], ["#b8662a", "#a3541f", "#2f7a3c"], ["#a85824", "#93481b", "#b8261f"]] as [string, string, string][])[i]), paint, [{ ...h, y, a }], false);
+    crowd(cottage(...HOUSES[i]), paint, [{ ...h, y, a }], false);
     crowd(panes(), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.25, 1) }), [{ ...h, y, a }], false);
   });
 
@@ -519,7 +523,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const glow = new Glow(scene, lights), treeGlow = new Glow(scene, wind(BIG_TREE.x, 0, BIG_TREE.z, BIG_SCALE, 230, 1.3));
 
   // Snow falls past you on the wind. Every flake has its own speed, size and swing.
-  const FLAKES = 2600, fall = new Float32Array(FLAKES * 3).map((_, i) => (i % 3 === 1 ? random() * 17 : (random() - 0.5) * 36));
+  const FLAKES = small ? 1100 : 2600, fall = new Float32Array(FLAKES * 3).map((_, i) => (i % 3 === 1 ? random() * 17 : (random() - 0.5) * 36));
   const flakes = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(fall, 3)), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uHeight: { value: 800 }, uEye: { value: new THREE.Vector3() } },
     vertexShader: `uniform float uTime, uHeight; uniform vec3 uEye; varying float vA;

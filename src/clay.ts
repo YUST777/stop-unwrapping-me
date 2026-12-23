@@ -14,14 +14,16 @@ export const bright = (...g: Geo[]) => new THREE.Mesh(plain(g), new THREE.MeshBa
 export const glassy = (opacity: number, glow: string, ...g: Geo[]) => new THREE.Mesh(plain(g), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, transparent: true, opacity, emissive: glow, emissiveIntensity: 0.45, side: THREE.DoubleSide, depthWrite: opacity > 0.7 }));
 /** A joint: its children turn around this point. */
 export const at = (x: number, y: number, z: number, ...o: THREE.Object3D[]) => { const g = new THREE.Group(); g.position.set(x, y, z); g.add(...o); return g; };
-export const egg = (color: string, where: At, r: At | number, rot: At = [0, 0, 0], shade = 0.25) => part(ball, color, where, r, rot, shade);
+/** Small things need fewer corners. */
+const bead = new THREE.SphereGeometry(1, 12, 8);
+export const egg = (color: string, where: At, r: At | number, rot: At = [0, 0, 0], shade = 0.25) => part(Math.max(...[r].flat()) < 0.13 ? bead : ball, color, where, r, rot, shade);
 export const cable = (color: string, r: number, closed: boolean, ...line: At[]) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(...p)), closed), line.length * 5, r, 7, closed), color, [0, 0, 0], 1, [0, 0, 0], 0.2);
 /** A thick line from joint to joint, round at every joint. The fourth number is how thick it is there. */
 export const bone = (color: string, ...line: [number, number, number, number][]) => line.flatMap(([x, y, z, r], i) => {
   const to = line[i + 1], all = [egg(color, [x, y, z], r, [0, 0, 0], 0.12)];
   if (!to) return all;
   const a = new THREE.Vector3(x, y, z), way = new THREE.Vector3(to[0], to[1], to[2]).sub(a), long = way.length();
-  const g = part(new THREE.CylinderGeometry(to[3], r, long, 14, 1, true), color, [0, 0, 0], 1, [0, 0, 0], 0);
+  const g = part(new THREE.CylinderGeometry(to[3], r, long, r < 0.08 ? 8 : 14, 1, true), color, [0, 0, 0], 1, [0, 0, 0], 0);
   return [...all, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate((x + to[0]) / 2, (y + to[1]) / 2, (z + to[2]) / 2)];
 });
 /** A leaf that hangs down from its thick end. A row of them makes branches, fur or feathers. */
