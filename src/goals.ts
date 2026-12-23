@@ -1,7 +1,7 @@
 import { HELPERS, type Helper, SANTA, TOOLS, type Tool } from "./rules";
 import { STANDS } from "./shop";
 /** What the game counts. Everything here is saved. */
-const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0, drops: 0, missed: 0, bought: 0, poor: 0, air: 0, far: 0, fled: 0 };
+const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0, drops: 0, missed: 0, bought: 0, shopped: 0, poor: 0, air: 0, far: 0, fled: 0 };
 /** Layers ripped by each tool and each helper, like `by_saw` and `by_elf`. */
 export type By = `by_${Tool["id"] | Helper["id"]}`;
 export type Counts = typeof plain & Record<By, number>;

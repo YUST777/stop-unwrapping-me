@@ -54,6 +54,9 @@ test("the shop never sells out", () => {
   for (let n = 0; n < 3000; n++) {
     const can = stock(m).filter((it) => !it.locked);
     expect(can.length).toBeGreaterThan(8);
+    // Two things never share a place.
+    const places = stock(m).filter((it) => it.in).map((it) => `${it.in}-${it.place}`);
+    expect(new Set(places).size).toBe(places.length);
     const it = can.reduce((a, b) => (b.price < a.price ? b : a));
     expect(it.price).toBeGreaterThan(0);
     take(m, it.id);

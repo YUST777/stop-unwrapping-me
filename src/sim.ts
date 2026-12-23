@@ -1,5 +1,5 @@
 import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, jobArea, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
-import { type Mine, fresh, perSecond, richer, stock, stronger, take, trained } from "./shop";
+import { type Mine, fresh, perSecond, pick, richer, stock, stronger, take, trained } from "./shop";
 
 /** Plays the whole game like a relaxed person, who rips half of the time and looks around for the other half. It can also go on from a save. */
 export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }) {
@@ -39,10 +39,9 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
     // Every few seconds a look at the shop, and then up to four things at once.
     shopIn = 6;
     for (let n = 0; n < 4; n++) {
-      const can = stock(m).filter((it) => !it.locked && it.price <= cash), next = TOOLS[m.owned];
+      const it = pick(stock(m), cash, m.owned), next = TOOLS[m.owned];
       // People save for a new tool when it is close, otherwise they buy the dearest thing they can.
-      if (!can.length || (next && cash < next.price && cash > next.price * 0.45)) break;
-      const it = can.find((c) => c.id === `tool${m.owned}`) ?? can.reduce((a, b) => (b.price > a.price ? b : a));
+      if (!it || it.price > cash || (next && cash < next.price && cash > next.price * 0.45)) break;
       if (it.id === `tool${m.owned}`) bought.push(Math.round(time));
       cash -= it.price;
       take(m, it.id);

@@ -3,7 +3,21 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "typecheck": "tsc --noEmit", "test": "bun test" },
-  "dependencies": { "@fontsource/fredoka": "^5.3.1", "three": "^0.187.0" },
-  "devDependencies": { "@types/bun": "^1.5.0", "@types/three": "^0.187.0", "typescript": "^6.0.3", "vite": "^8.3.5" }
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "motion": "^15.0.3",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.187.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5"
+  }
 }
