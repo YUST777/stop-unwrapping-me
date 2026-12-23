@@ -981,7 +981,7 @@ const goldenCookieCopy = () => { const c = golden.clone(); c.visible = true; ret
 const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, ...counts });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, ...counts, pets: petting });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
   const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money" };
@@ -1083,19 +1083,62 @@ function adopt() {
   tone(700, 1100, 0.18, 0.1, "triangle", 0.2);
   setTimeout(() => tone(1050, 620, 0.32, 0.1, "triangle", 0.2), 170);
 }
-let run = 0, joy = 0;
+let run = 0, joy = 0, petting = false, kneel = 0, purrIn = 0;
+const pussHead = () => puss.localToWorld(V(-0.12, 2.02, 0.42));
+/** You look at the kitten and it is close enough to touch. */
+function seesKitten() {
+  if (!cat || !puss.visible || sitting || boss || phase !== "play" || me.distanceTo(puss.position) > 5) return false;
+  aim();
+  return ray.ray.distanceToPoint(puss.position.clone().setY(0.35)) < 0.6;
+}
+const heartPicture = () => {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = c.height = 64;
+  g.fillStyle = "#ff6f91"; g.strokeStyle = "#fff3df"; g.lineWidth = 5; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(32, 56); g.bezierCurveTo(-4, 32, 8, 4, 32, 20); g.bezierCurveTo(56, 4, 68, 32, 32, 56); g.stroke(); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+const heartMap = heartPicture(), hearts = Array.from({ length: 7 }, () => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartMap, transparent: true, depthWrite: false })); h.visible = false; h.userData.age = 9; scene.add(h); return h; });
+/** Hold the mouse with bare hands: you kneel down, stroke its head, and it purrs. */
+function stroke(dt: number) {
+  if (petting && (!down || !cat || sitting || boss || tool || phase !== "play")) petting = false;
+  kneel += ((petting ? 1 : 0) - kneel) * Math.min(1, dt * 6);
+  for (const h of hearts) { const a = (h.userData.age += dt); h.visible = a < 1.5; h.position.y += dt * 0.45; h.position.x += Math.sin(a * 5 + h.id) * dt * 0.12; h.material.opacity = clamp((1.5 - a) * 2, 0, 1); h.scale.setScalar(0.13 * ease(a * 4)); }
+  if (!petting) return;
+  idle = 0;
+  counts.pets += dt;
+  // Your eyes follow the kitten.
+  const d = pussHead().sub(camera.position), turn = Math.atan2(-d.x, -d.z) - yaw;
+  yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5);
+  pitch += (Math.atan2(d.y, Math.hypot(d.x, d.z)) - 0.08 - pitch) * Math.min(1, dt * 5);
+  // A purr is a low rumble, stronger when it breathes out.
+  if ((purrIn -= dt) < 0) {
+    purrIn = 0.045;
+    tone(rand(52, 60), 48, 0.05, 0.1 + Math.sin(clock * 5) * 0.05, "triangle");
+    if (Math.random() < 0.09) { const h = hearts.reduce((a, b) => (a.userData.age > b.userData.age ? a : b)); h.userData.age = 0; h.position.copy(pussHead()).add(V(rand(-0.25, 0.25), 0.12, rand(-0.25, 0.25))); }
+    if (Math.random() < 0.006) (tone(760, 1050, 0.16, 0.07, "triangle", 0.2), setTimeout(() => tone(1000, 690, 0.24, 0.07, "triangle", 0.2), 150));
+  }
+}
 /** The kitten follows you and sits down when you stop. */
 function pet(dt: number) {
   if (!cat) return;
   if (!puss.visible) (puss.visible = true, puss.position.set(me.x - 3, 0, me.z + 1));
-  const a = yaw + 0.62, to = clear(V(me.x - Math.sin(a) * 3.4, 0, me.z - Math.cos(a) * 3.4), 0.8);
-  const gap = to.sub(puss.position), far = gap.length(), go = far > (run > 0.2 ? 0.5 : 2.4);
+  stroke(dt);
+  // For a cuddle it comes right to your knees.
+  const a = petting ? Math.atan2(me.x - puss.position.x, me.z - puss.position.z) : yaw + 0.62, near = petting ? 1.15 : 3.4, to = clear(V(me.x - Math.sin(a) * near, 0, me.z - Math.cos(a) * near), 0.8);
+  const gap = to.sub(puss.position), far = gap.length(), go = far > (petting ? 0.12 : run > 0.2 ? 0.5 : 2.4);
   run += ((go ? 1 : 0) - run) * Math.min(1, dt * 7);
   joy = Math.max(0, joy - dt * 0.6);
   if (go) puss.position.addScaledVector(gap.normalize(), Math.min(far, dt * 7));
   const look = go ? gap : me.clone().sub(puss.position), turn = Math.atan2(look.x, look.z) - puss.rotation.y;
   puss.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8);
-  moveKitten(puss, clock, run, joy);
+  moveKitten(puss, clock, run, petting ? 0 : joy);
+  // It pushes its head into your hand.
+  const head = puss.children[0].children[0];
+  head.rotation.x -= kneel * 0.3;
+  head.rotation.z += Math.sin(clock * 3.4) * 0.3 * kneel;
 }
 let checkIn = 0, newsIn = 6, news = "";
 /** Looks for new achievements twice a second, and changes the headline. */
@@ -1377,7 +1420,7 @@ function screen(dt: number) {
   const price = santaPrice(santaLevel), money = (n: number) => `$${n.toLocaleString("en-US")}`, key2 = (k: string, text: string, ok = true) => `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
   const byFire = nearSanta() && !touch && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(owned))}`, cash >= cocoaPrice(owned)) : "") : nearChair() && !touch && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
   // One line above the tools: the most useful thing you can do right now.
-  const tip = wheel.open ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : TOOLS[tool].wait ? "Shoot the boss" : "Scroll to a tool you can throw") : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (buy ? key2(buy[0], buy[1]) : "") : "Click the present to go on");
+  const tip = wheel.open ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. Click him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : TOOLS[tool].wait ? "Shoot the boss" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() && !touch ? (tool ? key2("1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Mouse", "Roast") + key2("Q", "Phone") + key2("Scroll", "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (buy ? key2(buy[0], buy[1]) : "") : "Click the present to go on");
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
   const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
@@ -1437,13 +1480,13 @@ function step(dt: number) {
     if (heat < 11 && Math.random() < dt * 9) puff(rand(900, 3400), rand(0.015, 0.05), (1 - heat / 11) ** 2 * rand(0.05, 0.3));
     const flat = Math.hypot(me.x, me.z);
     if (flat > YARD) (me.x *= YARD / flat, me.z *= YARD / flat);
-    me.y = EYE + (walk.lengthSq() ? Math.abs(Math.sin(clock * 8.8)) * 0.07 : 0);
+    me.y = EYE + (walk.lengthSq() ? Math.abs(Math.sin(clock * 8.8)) * 0.07 : 0) - kneel * 0.5;
     if (sitting) me.set(SEAT.x, 1.42 + Math.sin(clock * 1.3) * 0.012, SEAT.z);
     present.updateMatrixWorld();
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
+    if (down && !turning && !sitting && !petting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
     helpersWork(dt);
@@ -1514,6 +1557,12 @@ function step(dt: number) {
   grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
   grip.rotation.set(kick * 0.25, 0, 0);
   liveTool(dt);
+  if (kneel > 0.02 && !tool) {
+    // The hand goes to its head and strokes from front to back.
+    const s = Math.sin(clock * 3.4), to = camera.worldToLocal(pussHead().add(V(0, 0.07, 0))).add(V(0.05 + s * 0.045, 0.05 + Math.abs(s) * 0.012, 0.13));
+    grip.position.lerp(to, kneel);
+    grip.rotation.set(-0.5 * kneel, 0.25 * kneel, s * 0.12 * kneel);
+  }
   if (tool === 0) {
     // Relaxed when resting, two fingers on the paper while pulling.
     poses[0].visible = !pull;
@@ -1564,6 +1613,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (!locked && !touch) lock();
   if (hitThief() || catchCookie()) return;
   down = true;
+  if (!tool && seesKitten()) return void (petting = true, turning = false, joy = 0);
   // Without a locked mouse, dragging anything but the present turns the view.
   turning = !locked && phase !== "wrap" && !sitting && !look();
   if (!turning && !sitting && !TOOLS[tool].wait) grab();
@@ -1656,6 +1706,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   look: (y: number, p: number) => ((yaw = y), (pitch = p)),
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
+  pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
   bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),

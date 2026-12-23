@@ -20,7 +20,7 @@ export class Wheel {
     this.parts = icons.map((icon, i) => {
       const g = document.createElementNS(NS, "g"), mid = (i / n) * Math.PI * 2, half = Math.PI / n - 0.018;
       const [a, b, c, d] = [at(mid - half, OUT), at(mid + half, OUT), at(mid + half * 0.96, IN), at(mid - half * 0.96, IN)], [x, y] = at(mid, 222);
-      g.innerHTML = `<path d="M${a} A${OUT} ${OUT} 0 0 1 ${b} L${c} A${IN} ${IN} 0 0 0 ${d} Z"/><image href="${icon}" x="${x - 40}" y="${y - 52}" width="80" height="80"/><text x="${x}" y="${y + 42}"></text>`;
+      g.innerHTML = `<path d="M${a} A${OUT} ${OUT} 0 0 1 ${b} L${c} A${IN} ${IN} 0 0 0 ${d} Z"/><image href="${icon}" x="${x - 31}" y="${y - 44}" width="62" height="62"/><text x="${x}" y="${y + 36}"></text>`;
       g.addEventListener("pointermove", () => this.aim(i));
       g.addEventListener("click", () => { this.aim(i); this.close(true); });
       svg.append(g);
@@ -58,7 +58,7 @@ export class Wheel {
     const key = `${this.pick}${JSON.stringify(this.slices)}`;
     if (key === this.shown) return;
     this.shown = key;
-    this.slices.forEach((s, i) => { this.parts[i].setAttribute("class", `${s.look}${i === this.pick ? " aim" : ""}`); this.parts[i].querySelector("text")!.textContent = s.note; });
+    this.slices.forEach((s, i) => { this.parts[i].setAttribute("class", `${s.look}${i === this.pick ? " aim" : ""}`); this.parts[i].querySelector("text")!.textContent = s.note === "ready" ? "" : s.note; });
     const s = this.slices[this.pick], card = this.box.querySelector("div")!;
     card.innerHTML = s ? `<b>${s.name}</b><small>${s.about}</small>${s.pips ? `<i>${"<u></u>".repeat(s.pips[0])}${"<s></s>".repeat(s.pips[1] - s.pips[0])}</i>` : ""}<em class="${s.look}">${s.look === "can" ? `Buy ${s.note}` : s.note}</em>` : "<b>Pick one</b><small>Push the mouse toward a slice, then let go</small>";
   }

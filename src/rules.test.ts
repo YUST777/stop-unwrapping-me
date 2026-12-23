@@ -47,7 +47,7 @@ test("Krampus never takes more than a third", () => {
   expect(steal(0, 0, 1)).toBe(0);
 });
 test("achievements start locked and can all be reached", () => {
-  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false, santa: 0 }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, bosses: 4, storms: 1, cocoa: 1, santa: SANTA, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
+  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false, santa: 0 }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, bosses: 4, storms: 1, cocoa: 1, pets: 10, santa: SANTA, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
   expect(GOALS.filter((g) => g.done(none)).length).toBe(0);
   expect(GOALS.every((g) => g.done(all))).toBe(true);
   expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length);
