@@ -1,0 +1,66 @@
+/** Everything the present says. Lines in a group are used in order. */
+export const LINES = {
+  intro: ["Oh, hi! Lovely night. Please don't touch me."],
+  first: ["HEY! That tickles! Stop!"],
+  side: ["Brr! I'm cold now!", "That was my good side.", "You know there's more paper, right?", "I ironed that one!", "Do you do this to ALL presents?", "My mum wrapped that!", "There goes my best outfit.", "Rude. Very rude.", "I just bought that!", "Do you charge by the hour?", "That one had glitter!", "Okay, that one was itchy. Thanks.", "Don't you have a home?", "I was saving that for New Year!", "You missed a bit. No! Don't look!", "I'm telling Santa.", "This is why I have trust issues.", "Tape! I need more TAPE!"],
+  idle: ["Good. Have a cookie. Go home.", "See? This is nice. No ripping.", "Are you tired? You look tired.", "The snow is pretty. Look at the snow!", "Shh. If we're quiet, maybe you'll leave."],
+  hop: ["You can't rip what you can't catch!", "Nope! Over here!", "Wheee! I mean, go away!", "New spot. Better view. Less you."],
+  bribe: ["Here! Take my savings!", "Money! You like money! Go buy a hat!", "Okay, my last coins. Really."],
+  sneeze: ["Ah... ah... ACHOO!", "So much dust... ah... ACHOO!", "Bless m... ACHOO!"],
+  scissors: ["Scissors?! We can TALK about this!"],
+  saw: ["WHO SELLS A CHAINSAW IN A GARDEN?!"],
+  deer: ["Aw, a reindeer! Wait. Why is he running?"],
+  rocket: ["That is NOT how you open a present!"],
+  sleigh: ["Santa? SANTA?! Not you too!"],
+  elf: ["Elves?! I thought we were FRIENDS!", "Another one? They bite!", "Stop giving them money!", "This is a workplace now?!", "I can hear them giggling."],
+  snowman: ["Frosty?! You were my NEIGHBOUR!", "Snowballs? That's just mean.", "I hope you melt."],
+  bear: ["Is that... a BEAR?!", "TWO bears?! Who sells bears?!"],
+  gold: ["Not the gold one! That was expensive!"],
+};
+export type Trick = "hop" | "bribe" | "sneeze";
+/** Said once, when this many layers are left. Some come with a trick. */
+export const MILESTONES: [number, string, Trick?][] = [
+  [999_940, "Okay. Sixty layers. You had your fun."],
+  [999_600, "999,600 left. You'll be here until Easter."],
+  [998_800, "Look, it's just socks. You hate socks."],
+  [997_000, "Here, take some money and go home!", "bribe"],
+  [993_000, "Fine. It's not socks."],
+  [985_000, "You can't rip what you can't catch!", "hop"],
+  [970_000, "All this paper dust... ah... ah... ACHOO!", "sneeze"],
+  [945_000, "My lawyer is a snow globe. You'll hear from her."],
+  [905_000, "Final offer! Take it! TAKE IT!", "bribe"],
+  [850_000, "New plan. RUN!", "hop"],
+  [780_000, "Did I lose weight? I feel lighter."],
+  [700_000, "Ah... ah... not again... ACHOO!", "sneeze"],
+  [600_000, "I used to be the biggest present in town!"],
+  [500_000, "Half. You ripped off HALF of me.", "hop"],
+  [380_000, "Okay. I'm hiding something. There. I said it."],
+  [270_000, "It's not for me! I'm keeping it safe for someone.", "hop"],
+  [160_000, "I'm just a little guy now. Look at me!"],
+  [70_000, "Wait wait wait. Let's do this slowly."],
+];
+export const ENDING = {
+  last: "One layer. Just hands, okay? Be gentle.",
+  open: "Okay... don't laugh. I was keeping it warm.",
+  star: "It's for the big tree. It never had a star.",
+  lit: "Look at that. Worth a million layers, right?",
+  ask: "Now I'm freezing. Could you wrap me back up?",
+  done: "Ahh. Cozy. Same time next year?",
+};
+/** The narrator tells the story around the present. Each line is told once. */
+export const STORY = {
+  start: "Once upon a snowy night, there was a present with a million layers.",
+  first: "And so it began.",
+  scissors: "The present had feared many things. Scissors were number two.",
+  saw: "Number one was the chainsaw.",
+  deer: "The reindeer did not ask any questions.",
+  rocket: "The neighbours closed their windows.",
+  sleigh: "Even Santa wanted to know what was inside.",
+  elf: "Nobody likes to work alone. Least of all on Christmas Eve.",
+  snowman: "The snowman had waited all winter for this.",
+  bear: "Nobody asked where the polar bear came from. It seemed rude.",
+  half: "Half a million layers lay in the snow. Nobody offered to clean up.",
+  last: "And then, only one layer was left.",
+  star: "It had carried a star, all this time.",
+  done: "And the present was warm again. The end. Probably.",
+};
