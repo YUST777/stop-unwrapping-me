@@ -167,6 +167,10 @@ export class Gift {
       loop.rotation.y = a;
     }
     add(ball, gold, this.lid, 0, 0.36, 0).scale.setScalar(0.07);
+    // A closed bottom with the ribbon crossing under it. You see it when the present jumps.
+    add(new RoundedBoxGeometry(0.996, 0.03, 0.996, 2, 0.01), red, this.body, 0, 0.016);
+    add(new RoundedBoxGeometry(0.17, 0.034, 1.0, 2, 0.01), gold, this.body, 0, 0.0155);
+    add(new RoundedBoxGeometry(1.0, 0.034, 0.17, 2, 0.01), gold, this.body, 0, 0.0155);
     this.lid.scale.y = 1 / WALL;
     this.body.add(this.lid);
 

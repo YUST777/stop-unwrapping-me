@@ -6,7 +6,12 @@ export type Bone = { a: P; b: P; ra: number; rb: number };
 export type Pose = { fingers: P[]; thumb: P[] };
 export const RELAXED: Pose = { fingers: [[12, 26, 16], [20, 32, 20], [26, 36, 22], [30, 38, 24]], thumb: [[-0.018, -0.004, 0.068], [-0.045, -0.016, 0.034], [-0.06, -0.024, 0.004], [-0.06, -0.026, -0.024]] };
 export const PINCH: Pose = { fingers: [[48, 52, 26], [58, 62, 34], [64, 72, 40], [66, 76, 40]], thumb: [[-0.018, -0.004, 0.068], [-0.042, -0.024, 0.034], [-0.045, -0.044, 0.006], [-0.034, -0.054, -0.018]] };
-export const FIST: Pose = { fingers: [[74, 88, 56], [76, 92, 58], [78, 92, 58], [78, 90, 56]], thumb: [[-0.018, -0.004, 0.068], [-0.043, -0.024, 0.034], [-0.04, -0.05, 0.008], [-0.014, -0.056, -0.006]] };
+/** Closed around a handle as thick as a broomstick. */
+export const WRAP: Pose = { fingers: [[60, 62, 42], [62, 64, 44], [64, 64, 44], [64, 62, 42]], thumb: [[-0.018, -0.004, 0.068], [-0.046, -0.022, 0.042], [-0.048, -0.052, 0.026], [-0.034, -0.071, 0.012]] };
+/** The same, with the index finger on the trigger. */
+export const TRIGGER: Pose = { fingers: [[28, 44, 30], ...WRAP.fingers.slice(1)], thumb: [[-0.018, -0.004, 0.068], [-0.046, -0.02, 0.04], [-0.052, -0.044, 0.018], [-0.044, -0.056, -0.008]] };
+/** An open hand that carries something from below. */
+export const CUP: Pose = { fingers: [[30, 38, 24], [32, 40, 26], [34, 40, 26], [36, 40, 26]], thumb: [[-0.018, -0.004, 0.068], [-0.05, -0.016, 0.044], [-0.066, -0.036, 0.022], [-0.07, -0.056, 0.002]] };
 
 const KNUCKLES: P[] = [[-0.036, 0.004, 0.002], [-0.012, 0.008, -0.004], [0.012, 0.006, 0.001], [0.034, 0, 0.012]];
 const LENGTHS: P[] = [[0.043, 0.027, 0.021], [0.048, 0.031, 0.022], [0.044, 0.029, 0.022], [0.034, 0.022, 0.02]];
@@ -46,7 +51,7 @@ export function handShape(pose: Pose) {
     }
     return all;
   };
-  return skin(field, [-0.085, -0.095, -0.15], [0.065, 0.04, 0.115], 0.0029);
+  return skin(field, [-0.09, -0.1, -0.15], [0.065, 0.04, 0.115], 0.0029);
 }
 
 /** Covers a shape with triangles: one point in every small cube that the surface crosses. */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CELLS, HELPERS, LEVELS, Side, TOOLS, TOTAL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
+import { BOOST, CELLS, cookiePrize, HELPERS, LEVELS, Side, TOOLS, TOTAL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
 import { MILESTONES } from "./voice";
 import { sliceAt } from "./wheel";
 
@@ -40,8 +40,9 @@ function play() {
       gain += layersFor(torn, weak) + (torn / (CELLS * CELLS * 0.72)) * sideBonus(weak);
     });
     left -= gain;
-    const purse = cash + gain * 1.2;
-    cash += gain * 1.2;
+    // Special paper pays more, and catching half of the golden cookies means x3 money for about 4% of the time.
+    const purse = cash + gain * 1.25;
+    cash += gain * 1.25;
     const next = HELPERS.findIndex((h, k) => hired[k] < h.max && cash >= hirePrice(h, hired[k]));
     if (owned < TOOLS.length && cash >= TOOLS[owned].price) (cash -= TOOLS[owned++].price, bought.push(Math.round(time)), x = 0, y = 0.05);
     else if (next >= 0) cash -= hirePrice(HELPERS[next], hired[next]++);
@@ -65,4 +66,12 @@ test("lines come in the order the layers disappear", () => {
 });
 test("the wheel finds the slice you push toward", () => {
   expect([sliceAt(0, -90, 10), sliceAt(90, 0, 10), sliceAt(0, 90, 10), sliceAt(-20, -90, 10), sliceAt(3, 3, 10)]).toEqual([0, 3, 5, 0, -1]);
+});
+test("golden cookies always give something", () => {
+  expect(cookiePrize(0.1, true, 1).kind).toBe("gold");
+  expect(cookiePrize(0.6, true, 1).kind).toBe("rush");
+  // Nobody to speed up yet, and nothing left to buy.
+  expect(cookiePrize(0.6, false, 2)).toEqual({ kind: "luck", cash: 100 });
+  expect(cookiePrize(0.9, true, TOOLS.length)).toEqual({ kind: "luck", cash: 12_000 });
+  expect(BOOST).toBeGreaterThan(1);
 });

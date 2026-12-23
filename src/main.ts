@@ -6,10 +6,11 @@ import type { Paper } from "./papers";
 import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
 import { type Slice, Wheel } from "./wheel";
 import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
-import { BIG, DONE, HELPERS, LEVELS, TOOLS, TOTAL, WALL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
+import { BIG, BOOST, DONE, HELPERS, LEVELS, TOOLS, TOTAL, WALL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded, cookiePrize } from "./rules";
 import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
-import { firework, heldTools, reindeer, sleigh, thumbnails } from "./tools";
+import { firework, gallop, goldenCookie, heldTools, reindeer, sleigh, thumbnails } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
+import { Chill } from "./chill";
 import { FIRE_SPOT, Glow, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -225,7 +226,72 @@ grip.scale.setScalar(0.78);
 grip.add(...models);
 const named = (i: number, name: string) => models[i].children.filter((c) => c.name === name);
 const bare = models[0].children[0], poses = bare.children.filter((c) => c.name === "pose");
-const blades = named(1, "blade"), bar = named(2, "bar")[0];
+const blades = named(1, "blade"), bar = named(2, "bar")[0] as THREE.Mesh, chain = named(2, "chain")[0], fume = named(2, "smoke")[0] as THREE.InstancedMesh;
+const carrot = named(3, "carrot")[0], horns = named(3, "horns")[0], nose = named(3, "nose")[0] as THREE.Mesh, halo = named(3, "halo")[0] as THREE.Sprite;
+const nextRocket = named(4, "tip")[0], fuse = named(4, "spark")[0] as THREE.InstancedMesh, hot = named(4, "hot")[0], backfire = named(4, "smoke")[0] as THREE.InstancedMesh, clapper = named(5, "clapper")[0];
+const carrotAt = carrot.position.z, rocketAt = nextRocket.position.z, hornsAt = horns.position.clone(), FUSE = ["#ffffff", "#ffe58a", "#ffb02e", "#ff6a1e"].map((c) => new THREE.Color(c));
+const barAt = bar.position.y;
+let chainWay = 0, chainSpeed = 0, blastAge = 9, swayed = 0, swaySpeed = 0;
+/** Moves the small pieces of a tool: `spot` gives place and size of a piece, k runs from 0 (new) to 1 (gone). */
+const piece = new THREE.Object3D();
+function fly(m: THREE.InstancedMesh, rate: number, spot: (i: number, k: number, seed: number) => void) {
+  for (let i = 0; i < m.count; i++) {
+    const age = clock * rate + i / m.count, k = age % 1;
+    piece.rotation.set(0, 0, 0);
+    spot(i, k, Math.floor(age) * 7.31 + i * 2.4);
+    piece.updateMatrix();
+    m.setMatrixAt(i, piece.matrix);
+  }
+  m.instanceMatrix.needsUpdate = true;
+}
+/** Every tool lives: the chain runs, the nose glows, the fuse burns and the bell swings. */
+function liveTool(dt: number) {
+  const id = TOOLS[tool].id;
+  if (id === "saw") {
+    // It idles slowly and speeds up in the paper.
+    chainSpeed += ((pull ? 620 : 130) - chainSpeed) * Math.min(1, dt * 6);
+    chain.userData.run((chainWay += chainSpeed * dt));
+    bar.position.y = chain.position.y = barAt + Math.sin(clock * 120) * 0.003;
+    grip.position.x += Math.sin(clock * 90) * (pull ? 0.005 : 0.0014);
+    grip.position.y += Math.sin(clock * 73) * (pull ? 0.004 : 0.001);
+    grip.rotation.z = Math.sin(clock * 47) * (pull ? 0.012 : 0.003);
+    fly(fume, pull ? 2.2 : 0.9, (_, k, s) => { piece.position.set(Math.sin(s) * 0.03 - k * 0.05, k * 0.26, 0.02 + k * (0.1 + 0.05 * Math.cos(s * 3))); piece.scale.setScalar((0.01 + k * 0.045) * Math.min(1, (1 - k) * 3)); });
+  } else if (id === "deer") {
+    // The nose flares, the carrot jumps back and the antlers shake.
+    const glow = Math.max(kick, 0.12 + Math.sin(clock * 3) * 0.06);
+    (nose.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45 + glow * 4;
+    halo.material.opacity = glow;
+    halo.scale.setScalar(0.16 + glow * 0.5);
+    carrot.position.z = carrotAt + kick * kick * 0.13;
+    horns.rotation.z = Math.sin(clock * 46) * kick * 0.12;
+    horns.position.copy(hornsAt).y += kick * 0.012;
+    grip.rotation.x = kick * 0.3;
+  } else if (id === "rocket") {
+    blastAge += dt;
+    // The next rocket slides in from behind.
+    nextRocket.position.z = rocketAt + ease(clamp(wait / 0.26, 0, 1)) * 0.36;
+    fly(fuse, 2.6, (i, k, s) => {
+      const a = s * 5.1, up = Math.sin(s * 3.7), far = k * (0.1 + 0.09 * Math.abs(Math.sin(s * 9.3)));
+      piece.position.set(Math.cos(a) * far, up * far * 0.8 + far * 0.5 - k * k * 0.1, Math.sin(a) * far);
+      piece.lookAt(piece.position.clone().multiplyScalar(2));
+      const w = 0.0042 * (1 - k);
+      piece.scale.set(w, w, w * (1 + 4 * (1 - k)));
+      fuse.setColorAt(i, FUSE[Math.min(3, Math.floor(k * 4))]);
+    });
+    if (fuse.instanceColor) fuse.instanceColor.needsUpdate = true;
+    hot.scale.setScalar(rand(0.7, 1.3));
+    // Smoke shoots out of the back after a shot.
+    const old = blastAge * 1.8;
+    fly(backfire, 0, (i) => { const a = i * 2.4, k = clamp(old - (i % 4) * 0.05, 0, 1); piece.position.set(Math.cos(a) * 0.07 * (0.4 + k), Math.sin(a) * 0.07 * (0.4 + k) + k * 0.06, k * (0.16 + (i % 3) * 0.07)); piece.scale.setScalar(old < 1.2 ? 0.05 * Math.sin(k * Math.PI) : 0); });
+    grip.rotation.x = kick * 0.34;
+  } else if (id === "sleigh") {
+    // The bell swings on, and the clapper follows late.
+    swaySpeed += (-swayed * 190 - swaySpeed * 5) * dt;
+    swayed += swaySpeed * dt;
+    grip.rotation.set(swayed * 0.5, 0, swayed);
+    clapper.rotation.set(-swayed * 1.2, 0, -swayed * 1.9);
+  }
+}
 
 // ---------------------------------------------------------------- state
 type Phase = "play" | "last" | "open" | "star" | "lit" | "wrap" | "done";
@@ -238,6 +304,8 @@ const me = V(0, EYE, BIG / 2 + 7.4), push = V();
 const keys = new Set<string>();
 const pointer = new THREE.Vector2();
 let down = false, locked = false, turning = false;
+/** A short bonus from a golden cookie. */
+let boost: { kind: "gold" | "rush"; t: number } | null = null;
 let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
 let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
 let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
@@ -321,7 +389,7 @@ function letGo() {
 }
 function earn(layers: number, pays: number) {
   if (phase !== "play") return 0;
-  const n = Math.min(left - 1, layers), money = n * pays;
+  const n = Math.min(left - 1, layers), money = n * pays * (boost?.kind === "gold" ? BOOST : 1);
   left -= n;
   cash += money;
   let next: (typeof MILESTONES)[number] | undefined;
@@ -445,9 +513,11 @@ function fire() {
   wait = t.wait;
   idle = 0;
   kick = 1;
+  blastAge = 0;
+  swaySpeed = 9;
   if (!ripped) (ripped = true, hint());
   const kind = t.id as Shot["kind"], mesh = spare[kind].pop() ?? build[kind](), side = V(Math.cos(yaw), 0, -Math.sin(yaw)), ahead = V(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const from = kind === "rocket" ? grip.getWorldPosition(V()) : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(ahead, -1.5) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
+  const from = kind === "rocket" ? grip.localToWorld(V(-0.13, 0.25, -0.9)) : kind === "deer" ? me.clone().setY(0).addScaledVector(side, rand(2.6, 4) * (Math.random() < 0.5 ? -1 : 1)).addScaledVector(ahead, -1.5) : me.clone().addScaledVector(side, rand(-16, 16)).addScaledVector(ahead, -6).setY(24);
   mesh.position.copy(from);
   mesh.scale.setScalar(kind === "deer" ? 1.6 : kind === "sleigh" ? 1.5 : 1.3);
   scene.add(mesh);
@@ -486,10 +556,11 @@ function stepShots(dt: number) {
       if (b.kind === "deer") {
         p.lerpVectors(b.from, end.clone().addScaledVector(n, 0.8), t);
         p.y = Math.abs(Math.sin(t * 9)) * 0.35 * (1 - t) + Math.max(0, end.y - 1.4) * ease((t - 0.55) / 0.45);
-        b.mesh.children.forEach((l, k) => { if (l.name === "leg") l.rotation.x = Math.sin(b.t * 30 + (k > 2 ? 2.6 : 0)) * 0.8; });
+        gallop(b.mesh, b.t);
       } else p.lerpVectors(b.from, end, b.kind === "sleigh" ? t * t * 0.4 + t * 0.6 : t);
       const dir = p.clone().sub(was);
       if (dir.lengthSq() > 1e-6) (b.mesh.up.set(0, 1, 0), b.mesh.lookAt(p.clone().add(dir)));
+      if (b.kind === "sleigh") b.mesh.children.forEach((d) => { if (d.name === "deer") gallop(d, b.t + d.position.x); });
       if (b.kind !== "deer") sparks.add(p, V(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)), b.kind === "rocket" ? "#ffb45e" : FIRE[Math.floor(rand(0, 6))], rand(0.3, 0.7), 0.5);
       if (t >= 1) {
         b.hit = true;
@@ -679,7 +750,7 @@ function helpersWork(dt: number) {
   team.forEach((list, k) => list.forEach((e, i) => {
     // The first helpers start on the front, the next ones go around the present.
     const w = walls[k === 1 ? [0, 1, 0, 3][i] : k === 2 ? i * 2 : i % 4], t = { ...best, power: best.power * HELPERS[k].power }, n = normalOf(w), c = w.top.colors;
-    for (const [x0, y0, x1, y1, width] of e.step(dt, s * WALL, w.mesh, busy, clock)) {
+    for (const [x0, y0, x1, y1, width] of e.step(boost?.kind === "rush" ? dt * BOOST : dt, s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
       if (fresh) earn(layersFor(fresh, t), w.top.pays);
@@ -731,9 +802,71 @@ function load() {
     return true;
   } catch { return false; }
 }
+// ---------------------------------------------------------------- golden cookies
+// Like in Cookie Clicker: one appears near you, waits a few seconds, and gives a short bonus to whoever catches it.
+const cookie = goldenCookie();
+let cookieAge = -1, cookieIn = 45;
+cookie.visible = false;
+scene.add(cookie);
+function bake() {
+  const a = yaw + rand(-0.75, 0.75), far = rand(5, 7.5), s = size() / 2 + 1, at = V(me.x - Math.sin(a) * far, rand(1.7, 2.8), me.z - Math.cos(a) * far), flat = Math.hypot(at.x, at.z);
+  if (flat > YARD) (at.x *= YARD / flat, at.z *= YARD / flat);
+  // Never inside the present: then it floats close to you instead.
+  if (Math.abs(at.x - present.position.x) < s && Math.abs(at.z - present.position.z) < s) at.set(me.x - Math.sin(a) * 2.4, 2.1, me.z - Math.cos(a) * 2.4);
+  cookie.position.copy(at);
+  cookieAge = 0;
+  cookie.visible = true;
+  toast("A golden cookie!");
+  [1568, 2093, 2637].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 90));
+}
+const gone = () => { cookieAge = -1; cookieIn = rand(70, 120); cookie.visible = false; };
+/** True when this click caught the cookie. */
+function catchCookie() {
+  if (cookieAge < 0 || phase !== "play") return false;
+  aim();
+  if (ray.ray.distanceToPoint(cookie.position) > 0.85) return false;
+  eat();
+  return true;
+}
+function eat() {
+  const at = cookie.position.clone(), prize = cookiePrize(Math.random(), team.some((l) => l.length), owned);
+  gone();
+  for (let i = 0; i < 40; i++) sparks.add(at, V(rand(-5, 5), rand(-1, 6), rand(-5, 5)), "#ffd05a", rand(0.3, 0.6), rand(0.6, 1.4));
+  jingle();
+  if (prize.kind === "luck") (cash += prize.cash, float(`+$${prize.cash.toLocaleString("en-US")}`, "LUCKY COOKIE"));
+  else (boost = { kind: prize.kind, t: 20 }, float(`x${BOOST}`, prize.kind === "gold" ? "GOLDEN HOUR" : "SUGAR RUSH"));
+}
+let shownBoost = "", idleSeat = 0;
+function cookies(dt: number) {
+  if (boost && (boost.t -= dt) < 0) boost = null;
+  const text = boost && phase === "play" ? `${boost.kind === "gold" ? `x${BOOST} money` : `Helpers x${BOOST} faster`} ${Math.ceil(boost.t)}s` : "";
+  if (text !== shownBoost) $("#boost").textContent = shownBoost = text;
+  if (phase !== "play") { if (cookie.visible) gone(); return; }
+  if (cookieAge < 0) { if (ripped && !hop && !soon && (cookieIn -= dt) < 0) bake(); return; }
+  cookieAge += dt;
+  if (cookieAge > 13) return void gone();
+  if (!sitting && cookieAge > 0.6 && Math.hypot(me.x - cookie.position.x, me.z - cookie.position.z) < 1.2) return eat();
+  cookie.scale.setScalar(clamp(cookieAge * 3, 0, 1) * clamp((13 - cookieAge) / 2, 0, 1) * (1 + Math.sin(clock * 5) * 0.06));
+  cookie.lookAt(me.x, cookie.position.y, me.z);
+  cookie.rotateY(Math.sin(clock * 2) * 0.5);
+  cookie.position.y += Math.cos(clock * 2.4) * dt * 0.3;
+  if (Math.random() < dt * 14) sparks.add(cookie.position.clone().add(V(rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5))), V(0, rand(0.2, 0.9), 0), "#ffd05a", rand(0.12, 0.3), 0.8);
+}
+
 // ---------------------------------------------------------------- the chair by the fire
 const CHAIR = 250;
 let chair = false, sitting = false;
+const chill = new Chill(camera, (f) => tone(f, f, 0.14, 0.025, "triangle"));
+/** Marshmallows pay a little, the best ones the most. */
+function taste(how: "raw" | "soft" | "perfect" | "burnt") {
+  const money = Math.max(1, Math.round((TOOLS[owned]?.price ?? 120_000) * { raw: 0, soft: 0.002, perfect: 0.008, burnt: 0 }[how]));
+  for (let i = 0; i < 5; i++) setTimeout(() => puff(rand(900, 1700), 0.05, 0.14), i * 110);
+  if (how === "raw") return float("Still cold");
+  if (how === "burnt") return (puff(300, 0.5, 0.2, 90), float("Charcoal", "BURNT"));
+  cash += money;
+  float(`+$${money}`, how === "perfect" ? "PERFECT MARSHMALLOW" : "NICE AND WARM");
+  if (how === "perfect") jingle();
+}
 const nearChair = () => phase === "play" && !sitting && Math.hypot(me.x - SEAT.x, me.z - SEAT.z) < 3.4;
 function sit() {
   if (sitting) return stand();
@@ -750,10 +883,12 @@ function sit() {
   pitch = 0.02;
   push.set(0, 0, 0);
   puff(500, 0.3, 0.2, 200);
+  chill.sit(true);
   document.body.classList.add("chill");
 }
 function stand() {
   sitting = false;
+  chill.sit(false);
   // You get up on the open side, between the chair and the present.
   me.set(SEAT.x + Math.cos(SEAT_YAW) * 1.3, EYE, SEAT.z - Math.sin(SEAT_YAW) * 1.3);
   document.body.classList.remove("chill");
@@ -794,7 +929,7 @@ function screen(dt: number) {
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
   const buy = cash >= (TOOLS[owned]?.price ?? Infinity) ? [String(owned + 1), `Buy ${TOOLS[owned].name}`] : next >= 0 ? ["Q", `Hire: ${HELPERS[next].name}`] : canUp ? ["E", `Stronger ${TOOLS[tool].name}`] : null;
-  const tip = sitting && !wheel.open ? "" : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
+  const tip = sitting && !wheel.open ? (idleSeat > 9 ? "" : "Hold the mouse to roast <kbd>Q</kbd>Phone <kbd>Scroll</kbd>Next video <kbd>W</kbd>Stand up") : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
   const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
@@ -861,6 +996,10 @@ function step(dt: number) {
     if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
     rip(dt);
     helpersWork(dt);
+    cookies(dt);
+    idleSeat = sitting ? idleSeat + dt : 0;
+    const eaten = chill.step(dt, clock, sitting && down);
+    if (eaten) taste(eaten);
     ending(dt);
     talk(dt);
     idle += dt;
@@ -914,9 +1053,8 @@ function step(dt: number) {
   const reach = pull ? 0.12 : 0;
   kick = Math.max(0, kick - dt * 5);
   grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
-  grip.rotation.x = kick * 0.25;
-  if (tool === 2) (grip.position.x += Math.sin(clock * 90) * (pull ? 0.005 : 0.0012), bar.position.y = Math.sin(clock * 120) * 0.004);
-  if (tool === 5) grip.rotation.z = Math.sin(clock * 40) * kick * 0.5;
+  grip.rotation.set(kick * 0.25, 0, 0);
+  liveTool(dt);
   if (tool === 0) {
     // Relaxed when resting, two fingers on the paper while pulling.
     poses[0].visible = !pull;
@@ -956,7 +1094,7 @@ const lock = () => { try { (canvas.requestPointerLock() as Promise<void> | undef
 const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
-window.addEventListener("wheel", (e) => { if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
+window.addEventListener("wheel", (e) => { if (sitting) return chill.next(e.deltaY > 0 ? 1 : -1); if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; if (!locked) (down = false, letGo()); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
@@ -965,9 +1103,10 @@ canvas.addEventListener("pointerdown", (e) => {
   if (wheel.open) return wheel.close(true);
   if (!locked) point(e);
   if (!locked && !touch) lock();
+  if (catchCookie()) return;
   down = true;
   // Without a locked mouse, dragging anything but the present turns the view.
-  turning = !locked && phase !== "wrap" && !look();
+  turning = !locked && phase !== "wrap" && !sitting && !look();
   if (!turning && !sitting && !TOOLS[tool].wait) grab();
 });
 window.addEventListener("pointermove", (e) => {
@@ -988,7 +1127,7 @@ window.addEventListener("keydown", (e) => {
   if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
   if (live && e.code === "KeyF") sit();
   if (live && e.code === "KeyE") upgrade();
-  if (live && e.code === "KeyQ") hire();
+  if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; else hire(); }
   if (e.code === "KeyM") quiet();
 });
 window.addEventListener("keyup", (e) => { keys.delete(e.code); if (e.code === "Tab") wheel.close(true); });
@@ -1051,6 +1190,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   look: (y: number, p: number) => ((yaw = y), (pitch = p)),
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
+  bake,
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */

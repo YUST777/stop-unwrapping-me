@@ -191,34 +191,46 @@ export class SnowWorker {
 }
 const POLAR = "#f4e9da", CLAW = "#3a2a26";
 const bearBody = () => once("bear", () => {
-  const fur = rgb(POLAR), light = rgb("#fff8ee"), pink = rgb("#eec0a8");
+  const fur = rgb(POLAR), light = rgb("#fff8ee");
   return skin((p) => {
     let d = melt(egg(p, [0, 1.02, 0], [0.88, 0.92, 0.78]), egg(p, [0, 1.7, -0.02], [0.72, 0.62, 0.6]), 0.35);
     d = melt(d, egg(p, [0, 0.78, -0.86], [0.19, 0.19, 0.19]), 0.08);
+    return melt(d, egg(p, [0, 2.2, 0], [0.4, 0.3, 0.4]), 0.15) + FUZZ(p);
+  }, [-1.05, 0.05, -1.15], [1.05, 2.65, 0.95], 0.055, (p) => mix(mix(fur, [fur[0] * 0.7, fur[1] * 0.6, fur[2] * 0.52], 0.75 - p[1] * 0.75), light, 1.25 - Math.hypot(p[0] / 0.6, (p[1] - 1.1) / 0.75) - (p[2] < 0.3 ? 2 : 0))).toNonIndexed();
+});
+const FUZZ = (p: P) => Math.sin(p[0] * 21 + p[1] * 9) * Math.sin(p[1] * 25) * Math.sin(p[2] * 23 + p[0] * 7) * 0.003;
+const bearHead = () => once("bearHead", () => {
+  const fur = rgb(POLAR), light = rgb("#fff8ee"), pink = rgb("#eec0a8");
+  return skin((p) => {
     let h = melt(egg(p, [0, 2.7, 0], [0.66, 0.54, 0.56]), egg(p, [0, 2.46, 0.36], [0.4, 0.27, 0.32]), 0.16);
     for (const s of [-1, 1]) h = melt(h, Math.max(egg(p, [s * 0.5, 3.1, -0.02], [0.22, 0.22, 0.14]), -egg(p, [s * 0.5, 3.1, 0.14], [0.14, 0.14, 0.1])), 0.07);
-    return melt(d, h, 0.15) + Math.sin(p[0] * 21 + p[1] * 9) * Math.sin(p[1] * 25) * Math.sin(p[2] * 23 + p[0] * 7) * 0.003;
-  }, [-1.05, 0.05, -1.15], [1.05, 3.4, 0.95], 0.055, (p) => {
-    let c = mix(mix(fur, [fur[0] * 0.7, fur[1] * 0.6, fur[2] * 0.52], 0.75 - p[1] * 0.75), light, 1.25 - Math.hypot(p[0] / 0.6, (p[1] - 1.1) / 0.75) - (p[2] < 0.3 ? 2 : 0));
+    return h + FUZZ(p);
+  }, [-0.85, 2.05, -0.7], [0.85, 3.45, 0.85], 0.055, (p) => {
+    let c = fur;
     if (p[2] > 0 && p[1] > 2.9) c = mix(c, pink, 1.3 - Math.hypot(Math.abs(p[0]) - 0.5, p[1] - 3.1) / 0.12);
     return mix(c, light, 1.2 - Math.hypot(p[0] / 0.36, (p[1] - 2.45) / 0.24) - (p[2] < 0.4 ? 2 : 0));
   }).toNonIndexed();
 });
-const bearArm = () => once("bearArm", () => skin((p) => blend(p, bones([0, 0.02, 0, 0.25], [0, -0.45, 0.02, 0.24], [0, -0.82, 0.06, 0.25]), 0.1), [-0.36, -1.16, -0.32], [0.36, 0.36, 0.4], 0.05));
+const bearArm = () => once("bearArm", () => skin((p) => blend(p, bones([0, 0.02, 0, 0.26], [0, -0.45, 0.02, 0.235]), 0.1), [-0.36, -0.78, -0.32], [0.36, 0.36, 0.4], 0.05));
+/** From the elbow down. */
+const bearPaw = () => once("bearPaw", () => skin((p) => blend(p, bones([0, 0, 0, 0.235], [0, -0.37, 0.04, 0.26]), 0.1), [-0.36, -0.75, -0.32], [0.36, 0.32, 0.4], 0.05));
 const bearLeg = () => once("bearLeg", () => skin((p) => Math.max(-0.42 - p[1], melt(egg(p, [0, 0.02, 0], [0.37, 0.46, 0.38]), egg(p, [0, -0.28, 0.2], [0.33, 0.2, 0.42]), 0.12)), [-0.45, -0.47, -0.45], [0.45, 0.55, 0.7], 0.05));
 /** Built after its character sheet. It looks toward +z. */
 export function polarBear() {
-  const g = new THREE.Group();
-  g.add(limb("body", 0, 0, 0, join(
-    bearBody(), part(ball, "#2b1d1c", [0, 2.56, 0.67], [0.135, 0.095, 0.07], [-0.2, 0, 0], 0.1), part(ball, "#ffffff", [-0.03, 2.605, 0.72], [0.03, 0.015, 0.01], [0, 0, 0], 0), part(soft(0.022, 0.1, 0.02, 0.008), "#4a2f2a", [0, 2.44, 0.675], 1, [0.12, 0, 0]),
+  const g = new THREE.Group(), HIP = 0.7, NECK = 2.2;
+  // Head and arms hang on the body, so they follow when it leans and turns.
+  const body = limb("body", 0, HIP, 0, join(bearBody(), scarf(1.87, 0.62, 0.15, 1.0)).translate(0, -HIP, 0));
+  const head = limb("head", 0, NECK - HIP, 0, join(bearHead(), part(ball, "#2b1d1c", [0, 2.56, 0.67], [0.135, 0.095, 0.07], [-0.2, 0, 0], 0.1), part(ball, "#ffffff", [-0.03, 2.605, 0.72], [0.03, 0.015, 0.01], [0, 0, 0], 0), part(soft(0.022, 0.1, 0.02, 0.008), "#4a2f2a", [0, 2.44, 0.675], 1, [0.12, 0, 0]),
     ...[-1, 1].flatMap((s) => [
       part(ball, "#fffdf8", [s * 0.235, 2.75, 0.475], [0.118, 0.135, 0.07], [0, s * 0.35, 0], 0), part(ball, "#3d2418", [s * 0.225, 2.745, 0.515], [0.088, 0.106, 0.052], [0, s * 0.32, 0], 0), part(ball, "#120a0a", [s * 0.222, 2.745, 0.53], [0.062, 0.078, 0.046], [0, s * 0.32, 0], 0), part(ball, "#ffffff", [s * 0.222 - 0.034, 2.79, 0.572], [0.026, 0.031, 0.014], [0, 0, 0], 0),
       part(new THREE.TorusGeometry(0.13, 0.021, 7, 16, 1.5), "#5a4034", [s * 0.25, 2.83, 0.475], 1, [-0.12, s * 0.42, 0.82], 0), part(new THREE.TorusGeometry(0.085, 0.013, 6, 14, 2), "#4a2f2a", [s * 0.083, 2.435, 0.665], 1, [0.1, s * 0.2, Math.PI + 0.57], 0),
-    ]),
-    scarf(1.87, 0.62, 0.15, 1.0),
-  )));
+    ])).translate(0, -NECK, 0));
+  g.add(body);
+  body.add(head);
   for (const s of [-1, 1]) {
-    g.add(limb("arm", s * 0.68, 1.82, 0.04, join(part(bearArm(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.15), ...[-1.5, -0.5, 0.5, 1.5].map((k) => part(cone, CLAW, [k * 0.095, -1.05, 0.17 - Math.abs(k) * 0.03], [0.04, 0.2, 0.04], [Math.PI - 0.25, 0, 0])))));
+    const arm = limb("arm", s * 0.68, 1.82 - HIP, 0.04, part(bearArm(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.1));
+    arm.add(limb("elbow", 0, -0.45, 0.02, join(part(bearPaw(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.12), ...[-1.5, -0.5, 0.5, 1.5].map((k) => part(cone, CLAW, [k * 0.095, -0.6, 0.15 - Math.abs(k) * 0.03], [0.04, 0.2, 0.04], [Math.PI - 0.25, 0, 0])))));
+    body.add(arm);
     g.add(limb("leg", s * 0.44, 0.42, 0.05, join(part(bearLeg(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.3), ...[-1.5, -0.5, 0.5, 1.5].map((k) => part(ball, CLAW, [k * 0.13, -0.34, 0.6 - Math.abs(k) * 0.05], [0.04, 0.045, 0.075])))));
   }
   return g;
@@ -238,14 +250,24 @@ export class BearWorker {
     const t = this.time / turn, now = Math.min(1, Math.max(0, (t - 0.62) / 0.16)), spot = wall.localToWorld(new THREE.Vector3(this.x - 0.5, -0.5, 0)).addScaledVector(away, busy ? 1.5 * scale : 3.4);
     spot.y = 0;
     const gap = spot.sub(m.position), walk = gap.length() > 0.25;
-    m.position.addScaledVector(gap, Math.min(1, dt * 3.2)).setY(0);
-    m.rotation.set(0, Math.atan2(-away.x, -away.z), walk ? Math.sin(clock * 9) * 0.07 : 0);
+    m.position.addScaledVector(gap, Math.min(1, dt * 3.2));
     m.scale.setScalar(scale);
-    const [, armA, legA, armB, legB] = m.children, hit = this.way > 0 ? armA : armB, rest = this.way > 0 ? armB : armA;
-    hit.rotation.set(t > 0.4 && t < 0.62 ? -2.9 : t < 0.8 && t >= 0.62 ? -2.9 + now * 2.2 : -0.15, 0, t > 0.4 && t < 0.8 ? this.way * (now - 0.5) * 0.9 : 0);
-    rest.rotation.set(busy ? -0.35 + (walk ? Math.sin(clock * 9) * 0.4 : 0) : -2.6 + Math.sin(clock * 7) * 0.3, 0, 0);
-    legA.rotation.x = walk ? Math.sin(clock * 9) * 0.5 : 0;
-    legB.rotation.x = -legA.rotation.x;
+    const [body, legA, legB] = m.children as THREE.Object3D[], [head, armA, armB] = body.children, step = Math.sin(clock * 8), ease = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const hit = this.way > 0 ? armA : armB, rest = this.way > 0 ? armB : armA, mixed = (a: number, b: number, k: number) => a + (b - a) * k;
+    // It lifts one paw and leans back, hits with the whole body, then stands up again.
+    const wind = busy ? ease(0.34, 0.6) : 0, back = ease(0.82, 1), pose = (idle: number, up: number, down: number) => mixed(mixed(mixed(idle, up, wind), down, now), idle, back);
+    m.position.y = (walk ? Math.abs(step) * 0.1 : 0) * scale + Math.sin(now * Math.PI) * 0.22 * scale;
+    m.rotation.set(0, Math.atan2(-away.x, -away.z), 0);
+    const cheer = busy ? 0 : 1, breath = Math.sin(clock * 2.2);
+    body.rotation.set(pose(0.05 + breath * 0.02, -0.2, 0.34), this.way * pose(0, -0.5, 0.55), walk ? step * 0.11 : cheer * Math.sin(clock * 6) * 0.1);
+    body.scale.set(1, 1 + breath * 0.012, 1);
+    head.rotation.set(pose(walk ? 0.08 : breath * 0.05, -0.28, 0.22), this.way * pose(Math.sin(clock * 0.9) * 0.3, 0.35, -0.4), walk ? -step * 0.09 : Math.sin(clock * 1.3) * 0.06);
+    hit.rotation.set(cheer ? -2.6 + Math.sin(clock * 7) * 0.35 : pose(-0.2 + (walk ? step * 0.6 : 0), -2.95, -0.75), 0, cheer ? 0 : this.way * pose(-0.12, -0.45, 0.5));
+    hit.children[0].rotation.x = cheer ? -0.5 + Math.sin(clock * 7 + 1) * 0.4 : pose(-0.45, -1.25, -0.1);
+    rest.rotation.set(cheer ? -2.6 + Math.sin(clock * 7 + 2) * 0.35 : pose(-0.2 - (walk ? step * 0.6 : 0), -0.7, 0.45), 0, cheer ? 0 : this.way * 0.14);
+    rest.children[0].rotation.x = cheer ? -0.5 + Math.sin(clock * 7 + 3) * 0.4 : pose(-0.55, -1.1, -0.5);
+    legA.rotation.x = walk ? step * 0.7 : pose(0, -0.12, 0.2);
+    legB.rotation.x = walk ? -step * 0.7 : pose(0, 0.16, -0.2);
     if (now <= before) return [];
     // From high on one side to low on the other.
     const reach = Math.min(0.45, 4.6 / size), top = Math.min(0.92, 6.6 / size), at = (k: number, lane: number): [number, number] => [this.x + this.way * (k - 0.5) * reach + lane * 0.09, top - k * reach * 1.1 + lane * 0.05];

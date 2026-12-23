@@ -17,4 +17,4 @@ bun run dev
 
 ## Controls
 
-Drag to rip, WASD to walk, hold Tab or the right mouse button for the wheel, 1 to 6 for tools, E to upgrade, F to sit by the fire, Q to buy the next thing, M to mute.
+Drag to rip, WASD to walk, hold Tab or the right mouse button for the wheel, 1 to 6 for tools, E to upgrade, F to sit by the fire (hold the mouse to roast, Q for the phone, scroll for the next video), Q to buy the next thing, M to mute.

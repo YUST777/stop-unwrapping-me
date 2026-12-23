@@ -61,3 +61,9 @@ export class Side {
   get part() { return this.torn / (CELLS * CELLS * DONE); }
   reset() { this.cells.fill(0); this.torn = 0; }
 }
+
+/** Golden cookies: more money, faster helpers, or a small gift. */
+export const BOOST = 3;
+export type Prize = { kind: "gold" | "rush" } | { kind: "luck"; cash: number };
+export const cookiePrize = (roll: number, helpers: boolean, owned: number): Prize =>
+  roll < 0.4 ? { kind: "gold" } : roll < 0.7 && helpers ? { kind: "rush" } : { kind: "luck", cash: Math.round(((TOOLS[owned]?.price ?? 120_000) * 0.1) / 10) * 10 };
