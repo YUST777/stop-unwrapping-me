@@ -1,0 +1,7 @@
+{
+  // The public website. /room goes to the room server, which has no address of its own.
+  "name": "stop-unwrapping-me",
+  "pages_build_output_dir": "../dist",
+  "compatibility_date": "2026-10-01",
+  "services": [{ "binding": "ROOMS", "service": "stop-unwrapping-me-rooms" }]
+}

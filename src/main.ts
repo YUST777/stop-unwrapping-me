@@ -1401,7 +1401,7 @@ function playTogether(dt: number) {
     } catch { say("The room server did not answer. Try again in a moment."); }
   };
   $<HTMLFormElement>("#joinroom").onsubmit = (e) => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (/^[A-HJ-NP-Z2-9]{6}$/.test(c)) visit(c); else say("A code has 6 letters and numbers."); };
-  $("#copyroom").onclick = async () => { try { await navigator.clipboard.writeText(location.href); say("Copied. Send it to your friends."); } catch { say(`Tell your friends the code ${room.code}.`); } };
+  $("#copyroom").onclick = async () => { try { await navigator.clipboard.writeText(/^(localhost|127\.)/.test(location.hostname) ? `${SERVER}/?room=${room.code}` : location.href); say("Copied. Send it to your friends."); } catch { say(`Tell your friends the code ${room.code}.`); } };
   $("#leaveroom").onclick = () => visit("");
   let invite = !!room.problem;
   try { invite ||= !!sessionStorage.getItem("invite"); sessionStorage.removeItem("invite"); } catch { /* Then it opens closed. */ }

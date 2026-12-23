@@ -1,6 +1,8 @@
 {
   "name": "stop-unwrapping-me-rooms",
   "main": "rooms.js",
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-10-01",
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
