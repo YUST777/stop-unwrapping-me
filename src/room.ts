@@ -1,5 +1,5 @@
 /** Playing together: every player has their own tools and money, and all rip the same million layers. */
-export type Cut = [wall: number, x0: number, y0: number, x1: number, y1: number, width: number];
+export type Cut = [wall: number, x0: number, y0: number, x1: number, y1: number, width: number, /** A thrown tool leaves its own shape: its place in TOOLS. Then x1 is how far it is turned. */ shape?: number];
 /** Which tool flew at which side and where. Side 4 is the boss. */
 export type Shot = [tool: number, wall: number, x: number, y: number];
 /** The fight: 0 waiting, 1 he is here, 2 beaten, 3 he got away. Then which boss, his life, his full life, the seconds left and his place next to the present. */
@@ -94,7 +94,7 @@ export class Link {
     const key = `${at.x.toFixed(1)} ${at.z.toFixed(1)} ${at.yaw.toFixed(1)} ${at.hold} ${at.tool} ${at.lv} ${at.owned}`;
     if (key === this.sent && !this.owe && !this.cuts.length && !this.done && !this.shots.length && !this.hit && !boss?.[0] && now - this.sentAt < 2000) return;
     const round = (n: number) => Math.round(n * 1000) / 1000;
-    this.ws.send(JSON.stringify({ x: round(at.x), z: round(at.z), yaw: round(at.yaw), hold: at.hold, n: this.owe || undefined, cuts: this.cuts.length ? this.cuts.slice(-12).map((c) => c.map(round)) : undefined, done: this.done || undefined, tool: at.tool, lv: at.lv, owned: at.owned, shots: this.shots.length ? this.shots.slice(-8).map((s) => s.map(round)) : undefined, hit: this.hit ? round(this.hit) : undefined, boss: boss?.map(round) }));
+    this.ws.send(JSON.stringify({ x: round(at.x), z: round(at.z), yaw: round(at.yaw), hold: at.hold, n: this.owe || undefined, cuts: this.cuts.length ? this.cuts.slice(-12).map((c) => c.map((n) => round(n ?? 0))) : undefined, done: this.done || undefined, tool: at.tool, lv: at.lv, owned: at.owned, shots: this.shots.length ? this.shots.slice(-8).map((s) => s.map(round)) : undefined, hit: this.hit ? round(this.hit) : undefined, boss: boss?.map(round) }));
     this.sent = key;
     this.sentAt = now;
     this.owe = 0;

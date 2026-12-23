@@ -1,10 +1,11 @@
 import { animate, stagger } from "motion";
-import { type Item, SECTIONS, dollars } from "./shop";
+import { click } from "./sfx";
+import { type Item, SECTIONS, bulk, dollars } from "./shop";
 
 const spring = ({ type: "spring", stiffness: 420, damping: 38 } as const);
 const pop = ({ type: "spring", stiffness: 600, damping: 16 } as const);
 /** Every tab has a fixed number of places, so nothing moves and nothing scrolls. */
-const PLACES = [10, 15, 6, 10], TABS = [1, 2, 3, 0], TAB_ART = ["present", "saw", "elf", "cocoa"];
+const PLACES = [10, 15, 13, 10], AMOUNTS = [1, 10, 100, 1000], TABS = [1, 2, 3, 0], TAB_ART = ["present", "saw", "elf", "cocoa"];
 export type Advice = { it: Item; /** Seconds until you can pay for it. Zero means now. */ wait: number } | undefined;
 const put = (e: Element, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
@@ -19,18 +20,28 @@ export class Panel {
   private best: HTMLButtonElement;
   private grid: HTMLElement;
   private holding = 0;
-  constructor(private dock: HTMLElement, private art: Record<string, string>, private buy: (id: string) => boolean, toggle: () => void) {
+  /** How many you buy with one press, or as many as you can pay for. */
+  many = 1;
+  constructor(private dock: HTMLElement, private art: Record<string, string>, private buy: (id: string, many: number) => boolean, toggle: () => void) {
     const box = dock.querySelector<HTMLElement>("#panel")!;
     box.innerHTML = `<header><h2>Shop</h2><p><b></b><span></span></p><button data-close aria-label="Close the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg></button></header>
       <button id="best"><img alt=""><span><small></small><b></b><em></em></span><strong></strong><kbd>E</kbd></button>
       <nav role="tablist">${TABS.map((k) => `<button role="tab" data-tab="${k}"><img src="${art[TAB_ART[k]]}" alt=""><b>${SECTIONS[k]}</b><i></i></button>`).join("")}</nav>
+      <div id="many" role="group" aria-label="How many to buy at once">${AMOUNTS.map((n) => `<button data-many="${n}" aria-pressed="${n === 1}">x${n === 1000 ? "1K" : n}</button>`).join("")}</div>
       <div id="cards" role="tabpanel">${"<button><img alt=\"\"><i></i><span><b></b><em></em></span><strong></strong></button>".repeat(15)}</div>`;
     this.best = box.querySelector("#best")!;
     this.grid = box.querySelector("#cards")!;
     this.cards = [...this.grid.querySelectorAll("button")];
     dock.querySelector<HTMLElement>("#shop")!.onclick = toggle;
     box.querySelector<HTMLElement>("[data-close]")!.onclick = toggle;
-    box.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => (b.onclick = () => { this.picked = true; this.show(Number(b.dataset.tab)); }));
+    box.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => (b.onclick = () => { click(); this.picked = true; this.show(Number(b.dataset.tab)); }));
+    box.querySelectorAll<HTMLElement>("[data-many]").forEach((b) => (b.onclick = () => {
+      this.many = Number(b.dataset.many);
+      click();
+      box.querySelectorAll("[data-many]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+      animate(b, { scale: [1.18, 1] }, pop);
+      this.draw();
+    }));
     // One press buys one. Holding goes on buying.
     const stop = () => clearTimeout(this.holding);
     box.addEventListener("pointerdown", (e) => {
@@ -49,7 +60,7 @@ export class Panel {
     });
   }
   private order(id: string, b: HTMLElement) {
-    const done = this.buy(id), img = b.querySelector("img")!;
+    const done = this.buy(id, b === this.best ? 1 : this.many), img = b.querySelector("img")!;
     if (done) animate(img, { scale: [1.35, 1], rotate: [-9, 0] }, pop);
     else animate(b, { x: [0, -5, 5, -3, 0] }, { duration: 0.25 });
     return done;
@@ -101,7 +112,8 @@ export class Panel {
   }
   private cash = 0;
   private perSecond = 0;
-  private fill(b: HTMLButtonElement, it: Item) {
+  private fill(b: HTMLButtonElement, one: Item) {
+    const lot = b === this.best || one.locked || !one.next ? { n: 1, price: one.price } : bulk(one, this.many, this.cash), it = { ...one, price: lot.price };
     const can = !it.locked && this.cash >= it.price, img = b.querySelector("img")!;
     b.dataset.id = it.id;
     b.className = it.locked ? "locked" : can ? "can" : "";
@@ -109,7 +121,7 @@ export class Panel {
     if (img.getAttribute("src") !== this.art[it.art]) img.src = this.art[it.art];
     put(b.querySelector("span b")!, it.name);
     put(b.querySelector("em")!, it.about);
-    put(b.querySelector("strong")!, it.locked ? "" : dollars(it.price));
+    put(b.querySelector("strong")!, it.locked ? "" : `${lot.n > 1 ? `x${lot.n}: ` : ""}${dollars(it.price)}`);
     b.style.setProperty("--full", String(it.locked ? 0 : Math.min(1, Math.floor((this.cash / it.price) * 100) / 100)));
   }
   private draw() {
@@ -128,6 +140,7 @@ export class Panel {
     });
     const mine = this.items.filter((it) => it.in === this.tab), at = (i: number) => (this.tab ? mine.find((it) => it.place === i) : mine[i]);
     this.grid.dataset.tab = String(this.tab);
+    box.querySelector<HTMLElement>("#many")!.style.visibility = this.tab ? "" : "hidden";
     this.cards.forEach((c, i) => {
       const it = at(i), was = c.dataset.id;
       c.hidden = i >= PLACES[this.tab] || (!it && !this.tab);

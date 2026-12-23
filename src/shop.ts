@@ -54,7 +54,7 @@ export const perSecond = (m: Mine) => STANDS.reduce((n, _, i) => n + standEarns(
 
 export const SECTIONS = ["Upgrades", "Tools", "Helpers", "Garden"] as const;
 /** One row in the shop. A locked row shows only that there is more to come. */
-export type Item = { id: string; in: number; name: string; about: string; price: number; art: string; level?: number; locked?: boolean; /** Its fixed place in the tab. */ place?: number };
+export type Item = { id: string; in: number; name: string; about: string; price: number; art: string; level?: number; locked?: boolean; /** The price of the one after `k` more, for things you can buy many of at once. */ next?: (k: number) => number; /** Its fixed place in the tab. */ place?: number };
 const standPrice = (i: number, n: number) => Math.round(STANDS[i].price * 1.2 ** n);
 const trainPrice = (k: number, n: number) => nice(HELPERS[k].price * 8 * 1.42 ** n);
 /** Everybody has their own money and tools. What a friend already owns is cheaper, so you catch up. */
@@ -68,19 +68,26 @@ export function stock(m: Mine): Item[] {
   list.push(...UPS.filter((u) => !m.ups.has(u.id) && u.open(m)).map(({ id, name, about, price, art }) => ({ id, in: 0, name, about, price, art })).sort((a, b) => a.price - b.price));
   const next = TOOLS[m.owned];
   if (next) list.push({ id: `tool${m.owned}`, in: 1, name: next.name, about: m.owned < (m.friend ?? 0) ? "Half price: a friend has it" : "New tool, x3", price: toolPrice(m, m.owned), art: next.id, place: m.owned });
-  for (let i = m.owned - 1; i >= 0; i--) list.push({ id: `tool${i}`, in: 1, name: TOOLS[i].name, about: sharper(i, m.levels[i]), place: i, price: levelPrice(i, m.levels[i]), art: TOOLS[i].id, level: m.levels[i] });
+  for (let i = m.owned - 1; i >= 0; i--) list.push({ id: `tool${i}`, in: 1, name: TOOLS[i].name, about: sharper(i, m.levels[i]), place: i, price: levelPrice(i, m.levels[i]), next: (k) => levelPrice(i, m.levels[i] + k), art: TOOLS[i].id, level: m.levels[i] });
   if (TOOLS[m.owned + 1]) list.push({ id: "tool?", in: 1, name: "???", about: "Later", place: m.owned + 1, price: toolPrice(m, m.owned + 1), art: TOOLS[m.owned + 1].id, locked: true });
   HELPERS.forEach((h, k) => {
-    if (m.team[k] === h.max) list.push({ id: `full${k}`, in: 2, name: `${h.name} team`, about: "Complete", price: 0, art: h.id, level: h.max, locked: true, place: k * 2 });
-    if (k && !m.team[k - 1]) { if (k === 1 || m.team[k - 2]) list.push({ id: `hire${k}?`, in: 2, name: "???", about: "Later", place: k * 2, price: h.price, art: h.id, locked: true }); return; }
-    if (m.team[k] < h.max) list.push({ id: `hire${k}`, in: 2, name: `${m.team[k] ? "One more" : "Hire"} ${h.name.toLowerCase()}`, about: "Rips for you", place: k * 2, price: hirePrice(h, m.team[k]), art: h.id, level: m.team[k] });
-    if (m.team[k]) list.push({ id: `train${k}`, in: 2, name: `${h.name} school`, about: better(m.train[k], 0.025, 1.2), place: k * 2 + 1, price: trainPrice(k, m.train[k]), art: h.id, level: m.train[k] });
+    // One card for each helper: first you fill the team, then the team goes to school.
+    const team = m.team[k], lead = Math.max(-1, m.team.findLastIndex((n) => n > 0));
+    if (!team && k > lead + 1) { if (k === lead + 2) list.push({ id: `hire${k}?`, in: 2, name: "???", about: "Later", place: k, price: h.price, art: h.id, locked: true }); }
+    else if (team < h.max) list.push({ id: `hire${k}`, in: 2, name: h.name, about: team ? `Hire ${team + 1} of ${h.max}` : h.about, place: k, price: hirePrice(h, team), next: (n) => (team + n < h.max ? hirePrice(h, team + n) : Infinity), art: h.id, level: team });
+    else list.push({ id: `train${k}`, in: 2, name: h.name, about: `School: ${better(m.train[k], 0.025, 1.2)}`, place: k, price: trainPrice(k, m.train[k]), next: (n) => trainPrice(k, m.train[k] + n), art: h.id, level: m.train[k] });
   });
   STANDS.forEach((s, i) => {
     if (i && !m.stands[i - 1]) { if (i === 1 || m.stands[i - 2]) list.push({ id: `stand${i}?`, in: 3, name: "???", about: "Later", place: i, price: s.price, art: s.id, locked: true }); return; }
-    list.push({ id: `stand${i}`, in: 3, name: s.name, about: `+${dollars(Math.max(1, standEarns({ ...m, stands: m.stands.map(() => 1) }, i)))}/s`, price: standPrice(i, m.stands[i]), place: i, art: s.id, level: m.stands[i] });
+    list.push({ id: `stand${i}`, in: 3, name: s.name, about: `+${dollars(Math.max(1, standEarns({ ...m, stands: m.stands.map(() => 1) }, i)))}/s`, price: standPrice(i, m.stands[i]), next: (k) => standPrice(i, m.stands[i] + k), place: i, art: s.id, level: m.stands[i] });
   });
   return list;
+}
+/** How many of a thing you get when you ask for `many`: as many as you can pay for, and what they cost together. If you cannot pay for one, it is the price of one. */
+export function bulk(it: Item, many: number, cash: number) {
+  let n = 0, price = 0;
+  while (it.next && n < many && price + it.next(n) <= cash) price += it.next(n++);
+  return n ? { n, price } : { n: 1, price: it.price };
 }
 /** The one thing to buy now: a new tool first, then the dearest thing you can pay. Levels for old tools never win. */
 export function pick(items: Item[], cash: number, owned: number) {

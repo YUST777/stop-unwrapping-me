@@ -3,13 +3,14 @@ import "@fontsource/fredoka/600.css";
 import * as THREE from "three";
 import { Gift, type Mood, type Wall } from "./gift";
 import type { Paper } from "./papers";
-import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
+import { BearWorker, ElfWorker, SnowWorker, type Worker, hire, portraits } from "./helpers";
+import { MagicWorker } from "./magic";
 import { Panel } from "./panel";
-import { type Item, type Mine, STANDS, dollars, fresh, longer, perSecond, perTrophy, pick, richer, sooner, stock, stronger, take, toolPrice, trained } from "./shop";
+import { type Item, type Mine, STANDS, dollars, fresh, longer, perSecond, perTrophy, pick, richer, sooner, stock, stronger, bulk, take, toolPrice, trained } from "./shop";
 import { stalls } from "./stalls";
 import { BACK, type Life, remark } from "./remarks";
 import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
-import { ANGRY, BIG, BOOST, BOSS, BOSSES, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, jobArea, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { ANGRY, BIG, BOOST, BOSS, BOSSES, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
@@ -20,8 +21,9 @@ import { Chill } from "./chill";
 import { Recorder } from "./record";
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
 import { Friend, spares } from "./friends";
-import type { Boss } from "./monsters";
-import { bosses, krampus, kitten, moveKitten, moveKrampus } from "./creatures";
+import { type Boss, monsters } from "./monsters";
+import { DRAW, HIT, HURT, NIGHT, ROAR, STOMP, WORK, click, coins, ouch, step as footstep, swish, till } from "./sfx";
+import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { type By, GOALS, GROUPS, THIEF, freshCounts, headline, reached, steal } from "./goals";
 import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
@@ -445,9 +447,9 @@ const announce = (text: string) => (waiting.length = 0, speak(text));
 function say(group: keyof typeof LINES, important = false) {
   // Small talk is rare, so you can look at the present and not at text.
   if (!important && (hush > 0 || waiting.length || clock < chatAt)) return;
-  chatAt = clock + 25;
+  chatAt = clock + 13;
   const i = said[group] ?? 0, list = LINES[group];
-  if (i >= list.length && group !== "side" && group !== "idle") return;
+  if (i >= list.length && !["side", "idle", "robbed", "better", "upgrade"].includes(group)) return;
   said[group] = i + 1;
   if (important) announce(list[i % list.length]);
   else waiting.push(list[i % list.length]);
@@ -601,6 +603,15 @@ function finishSide(w: Wall, t = using()) {
   say(w.top.kind === "foil" ? "gold" : "side");
   finale(w, done, t);
 }
+/** The edge that a hand tool leaves: ripped by fingers, zigzag from scissors, spikes from the saw. */
+let notch = 1;
+function jag(id: string, w: Wall, x: number, y: number, dx: number, dy: number, wide: number) {
+  const l = Math.hypot(dx, dy) || 1, nick = (side: number, far: number, thick: number) => w.tear(x, y, x - (dy / l) * side * wide * far, y + (dx / l) * side * wide * far, wide * thick);
+  notch = -notch;
+  if (id === "hands") return Math.random() < 0.4 ? nick(notch, rand(0.42, 0.62), rand(0.14, 0.3)) : 0;
+  if (id === "scissors") return nick(notch, 0.58, 0.1);
+  return nick(1, rand(0.55, 0.72), 0.09) + nick(-1, rand(0.55, 0.72), 0.09);
+}
 function rip(dt: number) {
   speed = 0;
   const p = pull;
@@ -619,7 +630,7 @@ function rip(dt: number) {
     dy *= cap;
     const metres = Math.hypot(dx, dy) * s;
     if (metres > 0.002) {
-      const fresh = w.tear(p.x, p.y, p.x + dx, p.y + dy, width / s);
+      const cut = w.tear(p.x, p.y, p.x + dx, p.y + dy, width / s), fresh = cut && cut + jag(t.id, w, p.x, p.y, dx, dy, width / s);
       share([w.i, p.x, p.y, p.x + dx, p.y + dy, width / s]);
       p.x += dx;
       p.y += dy;
@@ -739,16 +750,18 @@ function burst(kind: Kind, at: THREE.Vector3, n: THREE.Vector3, colors: string[]
   for (let i = 0; i < f.scraps * many; i++) scrap(at.clone().add(V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(wide)), n.clone().multiplyScalar(rand(2, 10)).add(V(rand(-5, 5), rand(0, 7), rand(-5, 5))), rand(0.12, 0.42), colors[i % colors.length]);
   for (let i = 0; i < f.sparks * far; i++) sparks.add(at, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 10)).addScaledVector(n, 3), kind === "snow" ? "#eef4ff" : kind === "fire" ? FIRE[i % 3] : kind === "globe" ? ["#c79aff", "#7a4dff", "#ffb8f0"][i % 3] : kind === "rocket" ? color : FIRE[i % 6], rand(0.25, 0.7), rand(0.5, 1.2));
   if (f.flash) sparks.add(at.clone().addScaledVector(n, 0.5), V(), "#ffb45e", f.flash, 0.28);
-  if (f.noise) boom(f.noise * far);
+  HIT[kind]?.(far);
+  if (f.noise) boom(f.noise * far * 0.8);
   else (puff(900, 0.09 * far, 0.3, 240), tone(150, 70, 0.07, 0.12 * far));
   shake = Math.max(shake, f.shake * (far < 1 ? 0.3 : 1));
 }
 function blast(w: Wall, x: number, y: number, kind: Kind) {
   const t = using(TOOLS.findIndex((k) => k.id === kind)), wide = Math.min(2.2, t.width / size());
   burst(kind, onWall(w, x, y), normalOf(w), w.top.colors);
+  const spin = Math.random(), hole = (o: Wall, x: number, y: number, wide: number) => impact(kind, x, y, wide, spin).reduce((n, cut) => n + o.tear(...cut), 0);
   by = `by_${kind}`;
-  share([w.i, x, y, x, y, wide]);
-  earn(layersFor(w.tear(x, y, x, y, wide), t), w.top.pays);
+  share([w.i, x, y, spin, 0, wide, TOOLS.findIndex((k) => k.id === kind)]);
+  earn(layersFor(hole(w, x, y, wide), t), w.top.pays);
   pain = 1;
   squash = Math.max(squash, kind === "snow" || kind === "fire" ? 0.35 : 0.7);
   if (phase !== "play") return;
@@ -756,7 +769,7 @@ function blast(w: Wall, x: number, y: number, kind: Kind) {
   // The biggest ones also tear the sides next to the one they hit.
   if (t.sides) for (const k of [1, 3]) {
     const o = walls[(w.i + k) % 4];
-    earn(layersFor(o.tear(0.5, 0.5, 0.5, 0.5, wide * t.sides!), t), o.top.pays);
+    earn(layersFor(hole(o, 0.5, 0.5, wide * t.sides!), t), o.top.pays);
     if (phase === "play" && o.side.part >= 1) finishSide(o);
   }
 }
@@ -839,7 +852,7 @@ function toOpen() {
   hint();
   lines.length = 0;
   // The big helpers leave, so nobody stands in front of the star.
-  for (const e of [...team[1], ...team[2]]) {
+  for (const e of team.filter((_, k) => HELPERS[k].id !== "elf").flat()) {
     e.mesh.visible = false;
     if (e instanceof SnowWorker) e.shot.visible = false;
     for (let i = 0; i < 14; i++) scrap(e.mesh.position.clone().setY(rand(0.3, 2.5)), V(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.1, 0.3), "#ffffff");
@@ -945,8 +958,8 @@ function toast(text: string, small = "") {
 /** Money you just got shows next to your money, and nowhere else. */
 let gain = 0, gainAge = 9;
 function gained(money: number, why: string) {
-  recorder?.note("reward", `${why} +$${Math.round(money)}`);
-  gain = gainAge < 1.6 ? gain + money : money;
+  recorder?.note("reward", `${why} $${Math.round(money)}`);
+  gain = gainAge < 1.6 && gain > 0 === money > 0 ? gain + money : money;
   gainAge = 0;
 }
 function messages(dt: number) {
@@ -961,7 +974,8 @@ function messages(dt: number) {
     if (l) (e.firstElementChild!.textContent = l.text, e.lastElementChild!.textContent = l.small);
   }
   gainAge += dt;
-  const g = $("#gain"), text = gainAge < 1.6 && gain >= 1 ? `+${dollars(Math.round(gain))}` : "";
+  const g = $("#gain"), text = gainAge < (gain < 0 ? 2.6 : 1.6) && Math.abs(gain) >= 1 ? `${gain < 0 ? "-" : "+"}${dollars(Math.round(Math.abs(gain)))}` : "";
+  g.classList.toggle("lost", gain < 0);
   if (g.textContent !== text) g.textContent = text;
 }
 // On small screens the messages sit under your numbers, however tall those are.
@@ -971,25 +985,29 @@ function hint(text = "") { hinted = text; }
 function choose(i: number) {
   if (phase !== "play") return;
   if (i === owned) buy(`tool${i}`);
-  else if (i < owned) (letGo(), (tool = i));
+  else if (i < owned) (i !== tool && DRAW[TOOLS[i].id](), letGo(), (tool = i));
 }
 const mine = (): Mine => ({ friend: Math.max(0, ...[...(friends?.all.values() ?? [])].map((f) => f.owned)), owned, levels, team: team.map((l) => l.length), train, stands, ups, cat, ripped: TOTAL - left, won: won.size });
 let items: Item[] = [];
 /** Everything in the shop is bought here. */
-function buy(id: string) {
+function buy(id: string, many = 1) {
   const it = stock((own = mine())).find((x) => x.id === id);
   if (phase !== "play" || !it || it.locked) return false;
   if (cash < it.price) return counts.poor++, tone(200, 160, 0.15, 0.1, "square"), false;
-  cash -= it.price;
-  counts.bought++;
+  const lot = it.next && many > 1 ? bulk(it, many, cash) : { n: 1, price: it.price };
+  cash -= lot.price;
+  counts.bought += lot.n;
+  if (lot.n >= 10) counts.bulk++;
   unspent = 0;
-  take(own, id);
+  for (let n = 0; n < lot.n; n++) take(own, id);
+  till();
+  if (lot.n > 4) coins(0.7);
   recorder?.note("buy", id);
   const better = /^tool(\d+)$/.exec(id), newTool = own.owned > owned, newCat = own.cat && !cat;
   let hired = false;
   owned = own.owned;
   cat = own.cat;
-  HELPERS.forEach((h, k) => { while (team[k].length < own.team[k]) { addHelper(k); hired = true; say(h.id); tell(h.id); } });
+  HELPERS.forEach((h, k) => { while (team[k].length < own.team[k]) { addHelper(k); hired = true; } if (hired && team[k].length && `hire${k}` === id) (WORK[h.id](1.6), say(h.id), tell(h.id)); });
   if (newTool) {
     const t = TOOLS[owned - 1];
     letGo();
@@ -1004,8 +1022,8 @@ function buy(id: string) {
     tone(700, 1100, 0.18, 0.1, "triangle", 0.2);
     setTimeout(() => tone(1050, 620, 0.32, 0.1, "triangle", 0.2), 170);
   } else if (hired) jingle();
-  else if (better) upgradeShow(Number(better[1]));
-  else [659, 880, 1175].forEach((f, k) => setTimeout(() => bell(f, 0.09), k * 50));
+  else if (better) (upgradeShow(Number(better[1])), say("better"));
+  else ([659, 880, 1175].forEach((f, k) => setTimeout(() => bell(f, 0.09), k * 50)), say(id.startsWith("stand") ? "stand" : id.startsWith("train") ? "school" : "upgrade"));
   lookAgain();
   return true;
 }
@@ -1087,10 +1105,12 @@ function lookAgain() {
   if (can && !couldTool) panel.nudge();
   couldTool = can;
 }
+/** How loud something is from here. Helpers are never as loud as you. */
+const near = (p: THREE.Vector3) => 0.5 * clamp(1.15 - p.distanceTo(me) / 20, 0.04, 1);
 // Helpers work by themselves while you do something else.
-const team: Worker[][] = HELPERS.map(() => []), kinds = [ElfWorker, SnowWorker, BearWorker];
+const team: Worker[][] = HELPERS.map(() => []), WALLS: Record<string, number[]> = { elf: [0, 1, 2, 3, 0, 1], snowman: [0, 1, 0, 3], bear: [0, 2] };
 function addHelper(k: number) {
-  const e = new kinds[k](team[k].length);
+  const e = hire(HELPERS[k].id, team[k].length);
   // They come in from the sides, never in front of your eyes.
   e.mesh.position.set(present.position.x + (team[k].length % 2 ? 15 : -15), 0, present.position.z + rand(2, 8));
   scene.add(e.mesh);
@@ -1101,16 +1121,23 @@ function helpersWork(dt: number) {
   const busy = live && phase === "play" && !hop && !soon, top = using(owned - 1), s = size();
   team.forEach((list, k) => list.forEach((e, i) => {
     // The first helpers start on the front, the next ones go around the present.
-    const w = walls[k === 1 ? [0, 1, 0, 3][i] : k === 2 ? i * 2 : i % 4], power = top.power * trained(own, k), t = { ...top, power, each: each(power, HELPERS[k].turn, jobArea(k, s), s) }, n = normalOf(w), c = w.top.colors;
+    const { id } = HELPERS[k], w = walls[WALLS[id]?.[i] ?? (k * 3 + i * 2 + (i & 2 ? 1 : 0)) % 4], power = top.power * trained(own, k), t = { ...top, power, each: each(power, HELPERS[k].turn, HELPERS[k].area(s), s) }, n = normalOf(w), c = w.top.colors;
     for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
       by = `by_${HELPERS[k].id}`;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
       if (fresh) earn(layersFor(fresh, t), w.top.pays);
-      const much = k === 1 ? 14 : Math.random() < 0.35 ? 1 : 0;
+      const one = x0 === x1 && y0 === y1, much = one ? 14 : Math.random() < 0.35 ? 1 : 0;
       for (let j = 0; j < much; j++) scrap(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-3, 3), rand(0, 4), rand(-3, 3))), rand(0.08, 0.26), j % 3 ? c[j % c.length] : "#ffffff");
-      if (k === 1) puff(500, 0.12, 0.08, 200);
+      if (one) (id === "snowman" || id === "dragon" ? puff(500, 0.12, 0.08, 200) : WORK[id](near(at)));
+      if (id === "gnome") for (let j = 0, from = e.mesh.position.clone().setY(e.mesh.position.y + 1.7); j < 16; j++) sparks.add(from.clone().lerp(at, j / 15).add(V(rand(-0.2, 0.2), rand(-0.2, 0.2), rand(-0.2, 0.2))), V(), "#7fe0ff", 0.45, 0.3);
+      if (id === "dragon") for (let j = 0, from = e.mesh.position.clone().setY(e.mesh.position.y + 1); j < 12; j++) sparks.add(from.clone().lerp(at, j / 11), n.clone().multiplyScalar(-2), FIRE[j % 3], 0.5, 0.35);
+      if (id === "yeti") for (let j = 0; j < 14; j++) sparks.add(at, n.clone().multiplyScalar(rand(1, 5)).add(V(rand(-4, 4), rand(-1, 4), rand(-4, 4))), "#ffffff", 0.35, 0.5);
     }
+    if (e instanceof MagicWorker) {
+      if (e.began && !e.way.hits) WORK[id](near(e.mesh.position));
+      if (e.way.trail && Math.random() < dt * 40) sparks.add(e.mesh.position.clone().add(V(rand(-0.4, 0.4), rand(0, 1.2), rand(-0.4, 0.4))), V(0, -0.6, 0), e.way.trail, rand(0.12, 0.3), 0.8);
+    } else if (Math.random() < dt * 0.12 && id !== "snowman") WORK[id](near(e.mesh.position));
     by = `by_${HELPERS[k].id}`;
     if (phase === "play" && w.side.part >= 1) finishSide(w, t);
   }));
@@ -1141,7 +1168,7 @@ const SAVE = room.code ? `${ALONE}-room-${room.code}` : ALONE;
 if (room.kit) try { if (localStorage.getItem(SAVE) === null) localStorage.setItem(SAVE, room.kit); } catch { /* Private windows cannot save. */ }
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
-const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], heard: [...heard], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), owned, tool, levels, train, stands, ups: [...ups], income, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], heard: [...heard], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), crew: HELPERS.map((h) => h.id), owned, tool, levels, train, stands, ups: [...ups], income, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || "null");
@@ -1153,15 +1180,18 @@ function load() {
     GOALS.forEach((g) => { if (s.won?.includes?.(g.id)) won.add(g.id); });
     if (Array.isArray(s.heard)) s.heard.forEach((id: string) => heard.add(id));
     levels.splice(0, levels.length, ...kept.levels);
-    train.forEach((_, i) => (train[i] = Number(s.train?.[i]) || 0));
+    // Saves from before the magic helpers knew only three kinds.
+    const crewIds: string[] = s.crew ?? ["elf", "snowman", "bear"], had = (list: unknown, k: number) => Number((list as number[] | undefined)?.[crewIds.indexOf(HELPERS[k].id)]) || 0;
+    train.forEach((_, i) => (train[i] = had(s.train, i)));
     stands.forEach((_, i) => (stands[i] = Number(s.stands?.[i]) || 0));
     if (Array.isArray(s.ups)) s.ups.forEach((id: string) => ups.add(id));
     pace = income = Number(s.income) || 0;
     if (!s.stands || !s.ids?.includes("globe")) cash = shownCash = Math.max(cash, Math.round(backPay(TOTAL - left)));
     santaLevel = Math.min(SANTA, Number(s.santaLevel) || 0); gifts = GIFTS.map((_, i) => Number(s.gifts?.[i]) || 0); calm = Number(s.calm) || 0; bossIn = Number(s.bossIn) || BOSS.every;
-    HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
+    HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, had(s.team, k)); i++) addHelper(k); });
     told.add("first");
     TOOLS.slice(0, owned).forEach((t) => told.add(t.id));
+    HELPERS.forEach((h, k) => { if (team[k].length) told.add(h.id); });
     if (left <= ANGRY.from) (told.add("half"), told.add("angry"));
     walls.forEach((w, i) => { w.depth = s.depth[i]; w.fresh(size()); });
     return true;
@@ -1507,10 +1537,11 @@ function friendDid(m: At) {
   if (m.boss) hearFight(m.boss);
   if (m.hit && boss && !boss.away && leads()) ((boss.life -= m.hit), (boss.hurt = Math.min(0.35, boss.hurt + 0.1)), boss.life <= 0 && beatBoss());
   if (m.n) agree(left - m.n);
-  if (phase === "play" || phase === "last") for (const [i, x0, y0, x1, y1, width] of m.cuts) {
+  if (phase === "play" || phase === "last") for (const [i, x0, y0, x1, y1, width, shape] of m.cuts) {
     const w = walls[i];
-    w.tear(x0, y0, x1, y1, width);
-    for (let k = 0; k < 2; k++) scrap(onWall(w, x1, y1), normalOf(w).multiplyScalar(rand(1, 4)).add(V(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(0.06, 0.2), w.top.colors[k % w.top.colors.length]);
+    if (shape && TOOLS[shape]) impact(TOOLS[shape].id, x0, y0, width, x1).forEach((cut) => w.tear(...cut));
+    else w.tear(x0, y0, x1, y1, width);
+    for (let k = 0; k < 2; k++) scrap(shape ? onWall(w, x0, y0) : onWall(w, x1, y1), normalOf(w).multiplyScalar(rand(1, 4)).add(V(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(0.06, 0.2), w.top.colors[k % w.top.colors.length]);
     // They get the reward for a side they finish. Here it only shows the next paper.
     if (phase === "play" && w.side.part >= 1) { if (pull?.wall === w) letGo(); w.depth++; w.fresh(size()); puff(800, 0.2, 0.2, 260); }
   }
@@ -1604,8 +1635,11 @@ function goals(dt: number) {
 }
 
 // ---------------------------------------------------------------- the mini boss
-const crew = bosses();
-let boss: { k: number; is: Boss; max: number; walk: THREE.Vector3; beaten: boolean; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean } | null = null, bossIn: number = BOSS.every, coming = -1;
+/** The bosses take a moment to sculpt, so they are made one after the other while you look at the menu. */
+const crew: Boss[] = [], bossAt = (k: number) => { if (!crew[k]) { const b = (crew[k] = monsters[BOSSES[k].id as keyof typeof monsters]()); b.mesh.visible = false; scene.add(b.mesh); } return crew[k]; };
+const makeNext = (k: number) => { if (k < BOSSES.length) (bossAt(k), setTimeout(makeNext, 500, k + 1)); };
+setTimeout(makeNext, 1500, 0);
+let boss: { k: number; is: Boss; max: number; walk: THREE.Vector3; beaten: boolean; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean; swing: number; close: number; purse: number } | null = null, bossIn: number = BOSS.every, coming = -1;
 const met = BOSSES.map(() => 0);
 /** The tool you should take for this boss, when you hold another one. */
 const needed = () => { const weak = boss && !boss.away ? BOSSES[boss.k].weak : undefined, i = weak ? TOOLS.findIndex((t) => t.id === weak) : -1; return i !== tool && i < owned ? i : -1; };
@@ -1613,7 +1647,6 @@ const needed = () => { const weak = boss && !boss.away ? BOSSES[boss.k].weak : u
 const awake = () => [...(friends?.all.values() ?? [])].filter((f) => performance.now() - f.heard < 5000);
 /** One player leads the fight for the whole room: the first one who is awake. */
 const leads = () => !friends?.link.ready || awake().every((f) => f.id > friends!.link.id);
-crew.forEach((b) => { b.mesh.visible = false; scene.add(b.mesh); });
 const bossMiddle = () => (boss ? boss.is.mesh.position.clone().setY(boss.is.tall * 0.5) : present.position.clone().setY(2));
 /** True when you point at the boss. He is much taller than wide, so three balls stand for his body. */
 function aimBoss() {
@@ -1622,23 +1655,26 @@ function aimBoss() {
   return [0.22, 0.5, 0.8].some((k) => ray.ray.distanceToPoint(bossMiddle().setY(boss!.is.tall * k)) < 1.6);
 }
 function callBoss(k = coming, spot?: THREE.Vector3, full = bossLife(1 + awake().length)) {
-  if (!crew[k]) return;
+  if (!BOSSES[k]) return;
   const a = Math.atan2(me.x - present.position.x, me.z - present.position.z), s = size() / 2;
   // He stands on your side of the garden, next to the present.
   const flip = Math.random() < 0.5 ? -1 : 1, home = V(present.position.x + Math.sin(a + flip * 0.75) * (s * 1.42 + 3.5), 0, present.position.z + Math.cos(a + flip * 0.75) * (s * 1.42 + 3.5));
   if (Math.hypot(home.x, home.z) > 19) home.multiplyScalar(19 / Math.hypot(home.x, home.z));
   if (spot) home.copy(spot);
   met[k]++;
-  boss = { k, is: crew[k], beaten: false, max: full, life: full, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), walk: home.clone(), away: 0, hit: false };
+  boss = { k, is: bossAt(k), beaten: false, max: full, life: full, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), walk: home.clone(), away: 0, hit: false, swing: 0, close: 0, purse: 0 };
   boss.is.mesh.position.copy(boss.home).setY(26);
   boss.is.mesh.visible = true;
   if (cookie.visible) gone();
-  say("boss", true);
+  say(`boss_${BOSSES[k].id}` as "boss", true);
+  tell(`boss_${BOSSES[k].id}` as "bear");
+  setTimeout(ROAR[BOSSES[k].id as "king"], 900);
   [147, 139, 131, 98].forEach((f, i) => setTimeout(() => tone(f, f * 0.96, 0.42, 0.2, "sawtooth", 0.5), i * 230));
 }
 function hurtBoss(seconds: number) {
   if (!boss || boss.away) return;
   if (!seconds) return clank();
+  if (!boss.hurt) HURT[BOSSES[boss.k].id as "king"]();
   boss.hurt = Math.min(0.35, boss.hurt + seconds + 0.1);
   if (!leads()) {
     // Only the leader decides when he is beaten.
@@ -1663,7 +1699,9 @@ function beatBoss() {
   if (!boss || boss.away) return;
   boss.beaten = true;
   boss.life = 0;
-  const money = Math.round((goal() * BOSS.prize) / 10) * 10, at = bossMiddle();
+  // He also drops everything he knocked out of your pockets.
+  const money = Math.round((goal() * BOSS.prize) / 10) * 10 + boss.purse, at = bossMiddle();
+  coins(1.4);
   boss.away = 0.01;
   counts.bosses++;
   if (!boss.hit) counts.clean++;
@@ -1697,13 +1735,21 @@ function stepCoal(dt: number) {
   for (let i = 0; i < 26; i++) sparks.add(coalTo, V(rand(-6, 6), rand(1, 7), rand(-6, 6)), i % 2 ? "#ff7a2a" : "#6a6078", rand(0.3, 0.7), rand(0.5, 1));
   const away = me.clone().sub(coalTo).setY(0);
   if (away.length() > 1.9) return;
-  const lost = Math.floor(cash * 0.03);
-  cash -= lost;
-  recorder?.note("message", "coal hit");
   counts.coal++;
-  if (boss) boss.hit = true;
-  push.copy(away.lengthSq() > 0.01 ? away.normalize() : V(Math.sin(yaw), 0, Math.cos(yaw))).multiplyScalar(11);
-  shake = 1.4;
+  robbed(BOSS.coal, away);
+}
+/** He hit you. Coins fly out of your pockets, and he keeps them until you beat him. */
+function robbed(part: number, away: THREE.Vector3) {
+  const lost = Math.floor(cash * part), front = me.clone().add(V(-Math.sin(yaw) * 1.6, -0.5, -Math.cos(yaw) * 1.6));
+  cash -= lost;
+  counts.robbed++;
+  if (lost) gained(-lost, "BOSS HIT YOU");
+  if (boss) (boss.hit = true, boss.purse += lost);
+  ouch();
+  say("robbed");
+  for (let i = 0; i < 34; i++) sparks.add(front, V(rand(-4, 4), rand(2, 7), rand(-4, 4)), i % 4 ? "#ffd05a" : "#fff3b0", rand(0.12, 0.3), rand(0.7, 1.4));
+  push.copy(away.lengthSq() > 0.01 ? away.clone().normalize() : V(Math.sin(yaw), 0, Math.cos(yaw))).multiplyScalar(11);
+  shake = 1.6;
 }
 /** What the leader tells the room, about six times a second while he is here. */
 const fightNow = (): Fight | undefined => (phase !== "play" || !leads() ? undefined : !boss ? [0, coming, 0, 0, bossIn, 0, 0] : [boss.beaten ? 2 : boss.away ? 3 : 1, boss.k, boss.life, boss.max, boss.t, boss.is.mesh.position.x - present.position.x, boss.is.mesh.position.z - present.position.z]);
@@ -1742,7 +1788,7 @@ function fight(dt: number) {
     if (bossIn < 4 && Math.floor(was) !== Math.floor(bossIn) && bossIn > 0) tone(880, 880, 0.1, 0.12, "square", 0.3);
     if (bossIn <= 0 && leads()) callBoss();
   }
-  const who = boss?.k ?? next, text = boss ? (boss.away ? "" : `${boss.is.name}|${Math.ceil(boss.t)} s|${Math.max(0, Math.round((boss.life / boss.max) * 100))}`) : bossIn <= BOSS.warn && next >= 0 ? `${crew[next].name} is coming|${Math.ceil(Math.max(0, bossIn))} s|${Math.round((bossIn / BOSS.warn) * 100)}` : "";
+  const who = boss?.k ?? next, text = boss ? (boss.away ? "" : `${boss.is.name}|${Math.ceil(boss.t)} s|${Math.max(0, Math.round((boss.life / boss.max) * 100))}`) : bossIn <= BOSS.warn && next >= 0 ? `${BOSSES[next].name} is coming|${Math.ceil(Math.max(0, bossIn))} s|${Math.round((bossIn / BOSS.warn) * 100)}` : "";
   if (text !== shownBoss) {
     shownBoss = text;
     bar.hidden = !text;
@@ -1770,15 +1816,25 @@ function fight(dt: number) {
   boss.hurt = Math.max(0, boss.hurt - dt);
   // He walks from side to side, so you have to follow him with your aim. If only a blade hurts him, he comes to the nearest player.
   const weak = TOOLS.find((t) => t.id === BOSSES[boss!.k].weak), near = weak && !weak.wait ? [me, ...awake().map((f) => f.mesh.position)].sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0] : undefined;
-  const side = V(me.z - boss.home.z, 0, boss.home.x - me.x).normalize(), want = !leads() ? boss.walk.clone() : near ? clear(near.clone().setY(0).add(p.clone().sub(near).setY(0).normalize().multiplyScalar(4)), 2.4) : clear(boss.home.clone().addScaledVector(side, Math.sin(clock * 0.9) * 2.4), 2.4), gap = want.sub(p).setY(0), walking = gap.length() > 0.25;
+  const side = V(me.z - boss.home.z, 0, boss.home.x - me.x).normalize(), want = !leads() ? boss.walk.clone() : near ? clear(near.clone().setY(0).add(p.clone().sub(near).setY(0).normalize().multiplyScalar(4.9)), 2.4) : clear(boss.home.clone().addScaledVector(side, Math.sin(clock * 0.9) * 2.4), 2.4), gap = want.sub(p).setY(0), walking = gap.length() > 0.25;
   if (walking) p.addScaledVector(gap.clone().normalize(), Math.min(gap.length(), dt * (leads() ? 2.2 : 3 + gap.length())));
   mesh.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
-  move(clock, boss.hurt ? "hurt" : walking ? "walk" : "steal", boss.life / boss.max);
+  boss.swing = Math.max(0, boss.swing - dt * 1.7);
+  move(clock, boss.hurt ? "hurt" : walking ? "walk" : "steal", boss.life / boss.max, boss.swing);
+  // Stay next to him and he hits you with his hand. First he swings, so you can step back.
+  const reach = Math.hypot(me.x - p.x, me.z - p.z);
+  if (walking && Math.floor(clock * 2.4) !== Math.floor((clock - dt) * 2.4)) STOMP[BOSSES[boss.k].id as "king"](clamp(1.2 - reach / 18, 0.05, 1));
+  if (boss.close > 0 && (boss.close -= dt) <= 0) { if (reach < 4.4) robbed(BOSS.slap, me.clone().sub(p).setY(0)); boss.close = -2.6; }
+  else if (boss.close < 0) boss.close = Math.min(0, boss.close + dt);
+  else if (!boss.close && reach < 3.5 && !sitting) (boss.close = 0.42, boss.swing = 1, swish());
   // Hands, scissors and the chainsaw work too when you stand close.
   if (down && !TOOLS[tool].wait && aimBoss() && Math.hypot(me.x - p.x, me.z - p.z) < 6) (hurtBoss(bossHit(boss.k, using(tool), using(owned - 1), dt)), kick = 0.4, Math.random() < 0.3 && sparks.add(bossMiddle(), V(rand(-4, 4), rand(1, 5), rand(-4, 4)), "#ffd05a", 0.4, 0.7));
   if (boss.away) return;
   if (!sitting && (boss.coalIn -= dt) < 0) {
     boss.coalIn = angry() ? 2.6 : 3.4;
+    boss.swing = 1;
+    swish(0.7);
+    if (Math.random() < 0.4) ROAR[BOSSES[boss.k].id as "king"](0.35);
     coalAge = 0;
     coalFrom = p.clone().setY(4.6);
     coalTo = me.clone().setY(0.2);
@@ -2035,6 +2091,9 @@ function screen(dt: number) {
 // ---------------------------------------------------------------- every frame
 let tricks = 0, saveIn = 5, shopIn = 0;
 let shadowAt = 0, swing = 0, swingSpeed = 0, side = 0, mood: Mood = "happy";
+let nightIn = 8;
+// Every button on the page clicks. The shop has its own sounds for buying.
+addEventListener("pointerdown", (e) => { const b = (e.target as HTMLElement).closest?.("button"); if (b && !b.closest("#panel")) click(); });
 function step(dt: number) {
   playTogether(dt);
   if (live && paused()) dt = 0;
@@ -2068,6 +2127,7 @@ function step(dt: number) {
     }
   }
   if (live) {
+    if (dt && (nightIn -= dt) < 0) (nightIn = rand(9, 22), NIGHT[Math.floor(Math.random() * NIGHT.length)]());
     if (phase === "play" || phase === "last") played += dt;
     const on = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
     let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown");
@@ -2078,7 +2138,7 @@ function step(dt: number) {
       me.addScaledVector(walk.normalize(), dt * 6);
       counts.walked += dt * 6;
       counts.still = 0;
-      if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) puff(1100, 0.09, 0.12);
+      if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) footstep();
     }
     // Phones have no walking keys, so the player keeps a good distance by itself.
     if (touch) { const want = s / 2 + Math.min(phase === "last" ? 2.4 : TOOLS[tool].range - 1, s * 0.65 + 2.8), k = Math.min(1, dt * 1.5) * (1 - want / (gap || 1)); me.x -= (me.x - home.x) * k; me.z -= (me.z - home.z) * k; }

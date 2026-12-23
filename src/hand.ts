@@ -149,7 +149,7 @@ function handShape(rest: ReturnType<typeof joints>) {
 }
 
 /** Covers a shape with triangles: one point in every small cube that the surface crosses. */
-export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?: (p: P) => P, exact = false) {
+export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?: (p: P, out: P) => P, exact = false) {
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / step) + 1), at = (i: number, j: number, k: number) => i + n[0] * (j + n[1] * k);
   const f = new Float32Array(n[0] * n[1] * n[2]), id = new Int32Array(f.length).fill(-1), pos: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
   // Exact distances let us skip a whole block of cubes when its middle is far from the surface.
@@ -175,7 +175,7 @@ export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?
     id[at(i, j, k)] = pos.length / 3;
     pos.push(...q);
     nor.push(...g.map((x) => x / l));
-    if (paint) { col.push(...paint(q)); continue; }
+    if (paint) { col.push(...paint(q, g.map((x) => x / l) as P)); continue; }
     // Cream leather, with shade in every groove and wherever another finger is close.
     const near = (d: number) => Math.max(0, Math.min(1, field([q[0] + (g[0] / l) * d, q[1] + (g[1] / l) * d, q[2] + (g[2] / l) * d]) / d)), shade = (0.45 + 0.55 * near(0.009)) * (0.35 + 0.65 * near(0.003) ** 1.5);
     col.push(0.9 * shade, 0.82 * shade ** 1.08, 0.69 * shade ** 1.18);
@@ -186,6 +186,8 @@ export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?
     for (const [d, a, b] of [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]]]) {
       if (f[at(i + d[0], j + d[1], k + d[2])] < 0 === inside) continue;
       const q = [id[at(i, j, k)], id[at(i - a[0], j - a[1], k - a[2])], id[at(i - a[0] - b[0], j - a[1] - b[1], k - a[2] - b[2])], id[at(i - b[0], j - b[1], k - b[2])]];
+      // A field that jumps has places without a corner.
+      if (Math.min(...q) < 0) continue;
       if (inside) index.push(q[0], q[1], q[2], q[0], q[2], q[3]);
       else index.push(q[0], q[2], q[1], q[0], q[3], q[2]);
     }

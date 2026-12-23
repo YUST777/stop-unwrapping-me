@@ -1,4 +1,4 @@
-import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, jobArea, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { type Mine, fresh, perSecond, pick, richer, stock, stronger, take, trained } from "./shop";
 
 /** Plays the whole game like a relaxed person, who rips half of the time and looks around for the other half. It can also go on from a save. */
@@ -25,7 +25,7 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
     if (side.part >= 1) (side.reset(), y = 0.05, gain += sideBonus(t) * much);
     hands += gain;
     HELPERS.forEach((h, k) => {
-      const area = jobArea(k, s), torn = Math.min(CELLS * CELLS, (area / s ** 2) * CELLS * CELLS) * 0.6, got = m.team[k] * trained(m, k) * ((time - before) / h.turn) * torn * each(t.power * much, h.turn, area, s);
+      const area = h.area(s), torn = Math.min(CELLS * CELLS, (area / s ** 2) * CELLS * CELLS) * 0.6, got = m.team[k] * trained(m, k) * ((time - before) / h.turn) * torn * each(t.power * much, h.turn, area, s);
       gain += got;
       helped += got;
     });
@@ -40,8 +40,8 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
     shopIn = 6;
     for (let n = 0; n < 4; n++) {
       const it = pick(stock(m), cash, m.owned), next = TOOLS[m.owned];
-      // People save for a new tool when it is close, otherwise they buy the dearest thing they can.
-      if (!it || it.price > cash || (next && cash < next.price && cash > next.price * 0.45)) break;
+      // People save for a new tool when it is close, but not for ever. Otherwise they buy the dearest thing they can.
+      if (!it || it.price > cash || (next && cash < next.price && cash > next.price * 0.45 && time - (buys.at(-1)?.t ?? 0) < 40)) break;
       if (it.id === `tool${m.owned}`) bought.push(Math.round(time));
       cash -= it.price;
       take(m, it.id);

@@ -1,8 +1,6 @@
 import * as THREE from "three";
 import { type P, cone as capsule, melt, skin } from "./hand";
-import { type Boss, monsters } from "./monsters";
-import { BOSSES } from "./rules";
-import { ball, cone, join, painted, part, ring, snowman, soft, tube, woolly } from "./world";
+import { ball, cone, join, painted, part, ring, soft, tube, woolly } from "./world";
 
 // Krampus and the kitten, built after their sheet. 100 sheet pixels are one unit, both look toward +z.
 const rgb = (c: string): P => new THREE.Color(c).toArray() as P;
@@ -64,34 +62,6 @@ export function moveKrampus(g: THREE.Group, clock: number, mood: "walk" | "steal
   head.rotation.set(mood === "walk" ? -0.15 : mood === "hurt" ? 0.3 : Math.sin(w * 2) * 0.08, mood === "steal" ? -s * 0.3 : 0, mood === "hurt" ? Math.sin(clock * 34) * 0.2 : s * 0.05);
   arms.forEach((a, i) => { const e = i ? -1 : 1; a.rotation.set(mood === "walk" ? s * 0.9 * e : mood === "hurt" ? -2.4 : -0.9 - Math.max(0, s * e) * 1.3, 0, mood === "hurt" ? e * -0.5 : (i ? 1 : -1) * 0.35); });
   sack.scale.setScalar(0.8 + full * 0.75);
-}
-
-/** The mini bosses, in the order of BOSSES. All look toward +z and are as big as a small house. */
-export function bosses(): Boss[] {
-  const king = krampus(), head = king.children.find((c) => c.name === "body")!.children[0];
-  const crown = new THREE.Mesh(join(part(new THREE.CylinderGeometry(0.33, 0.3, 0.2, 28, 1, true), "#f4b52f", [0, 0, 0], 1, [0, 0, 0], 0.2), part(new THREE.TorusGeometry(0.305, 0.035, 8, 30), "#ffd05e", [0, -0.1, 0], 1, [Math.PI / 2, 0, 0]), ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.283; return [part(cone, "#f4b52f", [Math.sin(a) * 0.32, 0.2, Math.cos(a) * 0.32], [0.09, 0.24, 0.05], [0, a, 0]), part(ball, i % 2 ? "#e02a22" : "#2f9a48", [Math.sin(a) * 0.335, 0.32, Math.cos(a) * 0.335], 0.05)]; }).flat()), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, side: THREE.DoubleSide }));
-  crown.position.set(0, 0.98, 0.04);
-  crown.rotation.z = -0.12;
-  head.add(crown);
-  king.scale.setScalar(2.9);
-  const frost = new THREE.Group(), body = new THREE.Mesh(join(snowman([-1, 1]),
-    ...[-1, 1].flatMap((s) => [part(ball, "#ff2a1a", [s * 0.145, 1.8, 0.345], [0.062, 0.074, 0.036], [0, s * 0.35, 0], 0), part(ball, "#fff3b0", [s * 0.135, 1.79, 0.378], [0.02, 0.026, 0.01], [0, 0, 0], 0), part(soft(0.2, 0.05, 0.06, 0.02), "#241f2b", [s * 0.15, 1.9, 0.37], 1, [0, s * 0.35, s * 0.5])]),
-  ), painted(0.8));
-  body.castShadow = true;
-  frost.add(body);
-  frost.scale.setScalar(2.5);
-  const old: Record<string, Boss> = {
-    king: { name: "King Krampus", mesh: king, tall: 5.6, move: (clock, mood) => moveKrampus(king, clock * 0.6, mood, 0.6) },
-    frosty: { name: "Big Frosty", mesh: frost, tall: 5.6, move: (clock, mood, life) => {
-      // He has no legs, so he hops, and squeezes together when he lands.
-      const w = clock * (mood === "walk" ? 7 : 3), up = Math.abs(Math.sin(w));
-      body.position.y = mood === "walk" ? up * 0.3 : 0;
-      // Fire melts him: he gets short and wide.
-      body.scale.set(1.25 - life * 0.25 + (1 - up) * 0.05, 0.5 + life * 0.45 + up * 0.05, 1.25 - life * 0.25 + (1 - up) * 0.05);
-      body.rotation.set(mood === "hurt" ? -0.3 : 0.06, 0, mood === "hurt" ? Math.sin(clock * 38) * 0.14 : Math.sin(w) * 0.09);
-    } },
-  };
-  return BOSSES.map((b) => old[b.id] ?? monsters[b.id as keyof typeof monsters]());
 }
 
 const ORANGE = rgb("#ee8a2c"), STRIPE = rgb("#c25a15"), CREAM = rgb("#ffe6c4");

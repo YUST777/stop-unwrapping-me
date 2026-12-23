@@ -2,9 +2,10 @@ import * as THREE from "three";
 import { type Bone, type P, cone as capsule, melt, skin } from "./hand";
 import { kitten } from "./creatures";
 import { HELPERS } from "./rules";
+import { MODELS, MagicWorker } from "./magic";
 import { ball, cone, join, painted, part, scarf, snowman, soft, turned, twig, woolly } from "./world";
 
-const ELF_TURN = HELPERS[0].turn;
+const turnOf = (id: string) => HELPERS.find((h) => h.id === id)!.turn, ELF_TURN = turnOf("elf");
 
 const SKIN = "#f6b48a", GOLD = "#edb23c", WHITE = "#fffaf2", SHOE = "#5a3320", HAIR = ["#c25a1c", "#8a4a22", "#e0a13a", "#5a3018"], SUITS = [["#3f8a2f", "#d02c26"], ["#d8342a", "#2f9a5a"], ["#2f7fc4", "#f0b63c"], ["#8450ae", "#2f9a5a"]];
 export const limb = (name: string, x: number, y: number, z: number, g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, painted(0.75)); m.name = name; m.position.set(x, y, z); m.castShadow = true; return m; };
@@ -220,7 +221,7 @@ export class SnowWorker {
   y = 0.5;
   constructor(public i: number) { this.shot.visible = false; }
   step(dt: number, size: number, wall: THREE.Object3D, busy: boolean, clock: number): Cut[] {
-    const turn = HELPERS[1].turn, m = this.mesh, away = facing(wall), before = this.time;
+    const turn = turnOf("snowman"), m = this.mesh, away = facing(wall), before = this.time;
     const spot = wall.localToWorld(new THREE.Vector3(this.i < 2 ? -0.5 : 0.5, -0.5, 0)).addScaledVector(away, 5.5);
     spot.y = 0;
     const gap = spot.clone().sub(m.position), walk = Math.min(1, gap.length());
@@ -298,7 +299,7 @@ export class BearWorker {
   way = 1;
   constructor(public i: number) { if (i) this.x = 0.25; }
   step(dt: number, size: number, wall: THREE.Object3D, busy: boolean, clock: number): Cut[] {
-    const turn = HELPERS[2].turn, m = this.mesh, away = facing(wall), scale = Math.min(1.25, Math.max(0.5, size * 0.12)), before = Math.min(1, Math.max(0, (this.time / turn - 0.62) / 0.16));
+    const turn = turnOf("bear"), m = this.mesh, away = facing(wall), scale = Math.min(1.25, Math.max(0.5, size * 0.12)), before = Math.min(1, Math.max(0, (this.time / turn - 0.62) / 0.16));
     if (busy) this.time += dt;
     else this.time = 0;
     if (this.time >= turn) { this.time = 0; this.x = 0.2 + Math.random() * 0.6; this.way = Math.random() < 0.5 ? -1 : 1; }
@@ -329,6 +330,8 @@ export class BearWorker {
     return [-1, 0, 1].map((lane) => [...at(before, lane), ...at(now, lane), 0.75]);
   }
 }
-export type Worker = ElfWorker | SnowWorker | BearWorker;
-/** One picture of each helper for the shop. Elves look the other way, so they turn around first. */
-export const portraits = () => { const e = new THREE.Group(), little = elf(1); little.rotation.y = Math.PI; e.add(little); const cat = new THREE.Group(); cat.add(kitten()); return [e, snowThrower(), polarBear(), cat]; };
+export type Worker = ElfWorker | SnowWorker | BearWorker | MagicWorker;
+/** One picture of each helper for the shop, then the kitten. Elves look the other way, so they turn around first. */
+export const portraits = () => { const e = new THREE.Group(), little = elf(1); little.rotation.y = Math.PI; e.add(little); const cat = new THREE.Group(); cat.add(kitten()); return [...HELPERS.map(({ id }) => (id === "elf" ? e : id === "snowman" ? snowThrower() : id === "bear" ? polarBear() : posed(id))), cat]; };
+const posed = (id: keyof typeof MODELS) => { const m = MODELS[id](); m.move(0.4, id === "dragon" ? 0.5 : -1); return m.mesh; };
+export const hire = (id: (typeof HELPERS)[number]["id"], i: number): Worker => (id === "elf" ? new ElfWorker(i) : id === "snowman" ? new SnowWorker(i) : id === "bear" ? new BearWorker(i) : new MagicWorker(id, i));

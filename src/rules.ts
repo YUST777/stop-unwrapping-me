@@ -30,7 +30,7 @@ export const TOOLS: Tool[] = [
   { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 32e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 3.1], [100000, 25], [200000, 170], [350000, 5800], [500000, 370000], [650000, 5300000], [800000, 6800000], [900000, 11000000], [1000000, 19000000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 4.1], [100000, 27], [200000, 320], [350000, 13000], [500000, 720000], [650000, 5300000], [800000, 7300000], [900000, 17000000], [1000000, 26000000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
@@ -38,7 +38,7 @@ const between = (points: [number, number][], x: number) => {
 };
 export const tough = (ripped: number) => between(TOUGH, ripped);
 /** Saves from before the shop, or from before the later tools, get the money that they would have earned by now. */
-export const backPay = (ripped: number) => between([[0, 1], [10000, 22000], [100000, 5e6], [200000, 120e6], [300000, 3.3e9], [400000, 140e9], [500000, 8.6e12], [600000, 49e12], [700000, 260e12], [800000, 420e12], [900000, 610e12], [1000000, 880e12]], ripped);
+export const backPay = (ripped: number) => between([[0, 1], [10000, 23000], [100000, 5.9e6], [200000, 220e6], [300000, 6.9e9], [400000, 290e9], [500000, 20e12], [600000, 180e12], [700000, 400e12], [800000, 700e12], [900000, 1.1e15], [1000000, 1.9e15]], ripped);
 /** Levels never end. Each one adds a part, and at 10, 25, 50 and then every 50 there is a big jump. */
 export const steps = (level: number, part: number, jump = 1.5) => (1 + level * part) * jump ** ([10, 25].filter((n) => level >= n).length + Math.floor(level / 50));
 /** Paper squares that a job usually tears, because some of it is always gone already. */
@@ -76,14 +76,22 @@ export type Sharp = Pick<ReturnType<typeof upgraded>, "power" | "each">;
 export const levelPrice = (i: number, level: number) => Math.round(Math.max(30, TOOLS[i].price * 0.12) * 1.45 ** level);
 
 /** Helpers work by themselves. Power is a part of your best tool, turn is seconds per job, area is square metres per job, grow is how fast the price climbs. */
-export type Helper = { id: "elf" | "snowman" | "bear"; name: string; max: number; price: number; grow: number; power: number; turn: number; about: string };
+export type Helper = { id: "elf" | "flyer" | "snowman" | "ginger" | "broom" | "bear" | "owl" | "robot" | "ghost" | "fairy" | "gnome" | "dragon" | "yeti"; name: string; max: number; price: number; grow: number; power: number; turn: number; about: string; /** Square metres of paper in one job, on a present of this size. */ area: (s: number) => number };
 export const HELPERS: Helper[] = [
-  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3.6, power: 0.06, turn: 1.9, about: "Jumps up and slides down the paper" },
-  { id: "snowman", name: "Snowman", max: 4, price: 9000, grow: 4.5, power: 0.05, turn: 2.2, about: "Throws snowballs that burst big holes" },
-  { id: "bear", name: "Polar bear", max: 2, price: 2_500_000, grow: 9, power: 0.08, turn: 2.8, about: "Five metres of claws" },
+  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3.6, power: 0.06, turn: 1.9, about: "Slides down the paper", area: (s) => 0.7 * s * 1.1 },
+  { id: "flyer", name: "Flying scissors", max: 3, price: 900, grow: 4.5, power: 0.03, turn: 2.6, about: "Snip in the air", area: () => 4.6 },
+  { id: "snowman", name: "Snowman", max: 4, price: 9000, grow: 4.5, power: 0.05, turn: 2.2, about: "Throws snowballs", area: () => Math.PI * 1.5 ** 2 },
+  { id: "ginger", name: "Gingerbread man", max: 3, price: 70e3, grow: 4.5, power: 0.03, turn: 2.4, about: "Runs up the wall", area: () => 6 },
+  { id: "broom", name: "Magic broom", max: 2, price: 500e3, grow: 6, power: 0.035, turn: 2.8, about: "Sweeps paper off", area: () => 11 },
+  { id: "bear", name: "Polar bear", max: 2, price: 3e6, grow: 8, power: 0.08, turn: 2.8, about: "Five metres of claws", area: () => 3 * 0.9 * 4.5 },
+  { id: "owl", name: "Snow owl", max: 2, price: 22e6, grow: 7, power: 0.035, turn: 2.6, about: "Dives past the paper", area: () => 9 },
+  { id: "robot", name: "Tin robot", max: 2, price: 160e6, grow: 7, power: 0.04, turn: 3, about: "Drills a straight road", area: () => 9 },
+  { id: "ghost", name: "Christmas ghost", max: 2, price: 1.3e9, grow: 7, power: 0.04, turn: 3, about: "Spins round holes", area: () => 14 },
+  { id: "fairy", name: "Sugar fairy", max: 2, price: 10e9, grow: 7, power: 0.04, turn: 3, about: "Draws stars", area: () => 8.5 },
+  { id: "gnome", name: "Gnome wizard", max: 2, price: 80e9, grow: 7, power: 0.045, turn: 2.8, about: "Throws lightning", area: () => 10 },
+  { id: "dragon", name: "Baby dragon", max: 1, price: 600e9, grow: 7, power: 0.07, turn: 3, about: "Only a small fire", area: () => 7 },
+  { id: "yeti", name: "Yeti", max: 1, price: 4e12, grow: 7, power: 0.08, turn: 2.6, about: "Two fists, two holes", area: () => 13 },
 ];
-/** How much paper one job of each helper covers. */
-export const jobArea = (k: number, s: number) => [0.7 * s * 1.1, Math.PI * 1.5 ** 2, 3 * 0.9 * 4.5][k];
 export const hirePrice = (h: Helper, hired: number) => Math.round((h.price * h.grow ** hired) / 10) * 10;
 
 /** Power that reached the paper by tearing this many fresh squares. */
@@ -112,6 +120,56 @@ export class Side {
   }
   get part() { return this.torn / (CELLS * CELLS * DONE); }
   reset() { this.cells.fill(0); this.torn = 0; }
+}
+
+/** Every thrown thing leaves its own hole. A stroke goes from one place to another with a round brush, all in parts of the hole's width. */
+export type Stroke = [x0: number, y0: number, x1: number, y1: number, width: number];
+const ring = (n: number, r: number, w: number, turn = 0): Stroke[] => Array.from({ length: n }, (_, i) => { const a = turn + (i / n) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r; return [x, y, x, y, w]; });
+const rays = (n: number, from: number, to: number, w: number, turn = 0): Stroke[] => Array.from({ length: n }, (_, i) => { const a = turn + (i / n) * Math.PI * 2; return [Math.cos(a) * from, Math.sin(a) * from, Math.cos(a) * to, Math.sin(a) * to, w]; });
+const spiral = (turn: number): Stroke[] => Array.from({ length: 5 }, (_, i) => { const p = (k: number) => [Math.cos(turn + k * 0.5) * k * 0.115, Math.sin(turn + k * 0.5) * k * 0.115]; return [...p(i), ...p(i + 1), 0.26 - i * 0.035] as Stroke; });
+const SHAPES: Partial<Record<Tool["id"], Stroke[]>> = {
+  // A hook with a long stick.
+  cane: [[-0.12, -0.55, -0.12, 0.25, 0.3], [-0.12, 0.25, 0.02, 0.45, 0.3], [0.02, 0.45, 0.24, 0.45, 0.3], [0.24, 0.45, 0.36, 0.22, 0.3]],
+  // One big hole and the splinters around it.
+  bauble: [[0, 0, 0, 0, 0.62], ...ring(7, 0.52, 0.2)],
+  // Two antlers over two hooves.
+  deer: [[-0.1, -0.05, -0.38, 0.4, 0.2], [-0.24, 0.18, -0.52, 0.2, 0.16], [0.1, -0.05, 0.38, 0.4, 0.2], [0.24, 0.18, 0.52, 0.2, 0.16], [0, -0.1, 0, -0.1, 0.46], [-0.26, -0.48, -0.26, -0.4, 0.26], [0.26, -0.48, 0.26, -0.4, 0.26]],
+  // A splash with drops that run down.
+  snow: [[0, 0.1, 0, 0.1, 0.66], [-0.36, 0.34, -0.36, 0.34, 0.22], [0.42, 0.22, 0.42, 0.22, 0.18], [-0.22, 0, -0.22, -0.45, 0.15], [0.05, 0, 0.05, -0.6, 0.15], [0.27, 0, 0.27, -0.36, 0.13]],
+  // A flame that burns upward.
+  fire: [[0, -0.18, 0, -0.18, 0.62], [0, 0, 0.06, 0.5, 0.28], [-0.2, -0.1, -0.3, 0.3, 0.2], [0.22, -0.1, 0.34, 0.24, 0.18], [-0.14, 0.62, -0.14, 0.62, 0.1], [0.3, 0.52, 0.3, 0.52, 0.09]],
+  // An exploding star.
+  rocket: [[0, 0, 0, 0, 0.36], ...rays(9, 0.1, 0.56, 0.12), ...ring(9, 0.66, 0.11, 0.35)],
+  // A belly, two wings and two feet.
+  penguin: [[0, -0.16, 0, 0.18, 0.56], [0, 0.42, 0, 0.42, 0.34], [-0.24, 0.16, -0.52, -0.16, 0.17], [0.24, 0.16, 0.52, -0.16, 0.17], [-0.16, -0.5, -0.26, -0.56, 0.17], [0.16, -0.5, 0.26, -0.56, 0.17]],
+  // Rails.
+  train: [[-0.85, 0.2, 0.85, 0.2, 0.2], [-0.85, -0.2, 0.85, -0.2, 0.2], ...[-0.68, -0.34, 0, 0.34, 0.68].map((x): Stroke => [x, -0.36, x, 0.36, 0.13])],
+  // Five points.
+  wand: Array.from({ length: 5 }, (_, i): Stroke => { const p = (n: number) => [Math.cos(Math.PI / 2 + (n * 4 * Math.PI) / 5) * 0.62, Math.sin(Math.PI / 2 + (n * 4 * Math.PI) / 5) * 0.62]; return [...p(i), ...p(i + 1), 0.17] as Stroke; }).concat([[0, 0, 0, 0, 0.42]]),
+  // The word HO.
+  sleigh: [[-0.58, -0.4, -0.58, 0.4, 0.2], [-0.16, -0.4, -0.16, 0.4, 0.2], [-0.58, 0, -0.16, 0, 0.18], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i): Stroke => { const p = (n: number) => [0.4 + Math.cos((n / 8) * 6.283) * 0.24, Math.sin((n / 8) * 6.283) * 0.4]; return [...p(i), ...p(i + 1), 0.2] as Stroke; })],
+  // A crescent with a small star.
+  moon: [...[-3, -2, -1, 0, 1, 2].map((i): Stroke => { const p = (n: number) => [-0.08 - Math.cos(n * 0.42) * 0.44, Math.sin(n * 0.42) * 0.52]; return [...p(i), ...p(i + 1), 0.4 - Math.abs(i + 0.5) * 0.09] as Stroke; }), ...rays(5, 0, 0.2, 0.1, 1.57).map(([a, b, c, d, w]): Stroke => [a + 0.34, b + 0.1, c + 0.34, d + 0.1, w])],
+  // A galaxy with three arms.
+  globe: [[0, 0, 0, 0, 0.34], ...spiral(0), ...spiral(2.094), ...spiral(4.189)],
+};
+/** Every shape is made as big as a round hole of the same width, so a pretty hole is worth the same. */
+const FITTED = Object.fromEntries(Object.entries(SHAPES).map(([id, list]) => {
+  const N = 90, R = 1.1;
+  let hit = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i / N - 0.5) * 2 * R, y = (j / N - 0.5) * 2 * R;
+    if (list.some(([a, b, c, d, w]) => { const dx = c - a, dy = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a - dx * t, y - b - dy * t) < w / 2; })) hit++;
+  }
+  const k = Math.sqrt(Math.PI / 4 / (hit * ((2 * R) / N) ** 2));
+  return [id, list.map((s) => s.map((v) => v * k) as Stroke)];
+})) as Partial<Record<Tool["id"], Stroke[]>>;
+/** The strokes of one hit on a side. `spin` from 0 to 1 turns it, so two holes never look the same. Shapes with an up and a down only lean a little. */
+export function impact(id: Tool["id"], x: number, y: number, wide: number, spin: number): Stroke[] {
+  const a = (spin - 0.5) * (["bauble", "rocket", "globe"].includes(id) ? 6.283 : 0.5), c = Math.cos(a), s = Math.sin(a), list = (FITTED[id] ?? [[0, 0, 0, 0, 1]]).map(([x0, y0, x1, y1, w]): Stroke => [x + (x0 * c - y0 * s) * wide, y + (x0 * s + y0 * c) * wide, x + (x1 * c - y1 * s) * wide, y + (x1 * s + y1 * c) * wide, w * wide]);
+  // Close to the end one hit is bigger than the side, and nothing may stay between the strokes.
+  if (wide > 0.95) list.push([x, y, x, y, wide - 0.35]);
+  return list;
 }
 
 /** Prizes are a part of what you earned lately, so they feel right at any time of the game. */
@@ -148,7 +206,7 @@ export const GIFTS = [
 export const gifted = (gifts: number[], kind: number) => 1 + (gifts[kind] ?? 0) * GIFTS[kind].step;
 
 /** The mini boss. `life` is how many seconds of steady hits with your best tool he survives. */
-export const BOSS = { every: 200, warn: 30, stay: 50, life: 13, prize: 0.3, takes: 0.1 };
+export const BOSS = { every: 200, warn: 30, stay: 50, life: 13, prize: 0.3, takes: 0.1, /** What a hit knocks out of your pockets, as a part of your money. */ coal: 0.08, slap: 0.06 };
 /** Every boss but the first can be hurt by one tool only. */
 export const BOSSES: { id: string; name: string; weak?: Tool["id"]; how: string; seconds: number }[] = [
   { id: "king", name: "King Krampus", how: "Throw anything at him", seconds: 1 },
