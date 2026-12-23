@@ -9,39 +9,58 @@ export const CELLS = 24;
 /** The rest of a side falls off by itself once this much is torn. */
 export const DONE = 0.72;
 
-/** Hand tools tear along your mouse. Tools with a wait throw something that tears a round hole. */
-export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "deer" | "snow" | "rocket" | "train" | "sleigh"; name: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number };
+/** Hand tools tear along your mouse. Tools with a wait throw something that tears round holes.
+ *  Power is how many layers of new paper a tool takes in a second, at any size of the present, so a dearer tool is always the better one. */
+export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "deer" | "snow" | "rocket" | "train" | "sleigh"; name: string; about: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number; /** Big tools also tear the sides next to the one they hit. */ sides?: number };
 export const TOOLS: Tool[] = [
-  { id: "hands", name: "Hands", price: 0, power: 0.4, width: 1.25, speed: 11, range: 8 },
-  { id: "scissors", name: "Scissors", price: 120, power: 0.62, width: 1.8, speed: 14, range: 9 },
-  { id: "saw", name: "Chainsaw", price: 1000, power: 0.85, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", price: 4000, power: 1.05, width: 3.6, speed: 0, range: 14, wait: 0.45 },
-  { id: "deer", name: "Reindeer", price: 11000, power: 1.45, width: 4.4, speed: 0, range: 14, wait: 0.5 },
-  { id: "snow", name: "Snow cannon", price: 24000, power: 1.85, width: 3.4, speed: 0, range: 18, wait: 0.16 },
-  { id: "rocket", name: "Fireworks", price: 36000, power: 2.15, width: 5, speed: 0, range: 20, wait: 0.28 },
-  { id: "train", name: "Toy train", price: 74000, power: 2.65, width: 7, speed: 0, range: 26, wait: 0.7 },
-  { id: "sleigh", name: "Santa", price: 120000, power: 3.3, width: 8.5, speed: 0, range: 40, wait: 0.9 },
+  { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
+  { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 100, power: 30, width: 1.8, speed: 14, range: 9 },
+  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 900, power: 68, width: 2.6, speed: 17, range: 10 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 8000, power: 150, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 65_000, power: 330, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 500_000, power: 740, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 4_000_000, power: 1700, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 30_000_000, power: 4100, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 300_000_000, power: 10_000, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
 ];
-/** The price of the next tool. Prizes are a part of it, so they feel right at any time of the game. */
-export const goalPrice = (owned: number) => TOOLS[owned]?.price ?? 150_000;
-export const LEVELS = 5;
-/** A tool after some upgrades: a third stronger and a little wider each time. */
-export const upgraded = (t: Tool, level: number): Tool => ({ ...t, power: t.power * 1.33 ** level, width: t.width * 1.05 ** level });
-/** Upgrades cost a slice of the next tool, and each one costs more than the last. */
-export const upgradePrice = (i: number, level: number) => Math.round(((TOOLS[i + 1]?.price ?? 450_000) * 0.07 * 1.55 ** level) / 5) * 5;
+/** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 1.1], [100000, 4], [200000, 23], [350000, 160], [500000, 2800], [650000, 19000], [800000, 59000], [900000, 380000], [1000000, 380000]];
+/** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
+const between = (points: [number, number][], x: number) => {
+  const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
+  return p * (q / p) ** ((x - a) / (b - a));
+};
+export const tough = (ripped: number) => between(TOUGH, ripped);
+/** Saves from before the shop get the money that they would have earned by now. */
+export const backPay = (ripped: number) => between([[0, 1], [10000, 20000], [100000, 940000], [200000, 11000000], [300000, 96000000], [400000, 660000000], [500000, 8100000000], [600000, 140000000000], [700000, 7200000000000], [800000, 77000000000000], [900000, 220000000000000], [1000000, 650000000000000]], ripped);
+/** Levels never end. Each one adds a part, and at 10, 25, 50 and then every 50 there is a big jump. */
+export const steps = (level: number, part: number, jump = 1.5) => (1 + level * part) * jump ** ([10, 25].filter((n) => level >= n).length + Math.floor(level / 50));
+/** Paper squares that a job usually tears, because some of it is always gone already. */
+const usual = (area: number, s: number) => Math.max(1, CELLS * CELLS * 0.6 * Math.min(1, area / (s * s)));
+/** Power for one square of paper, so that `seconds` of work on `area` square metres is worth what it should be. */
+export const each = (power: number, seconds: number, area: number, s: number) => (power * seconds) / usual(area, s);
+/** A tool after some upgrades, for a present of this size. */
+export function upgraded(t: Tool, level: number, s: number) {
+  const power = t.power * steps(level, 0.07), width = t.width * (1 + Math.min(level, 50) * 0.004), area = t.wait ? (Math.PI / 4) * width ** 2 * (1 + 2 * (t.sides ?? 0) ** 2) : width * t.speed * 0.15 + (Math.PI / 4) * width ** 2;
+  return { ...t, power, width, each: each(power, t.wait ?? 0.25, area, s) };
+}
+export type Sharp = Pick<ReturnType<typeof upgraded>, "power" | "each">;
+export const levelPrice = (i: number, level: number) => Math.round(Math.max(30, TOOLS[i].price * 0.12) * 1.25 ** level);
 
-/** Helpers work by themselves. Power is a part of your best tool, turn is seconds per job, grow is how fast the price climbs. */
+/** Helpers work by themselves. Power is a part of your best tool, turn is seconds per job, area is square metres per job, grow is how fast the price climbs. */
 export type Helper = { id: "elf" | "snowman" | "bear"; name: string; max: number; price: number; grow: number; power: number; turn: number; about: string };
 export const HELPERS: Helper[] = [
-  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3, power: 0.5, turn: 1.9, about: "Jumps up and slides down the paper" },
-  { id: "snowman", name: "Snowman", max: 4, price: 2500, grow: 2.6, power: 0.5, turn: 2.2, about: "Throws snowballs that burst big holes" },
-  { id: "bear", name: "Polar bear", max: 2, price: 24000, grow: 3.2, power: 0.6, turn: 2.8, about: "Five metres of claws" },
+  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3.6, power: 0.06, turn: 1.9, about: "Jumps up and slides down the paper" },
+  { id: "snowman", name: "Snowman", max: 4, price: 9000, grow: 4.5, power: 0.05, turn: 2.2, about: "Throws snowballs that burst big holes" },
+  { id: "bear", name: "Polar bear", max: 2, price: 2_500_000, grow: 9, power: 0.08, turn: 2.8, about: "Five metres of claws" },
 ];
+/** How much paper one job of each helper covers. */
+export const jobArea = (k: number, s: number) => [0.7 * s * 1.1, Math.PI * 1.5 ** 2, 3 * 0.9 * 4.5][k];
 export const hirePrice = (h: Helper, hired: number) => Math.round((h.price * h.grow ** hired) / 10) * 10;
 
-/** Layers removed by tearing this many fresh squares. Each layer pays one dollar, special paper pays more. */
-export const layersFor = (cells: number, tool: Tool) => (cells / 4) * tool.power;
-export const sideBonus = (tool: Tool) => 25 * tool.power;
+/** Power that reached the paper by tearing this many fresh squares. */
+export const layersFor = (cells: number, t: Sharp) => cells * t.each;
+export const sideBonus = (t: Sharp) => t.power * 0.12;
 
 /** Which squares of one side are already torn. Positions and widths go from 0 to 1. */
 export class Side {
@@ -67,28 +86,30 @@ export class Side {
   reset() { this.cells.fill(0); this.torn = 0; }
 }
 
+/** Prizes are a part of what you earned lately, so they feel right at any time of the game. */
+export const prizeGoal = (perSecond: number) => Math.max(300, perSecond * 240);
 /** Golden cookies: more money, faster helpers, a rain of cookies, whole sides in one swipe, or a small gift. */
 export const BOOST = 3;
 /** How long each bonus lasts. Two different ones work together, and the same one again adds its time. */
 export const LASTS = { gold: 20, rush: 20, storm: 7, frenzy: 13, clot: 20, power: 25 };
 export type Boost = keyof typeof LASTS;
 export type Prize = { kind: "gold" | "rush" | "storm" | "frenzy" } | { kind: "luck"; cash: number };
-export const cookiePrize = (roll: number, helpers: boolean, owned: number): Prize =>
-  roll < 0.28 ? { kind: "gold" } : roll < 0.43 ? { kind: "storm" } : roll < 0.58 ? { kind: "frenzy" } : roll < 0.78 && helpers ? { kind: "rush" } : { kind: "luck", cash: Math.round((goalPrice(owned) * 0.1) / 10) * 10 };
+export const cookiePrize = (roll: number, helpers: boolean, goal: number): Prize =>
+  roll < 0.28 ? { kind: "gold" } : roll < 0.43 ? { kind: "storm" } : roll < 0.58 ? { kind: "frenzy" } : roll < 0.78 && helpers ? { kind: "rush" } : { kind: "luck", cash: Math.round(goal * 0.1) };
 /** What Santa drops from the sky. It is always good. */
 export const dropPrize = (roll: number, helpers: boolean): Exclude<Boost, "clot"> => (roll < 0.35 ? "power" : roll < 0.55 ? "gold" : roll < 0.7 ? "frenzy" : roll < 0.85 || !helpers ? "storm" : "rush");
 
 /** Red cookies come while the present is angry. More than half of them are good, but the bad ones hurt. */
-export const redPrize = (roll: number, cash: number, owned: number): { kind: "jackpot" | "ruin"; cash: number } | { kind: "clot" } =>
-  roll < 0.55 ? { kind: "jackpot", cash: Math.round((goalPrice(owned) * 0.3) / 10) * 10 } : roll < 0.8 ? { kind: "ruin", cash: Math.floor(cash * 0.15) } : { kind: "clot" };
+export const redPrize = (roll: number, cash: number, goal: number): { kind: "jackpot" | "ruin"; cash: number } | { kind: "clot" } =>
+  roll < 0.55 ? { kind: "jackpot", cash: Math.round(goal * 0.3) } : roll < 0.8 ? { kind: "ruin", cash: Math.floor(cash * 0.15) } : { kind: "clot" };
 
 /** From half of the layers on the present is angry: its paper pays more, but bad things happen more often. Cocoa calms it. */
 export const ANGRY = { from: 500_000, pays: 1.25, calm: 240 };
-export const cocoaPrice = (owned: number) => Math.round((goalPrice(owned) * 0.04) / 10) * 10;
+export const cocoaPrice = (goal: number) => Math.round(goal * 0.04);
 
 /** Santa sits by the fire. Every meal makes him bigger, and he gives a gift that stays. */
 export const SANTA = 10;
-export const santaPrice = (level: number) => Math.round((150 * 2.1 ** level) / 10) * 10;
+export const santaPrice = (level: number) => Math.round((150 * 5 ** level) / 10) * 10;
 export const GIFTS = [
   { name: "Gold dust", about: "all paper pays 6% more", step: 0.06 },
   { name: "Warm soup", about: "helpers work 8% faster", step: 0.08 },
@@ -101,7 +122,7 @@ export const gifted = (gifts: number[], kind: number) => 1 + (gifts[kind] ?? 0) 
 /** The mini boss. `life` is how many seconds of steady hits with your best tool he survives. */
 export const BOSS = { every: 230, warn: 30, stay: 45, life: 13, prize: 0.3, takes: 0.1 };
 /** Damage is counted in seconds, so an old tool still works, only slower. */
-export const bossHit = (tool: Tool, best: Tool) => (tool.wait ?? 0) * Math.min(1, tool.power / best.power);
+export const bossHit = (tool: { wait?: number; power: number }, best: { power: number }) => (tool.wait ?? 0) * Math.min(1, (tool.power / best.power) ** 0.25);
 
 /** Saves from before the candy cane, the snow cannon and the train knew only these tools. */
 export const OLD_TOOLS = ["hands", "scissors", "saw", "deer", "rocket", "sleigh"];

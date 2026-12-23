@@ -19,4 +19,4 @@ On the dev server the game also logs real play (keys, clicks, position, money, p
 
 ## Controls
 
-Drag to rip, WASD to walk, hold Tab or the right mouse button for the wheel, 1 to 6 for tools, E to upgrade, F to sit by the fire (hold the mouse to roast, Q for the phone, scroll for the next video), Q to buy the next thing, M to mute.
+Drag to rip, WASD to walk, P or Tab for the shop, 1 to 9 for tools, E to buy the best thing you can pay, F to sit by the fire (hold the mouse to roast, Q for the phone, scroll for the next video), Q to buy the next thing, M to mute.

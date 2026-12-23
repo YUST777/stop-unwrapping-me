@@ -1,28 +1,31 @@
 import type { Counts } from "./goals";
 /** What the narrator knows about you. */
-export type Life = Counts & { ripped: number; owned: number; team: number[]; cat: number; played: number; won: number; cash: number };
+export type Life = Counts & { ripped: number; owned: number; levels: number[]; team: number[]; train: number[]; stands: number[]; cat: number; played: number; won: number; cash: number };
 
 /** Said when one of these numbers goes up. Each line is said once, in order. */
 export const EVENTS: Partial<Record<keyof Life, string[]>> = {
-  sides: ["One side, clean. You can stop now, and call it a good day. You won't, will you?", "You finish a side, and there is another side. I find that either sad or beautiful.", "Someone folded that corner with great care. I only mention it.", "You're getting faster. I'm not sure that's the same as getting somewhere."],
-  cookies: ["You looked away from your work, and it paid you. Remember that feeling.", "A golden cookie. It asked for nothing. Those are the good ones.", "Another cookie. You hear the bell now even when it isn't ringing, don't you?"],
-  missed: ["There was a cookie. It waited for you. It's gone now, and that's fine.", "You missed another one. Everyone does. Most people don't have someone telling them about it.", "Gone. You'll think about that cookie longer than you had it."],
+  sides: ["One side, clean. You can stop now, and call it a good day. You won't, will you?", "You finish a side, and there is another side. I find that either sad or beautiful.", "Someone folded that corner with great care. I only mention it.", "You're getting faster. I'm not sure that's the same as getting somewhere.", "A whole side. It took you a moment. I've seen glaciers with more ambition.", "Another side. My grandmother rips faster, and she's a painting."],
+  cookies: ["You looked away from your work, and it paid you. Remember that feeling.", "A golden cookie. It asked for nothing. Those are the good ones.", "Another cookie. You hear the bell now even when it isn't ringing, don't you?", "You caught it. A cookie. Hanging in the air. Not moving. Well done, hunter.", "You run for cookies like that, but you walk to the present. Interesting."],
+  missed: ["There was a cookie. It waited for you. It's gone now, and that's fine.", "You missed another one. Everyone does. Most people don't have someone telling them about it.", "Gone. You'll think about that cookie longer than you had it.", "It was gold. It was glowing. It rang a bell. And you missed it. I'm not angry, I'm taking notes.", "Missed again. The cookie was the size of your head. That's how I know it's big.", "You know the big shiny thing was the good thing, yes? Just checking."],
   jackpots: ["You trusted something red and angry, and it paid. Please don't learn anything from that."],
   storms: ["It's raining cookies. For once, don't think. Just reach."],
   frenzies: ["Ah. Now you're not ripping any more. Now it's only happening."],
-  burnt: ["You burned it. It takes four seconds to do well, and five to ruin.", "Burned again. You were so close. You're always close, that's what makes it hurt."],
+  burnt: ["You burned it. It takes four seconds to do well, and five to ruin.", "Burned again. You were so close. You're always close, that's what makes it hurt.", "You've now burned so many that the fire has asked for a different player."],
   perfect: ["Golden all around. Nobody will ever see it but you and me. It still counts."],
-  beaten: ["He came to take, and he left with less. I think he needed that.", "Krampus again. You two should talk some day."],
-  bosses: ["It was big, and now it's gone, and the present is still here. Most big things are like that.", "You won. I had something ready in case you lost. I'll keep it."],
-  coal: ["That was coal. You'll get up. You're very good at getting up."],
+  beaten: ["He came to take, and he left with less. I think he needed that.", "Krampus again. You two should talk some day.", "You hit a small goat until money came out. That's on your record now."],
+  bosses: ["It was big, and now it's gone, and the present is still here. Most big things are like that.", "You won. I had something ready in case you lost. I'll keep it.", "You beat him! I had already written your apology. I'll change the name on it."],
+  coal: ["That was coal. You'll get up. You're very good at getting up.", "It had a red ring. The red ring said: coal lands here. You read it, and you stayed.", "Hit again. You dodge like a wardrobe.", "The coal isn't even aiming any more. It just trusts you."],
   drops: ["Santa gave you something, and you didn't have to earn it. Can you live with that?"],
-  sneezes: ["It sneezed on you. After everything you've done, that seems fair."],
+  sneezes: ["It sneezed on you. After everything you've done, that seems fair.", "Sneezed on again. You're standing in front of a nose the size of a door. Think about it."],
   hops: ["It moved. You walk over and you start again. That's the whole trick, to most things."],
   cocoa: ["You were cruel for an hour, and then you brought cocoa. People are strange. I like them."],
-  videos: ["You're inside a game, watching a phone. I won't say anything."],
+  videos: ["You're inside a game, watching a phone. I won't say anything.", "Your elves are working in the cold, and you're watching a cat fall off a table. Leadership."],
   cat: ["You have a kitten now. It doesn't care how many layers are left. Learn from it."],
-  broke: ["You have nothing now. That's not so bad. You had nothing when you started, and look."],
+  broke: ["You have nothing now. That's not so bad. You had nothing when you started, and look.", "Zero dollars. You buy like someone who has never met tomorrow."],
+  poor: ["You can't afford that. You clicked it anyway. That's how my nephew bought a boat.", "Still no money. The button didn't get cheaper because you believe in it.", "Clicking harder doesn't make you richer. I tried it too, in the eighties."],
+  fled: ["He got away with your money. He walked. Slowly. I could see him the whole time.", "You lost again. To something made of snow. In winter, fine, but still.", "He took your money and he waved. You waved back. Why did you wave back?"],
   snowman: ["A family of snowmen. They know about spring. They stand there smiling anyway."],
+  won: ["A trophy. For that. When I was young, we got a potato, and we had to give it back.", "Another trophy. They give you money now, so I can't even make fun of it. I'll find a way.", "A trophy, again. At this point they're just being polite.", "You're collecting trophies like they'll keep you warm. They won't. Buy a chair.", "One more. Your mother would be so proud, if you ever called her.", "I'd clap, but I'm holding a cup. It's empty. I'm just holding it.", "That's a real achievement. No, sorry. That's an achievement.", "Another one! I told my friends about you. They asked me to stop."],
 };
 
 /** Quiet thoughts for when nothing is happening. The last one that is true and new gets said, so the ones about this moment come first. */
@@ -77,11 +80,43 @@ export const THOUGHTS: [when: (n: Life) => boolean, text: string][] = [
   [(n) => n.still > 25 && n.still < 60, "You've stopped. Good. Nothing here is in a hurry except you."],
   [(n) => n.still > 70, "Still here? So am I. We don't have to do anything."],
   [(n) => n.still > 110, "If you've gone to make tea, I'll just keep talking to the snow. The snow is a good listener."],
+  // Friendly insults about what you do. New lines go at the end, because recordings are named by their place in this list.
+  [(n) => n.ripped > 40 && n.ripped < 900, "You're ripping paper with your fingers, one million times. There's a shop. It's on P. I'm not judging. I am, a little."],
+  [(n) => n.air > 12, "You keep pulling at the air. The present is the big square thing. With the face."],
+  [(n) => n.air > 60, "Sixty times you've hit nothing. The nothing is starting to look tired."],
+  [(n) => n.far > 15, "You're too far away. Your arms are not that long. Look at them. Look at your arms."],
+  [(n) => n.bought > 12, "You bought something, looked at the price of the next one, and laughed. Then you bought it. I watched it happen."],
+  [(n) => n.bought > 60, "Sixty things. You came here to open one present, and now you run a company. Classic you."],
+  [(n) => n.bought > 200, "Two hundred things you've bought. None of them for anybody else. On Christmas."],
+  [(n) => n.bought > 500, "Five hundred. The shop has named a chair after you. It isn't a good chair."],
+  [(n) => n.stands[0] > 0, "A cocoa stand. In a garden with one customer, and he's the owner. Bold."],
+  [(n) => n.stands[1] > 4, "You sell the paper you rip off. To the people who wrapped it. That's either genius, or a crime."],
+  [(n) => n.stands[4] > 0, "You opened a school for snowmen. They'll graduate, and then it'll be April. You monster."],
+  [(n) => n.stands[5] > 0, "A hotel made of gingerbread. In the rain it's a soup. Did you ask anybody? No. You never do."],
+  [(n) => n.stands[9] > 0, "You opened an office for wishes, and you put it on hold music. I'm almost impressed. Almost."],
+  [(n) => n.train[0] > 9, "Your elves have been to school longer than you have. They talk about it when you're not here."],
+  [(n) => n.levels[0] > 14, "You paid good money to make your hands stronger. There's a chainsaw right there. It's crying."],
+  [(n) => n.owned > 3 && n.by_hands > n.ripped / 3 && n.ripped > 2000, "You own a chainsaw, and you use your hands. I've met spoons with more sense."],
+  [(n) => n.shots > 400 && n.owned > 5, "Four hundred shots. The present is twelve metres wide. I'm glad you hit it, I'd have had questions."],
+  [(n) => n.owned > 7, "You drove a train into a present. Say that sentence to a doctor, and see what he writes down."],
+  [(n) => n.owned > 8, "You throw Santa at the present. Santa! He knows where you live. That's his whole job."],
+  [(n) => n.hops > 4 && n.ripped > 9000, "It jumped away from you again. A box did. It has no legs, and it's winning."],
+  [(n) => n.cash > 1e7, "Ten million dollars, and you're still in the same gloves. Rich people are strange."],
+  [(n) => n.cash > 1e9, "You're a billionaire. You could pay someone to open it. You could pay a country. And you're out here, sweating."],
+  [(n) => n.walked > 4000, "Four kilometres, in circles, around a box. Even the kitten thinks it's odd, and it chases its own bottom."],
+  [(n) => n.still > 45 && n.still < 70, "You've stopped moving. Are you thinking? Don't strain anything."],
+  [(n) => n.still > 90 && n.still < 110, "I've seen the snowman do more than this. He's a snowman."],
+  [(n) => n.ripped > 120_000, "The paper is thicker down here. They knew you were coming. They wrapped it angry."],
+  [(n) => n.ripped > 300_000, "Three hundred thousand layers. You could have learned the piano. You'd be bad, but you'd have learned it."],
+  [(n) => n.ripped > 600_000, "Six hundred thousand. There's no word for a person like you. There's a few, but they told me to be nice."],
+  [(n) => n.ripped > 780_000, "You know it's probably socks. All this, and it's socks. I'd laugh so hard."],
+  [(n) => n.ripped > 930_000, "Nearly there. Don't get proud. You did have a bear."],
+  [(n) => n.played > 2700 && n.played < 3300, "Forty-five minutes. A normal person opens a present in ten seconds. I'm just putting that here."],
 ];
-export const BACK = ["You came back. The present saw you first. It didn't say anything, it just sighed.", "Oh. It's you. I left everything exactly where you left it.", "Back again. You could have done anything else. That's the nicest thing about it."];
+export const BACK = ["You came back. The present saw you first. It didn't say anything, it just sighed.", "Oh. It's you. I left everything exactly where you left it.", "Back again. You could have done anything else. That's the nicest thing about it.", "You left. The elves cried. I said you'd be back, because you have nothing else on. And I was right."];
 
-/** Seconds between two remarks: he answers quickly, but he thinks slowly. */
-export const ANSWER = 14, THINK = 38;
+/** Seconds between two remarks: he answers quickly, and never stays quiet for long. */
+export const ANSWER = 8, THINK = 24;
 /** The next thing to say, or nothing. `heard` holds the names of all lines you already heard. */
 export function remark(now: Life, before: Life, quiet: number, heard: ReadonlySet<string>): { id: string; text: string } | undefined {
   if (quiet < ANSWER) return;

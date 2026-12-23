@@ -31,7 +31,6 @@
       #tools, #shop { transition: opacity 0.8s; } body.chill :is(#tools, #shop) { opacity: 0; pointer-events: none; }
       #dot { --p: 0%; position: fixed; width: 38px; height: 38px; margin: -19px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 3px, #0007 4px 5px, transparent 6px), conic-gradient(var(--gold) var(--p), #ffffff3d 0); mask: radial-gradient(circle, #000 0 6px, transparent 7px 14px, #000 15px); }
       #dot.far { filter: grayscale(1) brightness(0.6); }
-      #wheel #hand { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px #0009); pointer-events: none; }
       #tools { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: end; gap: 7px; }
       #tools button { position: relative; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; color: var(--cream); background: #1d1230b8; border-radius: 12px; overflow: hidden; }
       #tools img { width: 48px; height: 46px; object-fit: contain; }
@@ -59,18 +58,21 @@
       #volume { display: grid; grid-template-columns: 28px 1fr 3em; align-items: center; gap: 12px; margin: 22px 0 24px; font-size: 18px; font-variant-numeric: tabular-nums; }
       #volume svg { width: 28px; height: 28px; } #volume input { width: 100%; height: 30px; accent-color: var(--red); cursor: pointer; touch-action: none; }
       #settings .row { gap: 24px; } #settings button { padding: 10px 20px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 7px 0 4px #2a0f1e40; } #settings .main { background: var(--red); color: var(--cream); border-color: var(--cream); box-shadow: 0 0 0 4px var(--red), 0 7px 0 4px #2a0f1e40; }
-      #wheel { position: fixed; inset: 0; display: grid; place-items: center; background: #150a2899; }
-      #wheel svg:not(#hand) { grid-area: 1 / 1; width: min(66vmin, 450px); overflow: visible; filter: drop-shadow(0 8px 0 #1a080c80); }
-      #wheel g { cursor: pointer; transform-origin: 50% 50%; transition: transform 0.1s; }
-      #wheel path { fill: #fff3df; stroke: #3a1a20; stroke-width: 4; }
-      #wheel .on path { fill: var(--gold); } #wheel .can path { fill: #86dd7c; } #wheel .locked path { fill: #b9a5b4; }
-      #wheel .locked image { opacity: 0.55; }
-      #wheel .aim { transform: scale(1.07); } #wheel .aim path { stroke: #fff; stroke-width: 7; }
-      #wheel text { font: 600 20px Fredoka, sans-serif; fill: var(--ink); text-anchor: middle; pointer-events: none; } #wheel image { pointer-events: none; }
-      #wheel div { grid-area: 1 / 1; display: grid; justify-items: center; align-content: center; gap: 2px; width: min(23.4vmin, 160px); aspect-ratio: 1; padding: 10px; border-radius: 50%; text-align: center; color: var(--ink); background: #fff3df; box-shadow: inset 0 0 0 4px #3a1a20, inset 0 0 0 9px #fff3df, inset 0 0 0 11px var(--red); pointer-events: none; }
-      #wheel b { font-size: 17px; line-height: 1.05; } #wheel small { font-size: 12px; line-height: 1.2; max-width: 11.5em; }
-      #wheel em { margin-top: 3px; padding: 2px 12px 3px; border-radius: 9px; font-style: normal; font-weight: 600; font-size: 14px; background: #e6d6cc; } #wheel em.can { background: #86dd7c; } #wheel em.on { background: var(--gold); }
-      #wheel i { display: flex; gap: 4px; } #wheel :is(u, s) { width: 11px; height: 6px; border-radius: 6px; background: var(--red); } #wheel s { background: #3a1a2033; }
+      #shop span { min-width: 24px; padding: 1px 7px; border-radius: 12px; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--gold); } #shop span:empty { display: none; }
+      /* The shop: a paper sheet at the right side. Green can be bought now. */
+      #panel { --wide: min(680px, 62vw); position: fixed; right: 0; top: 0; bottom: 0; width: var(--wide); display: flex; flex-direction: column; color: var(--ink); background: var(--cream); box-shadow: -10px 0 0 #2a0f1e59; }
+      #panel header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 16px; padding: 14px 20px 12px; border-bottom: 2px dashed var(--red); } #panel h2 { font-size: 30px; line-height: 1; color: var(--red); } #panel p { grid-row: 2; font-size: 15px; } #panel header span { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 6px; }
+      #panel header button { min-width: 50px; height: 38px; font-size: 16px; background: #ead9cb; border-radius: 10px; } #panel header button[aria-pressed="true"] { background: var(--red); color: var(--cream); }
+      #panel > div { flex: 1; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 14px; padding: 4px 16px 20px; touch-action: pan-y; }
+      #panel h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 4px 6px; font-size: 19px; } #panel h3 small { font-size: 14px; font-weight: 400; }
+      #panel section > div { display: grid; gap: 5px; }
+      #panel section button { position: relative; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 0 9px; width: 100%; min-height: 56px; padding: 5px 11px 5px 6px; text-align: left; background: #ead9cb; border-radius: 12px; }
+      #panel section img { width: 44px; height: 44px; object-fit: contain; } #panel section span { min-width: 0; } #panel section b { display: block; font-size: 16px; line-height: 1.15; } #panel section button small { display: block; font-size: 13px; font-weight: 400; line-height: 1.2; }
+      #panel em { grid-column: 3; grid-row: 1; align-self: start; padding-top: 4px; font-style: normal; font-size: 15px; font-variant-numeric: tabular-nums; } #panel section i { grid-column: 3; grid-row: 1; align-self: end; justify-self: end; font-style: normal; font-size: 21px; line-height: 1.1; opacity: 0.45; }
+      #panel section .can { background: #a5e39a; } #panel section .can:hover { background: #bdf0b3; } #panel section .can:active { translate: 0 2px; } #panel section .can em { color: #14521f; }
+      #panel section :not(.can) > em { color: #9a2b22; } #panel section .locked { background: none; box-shadow: inset 0 0 0 2px #ead9cb; } #panel section .locked img { filter: brightness(0) opacity(0.35); }
+      #panel .hit img { animation: hit 0.22s; } @keyframes hit { 40% { transform: scale(1.3) rotate(-8deg); } }
+      body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(680px, 62vw)) / 2); } body.shopping #mid { width: min(460px, 34vw); } body.shopping :is(#shop, #trophies, #gear, #tip) { display: none !important; }
       #tip { position: fixed; left: 50%; bottom: 112px; translate: -50% 0; display: flex; gap: 18px; padding: 6px 15px; border-radius: 11px; font-size: 18px; font-weight: 600; background: #1d1230c7; pointer-events: none; white-space: nowrap; }
       #tip span { display: flex; align-items: center; gap: 9px; } #tip .no { opacity: 0.55; }
       kbd { min-width: 25px; padding: 1px 7px 2px; border-radius: 6px; font: 600 15px Fredoka, sans-serif; text-align: center; color: var(--ink); background: var(--cream); }
@@ -105,12 +107,14 @@
       #end h2 { font-size: clamp(32px, 5vw, 46px); margin-bottom: 10px; }
       #time { display: block; font-size: 62px; font-weight: 600; line-height: 1.15; }
       #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
-      body:not(.live) :is(#top, #mid, #tools, #shop, #trophies, #tip, #dot, #bubble) { visibility: hidden; }
+      body:not(.live) :is(#panel, #top, #mid, #tools, #shop, #trophies, #tip, #dot, #bubble) { visibility: hidden; }
+      @media (max-width: 1100px) { #panel > div { grid-template-columns: 1fr; } #panel { --wide: min(400px, 62vw); } body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(400px, 62vw)) / 2); } }
       @media (max-width: 700px) {
+        #panel { --wide: 100vw; top: 38dvh; } #panel header { padding: 10px 14px; } body.shopping :is(#mid, #tip) { left: 50%; } body.shopping #mid { width: 92vw; } body.shopping #tools { display: none; }
         #top { left: 10px; top: 10px; } #left { font-size: 38px; } #cash { font-size: 27px; } #mid { top: 150px; width: 92vw; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
         #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #gear { right: 12px; top: 12px; } #gear span { display: none; } #gear { padding: 0 10px; }
         #tools { gap: 4px; max-width: 98vw; } #tools button { width: 40px; height: 48px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 74px; height: 66px; } #tools .on img { width: 46px; height: 42px; } #tools :is(.locked, .can) { width: 60px; } #tools kbd { display: none; } #tip { font-size: 15px; bottom: 92px; }
-        #trophies { right: 12px; bottom: 176px; font-size: 14px; } #trophies kbd { display: none; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
+        #trophies { right: 12px; bottom: 176px; font-size: 14px; } #trophies kbd { display: none; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; }
       }
     </style>
   </head>
@@ -131,14 +135,13 @@
             <li><b>Hold, drag</b>to rip</li>
             <li><b>WASD</b>to walk</li>
             <li><b>1 to 9</b>to change tool</li>
-            <li><b>E</b>to make a tool stronger</li>
-            <li><b>Q</b>to hire a helper</li>
+            <li><b>P or Tab</b>to open the shop</li>
+            <li><b>E</b>to buy the best thing you can pay</li>
             <li><b>Click</b>golden cookies and Krampus</li>
-            <li><b>Tab</b>hold it for the wheel: tools, helpers, everything</li>
             <li><b>T</b>for trophies</li>
             <li><b>Esc</b>for settings, <b style="width:auto">M</b>for sound</li>
           </ul>
-          <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself.</p>
+          <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself. Narrator voice made with ElevenLabs.</p>
           <form method="dialog"><button id="close">Close</button></form>
         </div>
       </dialog>
@@ -148,8 +151,8 @@
       <form method="dialog" class="row"><button type="button" id="help">How to play</button><button class="main">Keep ripping</button></form>
     </div></dialog>
     <dialog id="board"><header><span><h2></h2><p></p></span><form method="dialog"><button>Back to ripping</button></form></header><div tabindex="0"></div></dialog>
-    <button id="shop"><kbd>Tab</kbd>Wheel</button>
-    <div id="wheel" hidden><div></div><svg id="hand" viewBox="0 0 34 34"><path d="M3 2v25l7-6 5 11 6-3-5-10h10z" style="fill:#fff;stroke:#2a0f1e;stroke-width:2.5;stroke-linejoin:round"/></svg></div>
+    <button id="shop"><kbd>P</kbd>Shop <span></span></button>
+    <aside id="panel" aria-label="Shop" hidden></aside>
     <div id="menu">
       <h1>Stop Unwrapping Me!</h1>
       <svg id="logo" viewBox="0 0 440 340" aria-hidden="true">

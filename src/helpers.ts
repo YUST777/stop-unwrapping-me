@@ -330,5 +330,5 @@ export class BearWorker {
   }
 }
 export type Worker = ElfWorker | SnowWorker | BearWorker;
-/** One picture of each helper for the wheel. Elves look the other way, so they turn around first. */
+/** One picture of each helper for the shop. Elves look the other way, so they turn around first. */
 export const portraits = () => { const e = new THREE.Group(), little = elf(1); little.rotation.y = Math.PI; e.add(little); const cat = new THREE.Group(); cat.add(kitten()); return [e, snowThrower(), polarBear(), cat]; };

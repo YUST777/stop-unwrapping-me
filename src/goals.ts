@@ -1,13 +1,14 @@
 import { HELPERS, type Helper, SANTA, TOOLS, type Tool } from "./rules";
+import { STANDS } from "./shop";
 /** What the game counts. Everything here is saved. */
-const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0, drops: 0, missed: 0 };
+const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0, drops: 0, missed: 0, bought: 0, poor: 0, air: 0, far: 0, fled: 0 };
 /** Layers ripped by each tool and each helper, like `by_saw` and `by_elf`. */
 export type By = `by_${Tool["id"] | Helper["id"]}`;
 export type Counts = typeof plain & Record<By, number>;
 export const freshCounts = (): Counts => ({ ...plain, ...(Object.fromEntries([...TOOLS, ...HELPERS].map((t) => [`by_${t.id}`, 0])) as Record<By, number>) });
-type Now = Counts & { ripped: number; owned: number; levels: number[]; team: number[]; cat: number; chair: number; santa: number; played: number; won: number };
+type Now = Counts & { ripped: number; owned: number; levels: number[]; team: number[]; train: number[]; stands: number[]; ups: number; cat: number; chair: number; santa: number; played: number; won: number };
 /** The groups on the trophy board. */
-export const GROUPS = ["Ripping", "Tools", "Helpers", "Cookies", "Bad guys", "By the fire", "Money", "Garden", "Secrets"] as const;
+export const GROUPS = ["Ripping", "Tools", "Helpers", "Cookies", "Bad guys", "By the fire", "Money", "Business", "Garden", "Secrets"] as const;
 export type Goal = { id: string; name: string; how: string; group: (typeof GROUPS)[number]; get: (n: Now) => number; need: number; /** The picture: a tool, a helper or something else. */ art: string };
 const full = (n: number) => n.toLocaleString("en-US");
 /** One thing to do more and more often. `how` gets the number, and "id" keeps old saves valid. */
@@ -20,14 +21,15 @@ const TOOL_NAMES: Record<Tool["id"], [string, string, string]> = {
 /** Early tools are weak and you use them for a short time, so they need less. */
 const MASTERY: Partial<Record<Tool["id"], number[]>> = { hands: [50, 300, 1500], scissors: [50, 400, 2000], saw: [200, 3000, 12_000], cane: [200, 3000, 15_000], deer: [200, 4000, 20_000] };
 const HELPER_NAMES: Record<Helper["id"], [string, string, string, string]> = { elf: ["Little helper", "Elf academy", "Tiny hands, big holes", "Elf and safety"], snowman: ["Do you want to hire one?", "Snow team", "Cold blooded", "Avalanche"], bear: ["Bear with me", "Two is a pair", "Unbearable", "Polar express"] };
+const STAND_NAMES: [string, string][] = [["Hot business", "Cocoa nostra"], ["One man's trash", "Another man's yacht"], ["Rolling in dough", "The upper crust"], ["Branching out", "Money does grow on trees"], ["Cold education", "Melting pot of ideas"], ["Room service", "Five edible stars"], ["Toy story", "Batteries not included"], ["That rings a bell", "Please make it stop"], ["Small world", "Too big to shake"], ["Be careful what you wish for", "Your call is number 9,000"]];
 export const GOALS: Goal[] = [
   ...ladder("Ripping", "hands", "r", (n) => n.ripped, (n) => (n === "1" ? "Rip one layer" : `Rip ${n} layers`), [1, "The first layer"], [100, "It tickles", "tickle"], [1000, "Just getting started"], [5000, "Paper trail"], [10_000, "Paper cut", "10k"], [25_000, "Wrap star"], [50_000, "Rip van Winkle"], [100_000, "Paper storm", "100k"], [250_000, "A quarter of nothing"], [500_000, "Half the present", "half"], [750_000, "Downhill from here"], [900_000, "Nearly naked"], [990_000, "It is getting small"], [999_999, "One left"]),
   ...ladder("Ripping", "hands", "sides", (n) => n.sides, (n) => (n === "1" ? "Finish one side" : `Finish ${n} sides`), [1, "Clean side"], [25, "Every side has a story"], [100, "On all sides"], [500, "Side hustle"], [2000, "Square dance"]),
   ...ladder("Ripping", "hands", "special", (n) => n.special, (n) => (n === "1" ? "Finish a special paper" : `Finish ${n} special papers`), [1, "Shiny!"], [10, "Gold digger"], [50, "Only the good paper"], [250, "Paper connoisseur"]),
   ...TOOLS.flatMap((t) => ladder("Tools", t.id, `by_${t.id}`, (n) => n[`by_${t.id}`], (n) => `Rip ${n} layers with: ${t.name}`, ...(MASTERY[t.id] ?? [200, 5000, 40_000]).map((need, i): [number, string] => [need, TOOL_NAMES[t.id][i]]))),
   ...ladder("Tools", "saw", "owned", (n) => n.owned, (n) => `Own ${n} tools`, [3, "Toy collector", "tools"], [6, "Tool time"], [TOOLS.length, "Full toolbox", "box"]),
-  ...ladder("Tools", "rocket", "up", (n) => n.levels.reduce((a, b) => a + b, 0), (n) => (n === "1" ? "Make a tool stronger" : `Make tools stronger ${n} times`), [1, "A bit better"], [10, "Sharper"], [25, "Overkill"], [TOOLS.length * 5, "Nothing left to improve"]),
-  ...ladder("Tools", "saw", "max", (n) => Math.max(...n.levels), () => "Bring one tool to full power", [5, "My favourite"]),
+  ...ladder("Tools", "rocket", "up", (n) => n.levels.reduce((a, b) => a + b, 0), (n) => (n === "1" ? "Make a tool stronger" : `Make tools stronger ${n} times`), [1, "A bit better"], [10, "Sharper"], [25, "Overkill"], [TOOLS.length * 5, "Nothing left to improve"], [100, "There was something left"], [200, "Sharp as a grandma's tongue"], [350, "Illegal in nine countries"]),
+  ...ladder("Tools", "saw", "max", (n) => Math.max(...n.levels), (n) => `Bring one tool to level ${n}`, [5, "My favourite"], [25, "We are engaged"], [50, "Happily married"]),
   ...ladder("Tools", "rocket", "shots", (n) => n.shots, (n) => `Throw or shoot ${n} times`, [50, "Warm up"], [500, "Trigger happy"], [3000, "Post office of doom"]),
   ...HELPERS.flatMap((h, k) => [...ladder("Helpers", h.id, `team_${h.id}`, (n) => n.team[k], (n) => (n === "1" ? `Hire a helper: ${h.name}` : `Fill the team: ${n} of ${h.name}`), [1, HELPER_NAMES[h.id][0]], [h.max, HELPER_NAMES[h.id][1]]), ...ladder("Helpers", h.id, `by_${h.id}`, (n) => n[`by_${h.id}`], (n) => `Let them rip ${n} layers: ${h.name}`, [1000, HELPER_NAMES[h.id][2]], [50_000, HELPER_NAMES[h.id][3]])]),
   ...ladder("Helpers", "elf", "hired", (n) => n.team.reduce((a, b) => a + b, 0), (n) => `Hire ${n} helpers`, [3, "Small boss", "boss"], [HELPERS.reduce((n, h) => n + h.max, 0), "Christmas union", "all"]),
@@ -51,7 +53,12 @@ export const GOALS: Goal[] = [
   ...ladder("By the fire", "santa", "videos", (n) => n.videos, (n) => `Watch ${n} videos`, [8, "Doomscroller", "scroll"], [50, "Just one more"]),
   ...ladder("By the fire", "santa", "santa", (n) => n.santa, (n) => (n === "1" ? "Feed Santa" : `Feed Santa ${n} times`), [1, "Milk and cookies"], [5, "Bigger belly"], [SANTA, "Final Claus", "claus"]),
   ...ladder("By the fire", "santa", "cocoa", (n) => n.cocoa, (n) => (n === "1" ? "Calm the present with cocoa" : `Calm the present ${n} times`), [1, "Peace talks", "cocoa"], [3, "World peace"]),
-  ...ladder("Money", "present", "money", (n) => n.money, (n) => `Earn $${n} in total`, [100, "Pocket money"], [1000, "Paper route"], [10_000, "Paid in paper"], [100_000, "Big wrapper"], [500_000, "Half a millionaire"], [1_000_000, "Millionaire"], [2_000_000, "Richer than Santa"]),
+  ...ladder("Money", "present", "money", (n) => n.money, (n) => `Earn $${n} in total`, [100, "Pocket money"], [1000, "Paper route"], [10_000, "Paid in paper"], [100_000, "Big wrapper"], [500_000, "Half a millionaire"], [1_000_000, "Millionaire"], [2_000_000, "Richer than Santa"], [25_000_000, "Paper tiger"], [250_000_000, "The one percent"], [2_500_000_000, "Billionaire in a snowstorm"], [50_000_000_000, "Buys the North Pole"], [1_000_000_000_000, "Money has lost its meaning"]),
+  ...STANDS.flatMap((s, i) => ladder("Business", s.id, `stand_${s.id}`, (n) => n.stands[i], (n) => `Own ${n}: ${s.name}`, [1, STAND_NAMES[i][0]], [20, STAND_NAMES[i][1]])),
+  ...ladder("Business", "scraps", "stands", (n) => n.stands.reduce((a, b) => a + b, 0), (n) => `Own ${n} stands in total`, [10, "Small business"], [50, "Christmas market"], [100, "Christmas monopoly"], [250, "The garden is full"]),
+  ...ladder("Business", "present", "ups", (n) => n.ups, (n) => `Buy ${n} upgrades`, [1, "Window shopping"], [10, "Shopping list"], [25, "Impulse control"], [50, "The card is hot"], [80, "Nothing on the shelves"]),
+  ...ladder("Business", "santa", "bought", (n) => n.bought, (n) => `Buy ${n} things`, [100, "Loyal customer"], [300, "The shop knows your name"], [700, "You are the economy"]),
+  ...ladder("Helpers", "elf", "train", (n) => n.train.reduce((a, b) => a + b, 0), (n) => `Train your helpers ${n} times`, [5, "Teacher"], [25, "Headmaster"], [60, "Doctor Elf"]),
   ...ladder("Garden", "present", "hops", (n) => n.hops, (n) => (n === "1" ? "See the present jump" : `See the present jump ${n} times`), [1, "It can do that?!"], [10, "Kangaroo"]),
   ...ladder("Garden", "present", "sneezes", (n) => n.sneezes, (n) => (n === "1" ? "Get sneezed on" : `Get sneezed on ${n} times`), [1, "Bless you"], [6, "Call a doctor"]),
   ...ladder("Garden", "santa", "drops", (n) => n.drops, (n) => (n === "1" ? "Open a present that Santa dropped" : `Open ${n} presents that Santa dropped`), [1, "Air mail"], [5, "Special delivery"], [15, "Santa's favourite"]),
@@ -66,11 +73,6 @@ export const GOALS: Goal[] = [
   ...ladder("Secrets", "secret", "eve", (n) => n.eve, () => "Play on Christmas Eve or Christmas Day", [1, "Shouldn't you be with family?"]),
 ];
 export const reached = (g: Goal, n: Now) => g.get(n) >= g.need;
-export const KITTEN = 400;
-/** The kitten adds half a percent money for every trophy. */
-export const PURR = 0.005;
-export const purr = (kitten: boolean, goals: number) => (kitten ? 1 + goals * PURR : 1);
-
 /** Krampus is a wrinkler: he eats your money, but gives it back with interest when you hit him three times. */
 export const THIEF = { hits: 3, back: 1.2, rate: 0.02 };
 /** How much he takes in one moment. He never takes more than a third of everything you have. */

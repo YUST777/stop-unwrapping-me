@@ -1,10 +1,10 @@
 import { EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
-import { BOOST, BOSS, CELLS, LEVELS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
+import { backPay, BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, TOTAL, layersFor, tough, upgraded } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
-import { sliceAt } from "./wheel";
+import { STANDS, UPS, fresh, stock, take } from "./shop";
 
 test("tearing pays once per square and finishes a side", () => {
   const s = new Side();
@@ -16,28 +16,66 @@ test("tearing pays once per square and finishes a side", () => {
   s.reset();
   expect(s.torn).toBe(0);
 });
-test("the whole game takes half an hour or a bit more, with new tools all the way", () => {
-  const { minutes, bought, wait } = play();
-  console.log(minutes.toFixed(1), "minutes, longest wait", Math.round(wait), "s, tools at", bought.map((s) => (s / 60).toFixed(1)).join(", "));
+test("there is something to buy from the first layer to the last", () => {
+  const { minutes, bought, wait, buys } = play();
+  const per = Array.from({ length: 10 }, (_, k) => buys.filter((b) => Math.min(9, Math.floor((TOTAL - b.left) / 1e5)) === k).length);
+  console.log(minutes.toFixed(1), "minutes, longest wait", Math.round(wait), "s, buys in every 100k layers", per.join(", "), "tools at", bought.map((s) => (s / 60).toFixed(1)).join(", "));
   expect(bought.length).toBe(TOOLS.length);
-  expect(minutes).toBeGreaterThan(28);
-  expect(minutes).toBeLessThan(40);
-  // There is always something to buy soon.
-  expect(wait).toBeLessThan(110);
+  expect(minutes).toBeGreaterThan(35);
+  expect(minutes).toBeLessThan(60);
+  expect(wait).toBeLessThan(45);
+  expect(Math.min(...per)).toBeGreaterThan(20);
+});
+test("a dearer tool is always better, at every size of the present", () => {
+  for (const s of [12, 8, 4, 2]) {
+    const real = TOOLS.map((tool) => {
+      const t = upgraded(tool, 0, s), side = new Side();
+      let got = 0, x = 0, y = 0;
+      // Ten seconds of work with a normal aim.
+      for (let time = 0; time < 10; time += t.wait ?? 0.25) {
+        const a = (x += 0.37) % 1, b = (y += 0.23) % 1, far = t.wait ? 0 : 1.25 / s;
+        got += layersFor(side.rip(a, b, a + far, b, t.width / s), t) * (1 + 2 * (t.sides ?? 0) ** 2);
+        if (side.part >= 1) side.reset();
+      }
+      return got / 10;
+    });
+    for (let i = 1; i < real.length; i++) expect(real[i] / real[i - 1]).toBeGreaterThan(1.3);
+  }
+});
+test("an old save from the middle of the game goes on well", () => {
+  const left = 562_000, { minutes, wait, buys } = play(0.5, { mine: { owned: 9, levels: [5, 0, 5, 0, 3, 0, 3, 0, 0], team: [5, 3, 1], cat: true }, left, cash: backPay(TOTAL - left) });
+  console.log("old save:", minutes.toFixed(1), "minutes to go,", buys.length, "buys");
+  expect(minutes).toBeGreaterThan(12);
+  expect(minutes).toBeLessThan(35);
+  expect(wait).toBeLessThan(60);
+});
+test("the shop never sells out", () => {
+  const m = { ...fresh(), ripped: TOTAL, won: 200 };
+  for (let n = 0; n < 3000; n++) {
+    const can = stock(m).filter((it) => !it.locked);
+    expect(can.length).toBeGreaterThan(8);
+    const it = can.reduce((a, b) => (b.price < a.price ? b : a));
+    expect(it.price).toBeGreaterThan(0);
+    take(m, it.id);
+  }
+  expect(m.owned).toBe(TOOLS.length);
+  expect(m.ups.size).toBeGreaterThan(100);
+  expect(Math.min(...m.stands)).toBeGreaterThan(5);
+  expect(new Set(UPS.map((u) => u.id)).size).toBe(UPS.length);
+});
+test("paper gets tougher, never softer", () => {
+  for (let n = 0; n < TOTAL; n += 5000) expect(tough(n + 5000)).toBeGreaterThanOrEqual(tough(n));
 });
 test("lines come in the order the layers disappear", () => {
   const at = MILESTONES.map((m) => m[0]);
   expect(at).toEqual([...at].sort((a, b) => b - a));
 });
-test("the wheel finds the slice you push toward", () => {
-  expect([sliceAt(0, -90, 10), sliceAt(90, 0, 10), sliceAt(0, 90, 10), sliceAt(-20, -90, 10), sliceAt(3, 3, 10)]).toEqual([0, 3, 5, 0, -1]);
-});
 test("golden cookies always give something", () => {
   expect(cookiePrize(0.1, true, 1).kind).toBe("gold");
   expect(["storm", "frenzy", "rush"]).toEqual([0.3, 0.5, 0.6].map((r) => cookiePrize(r, true, 1).kind));
   // Nobody to speed up yet, and nothing left to buy.
-  expect(cookiePrize(0.6, false, 2)).toEqual({ kind: "luck", cash: 100 });
-  expect(cookiePrize(0.9, true, TOOLS.length)).toEqual({ kind: "luck", cash: 15_000 });
+  expect(cookiePrize(0.6, false, 1000)).toEqual({ kind: "luck", cash: 100 });
+  expect(cookiePrize(0.9, true, 150_000)).toEqual({ kind: "luck", cash: 15_000 });
   expect(BOOST).toBeGreaterThan(1);
 });
 test("Krampus never takes more than a third", () => {
@@ -48,8 +86,8 @@ test("Krampus never takes more than a third", () => {
   expect(steal(0, 0, 1)).toBe(0);
 });
 test("trophies start locked and can all be reached", () => {
-  const rest = { ripped: 0, owned: 1, levels: TOOLS.map(() => 0), team: HELPERS.map(() => 0), cat: 0, chair: 0, santa: 0, played: 0, won: 0 }, none = { ...freshCounts(), ...rest };
-  const all = { ...none, ...Object.fromEntries(Object.keys(freshCounts()).map((k) => [k, 1e7])), ripped: 999_999, owned: TOOLS.length, levels: TOOLS.map(() => LEVELS), team: HELPERS.map((h) => h.max), cat: 1, chair: 1, santa: SANTA, played: 4000, won: GOALS.length - 1 } as typeof none;
+  const rest = { ripped: 0, owned: 1, levels: TOOLS.map(() => 0), team: HELPERS.map(() => 0), train: HELPERS.map(() => 0), stands: STANDS.map(() => 0), ups: 0, cat: 0, chair: 0, santa: 0, played: 0, won: 0 }, none = { ...freshCounts(), ...rest };
+  const all = { ...none, ...Object.fromEntries(Object.keys(freshCounts()).map((k) => [k, 1e13])), ripped: 999_999, owned: TOOLS.length, levels: TOOLS.map(() => 60), team: HELPERS.map((h) => h.max), train: HELPERS.map(() => 40), stands: STANDS.map(() => 40), ups: 100, cat: 1, chair: 1, santa: SANTA, played: 4000, won: GOALS.length - 1 } as typeof none;
   expect(GOALS.filter((g) => reached(g, none))).toEqual([]);
   expect(GOALS.filter((g) => !reached(g, all))).toEqual([]);
   expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length);
@@ -76,7 +114,7 @@ test("Santa only brings helper bonuses when you have helpers", () => {
   expect(dropPrize(0.99, false)).toBe("storm");
 });
 test("the narrator answers what you do, waits between lines and never repeats himself", () => {
-  const calm = { ...freshCounts(), ripped: 0, owned: 1, team: [0, 0, 0], cat: 0, played: 0, won: 0, cash: 0 } as Life, missed = { ...calm, missed: 1 };
+  const calm = { ...freshCounts(), ripped: 0, owned: 1, levels: TOOLS.map(() => 0), team: [0, 0, 0], train: [0, 0, 0], stands: STANDS.map(() => 0), cat: 0, played: 0, won: 0, cash: 0 } as Life, missed = { ...calm, missed: 1 };
   expect(remark(missed, calm, 5, new Set())).toBeUndefined();
   expect(remark(missed, calm, 15, new Set())?.id).toBe("missed0");
   expect(remark(calm, calm, 999, new Set())).toBeUndefined();
