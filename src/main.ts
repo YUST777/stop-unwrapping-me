@@ -16,6 +16,8 @@ import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindee
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
+import { type At, type Cut, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
+import { Friend } from "./friends";
 import { type Boss, bosses, krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { type By, GOALS, GROUPS, THIEF, freshCounts, headline, reached, steal } from "./goals";
 import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
@@ -576,6 +578,7 @@ function rip(dt: number) {
     const metres = Math.hypot(dx, dy) * s;
     if (metres > 0.002) {
       const fresh = w.tear(p.x, p.y, p.x + dx, p.y + dy, width / s);
+      share([w.i, p.x, p.y, p.x + dx, p.y + dy, width / s]);
       p.x += dx;
       p.y += dy;
       p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
@@ -668,6 +671,7 @@ function blast(w: Wall, x: number, y: number, kind: Kind) {
   const t = using(TOOLS.findIndex((k) => k.id === kind)), wide = Math.min(2.2, t.width / size());
   burst(kind, onWall(w, x, y), normalOf(w), w.top.colors);
   by = `by_${kind}`;
+  share([w.i, x, y, x, y, wide]);
   earn(layersFor(w.tear(x, y, x, y, wide), t), w.top.pays);
   pain = 1;
   squash = Math.max(squash, kind === "snow" ? 0.35 : 0.7);
@@ -731,6 +735,8 @@ star.visible = false;
 scene.add(star);
 const go = (p: Phase) => (phase = p, since = 0);
 function toLast() {
+  // Whoever gets here first takes everybody along.
+  if (friends) friends.link.owe = TOTAL;
   left = 1;
   go("last");
   save();
@@ -746,6 +752,7 @@ function toLast() {
   boom(0.7);
 }
 function toOpen() {
+  if (friends) friends.link.done = true;
   go("open");
   letGo();
   hint();
@@ -974,7 +981,12 @@ function openShop() {
 function closeShop() { panel.toggle(false); puff(1500, 0.18, 0.1, 400); back(); }
 
 /** Tests open the page with ?test, so they never touch a real save. */
-const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
+const ALONE = `stop-unwrapping-me${import.meta.env.DEV && new URLSearchParams(location.search).has("test") ? "-test" : ""}`;
+await findRoom();
+/** Every room has its own save, so your own present stays as it was. */
+const SAVE = room.code ? `${ALONE}-room-${room.code}` : ALONE;
+// The first time in a room you start with the same things as the friend who opened it.
+if (room.kit) try { if (localStorage.getItem(SAVE) === null) localStorage.setItem(SAVE, room.kit); } catch { /* Private windows cannot save. */ }
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
 const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], heard: [...heard], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), owned, tool, levels, train, stands, ups: [...ups], income, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
@@ -1285,7 +1297,8 @@ function openBoard() {
 board.onclose = () => back();
 /** Esc frees the mouse, so it also opens the settings. The game stands still behind it. */
 const settings = $<HTMLDialogElement>("#settings"), howto = $<HTMLDialogElement>("#card");
-const paused = () => board.open || settings.open || howto.open;
+const together = $<HTMLDialogElement>("#together");
+const paused = () => board.open || settings.open || howto.open || together.open;
 function openSettings() {
   if (paused()) return;
   document.exitPointerLock?.();
@@ -1294,10 +1307,107 @@ function openSettings() {
   keys.clear();
   settings.showModal();
 }
-settings.onclose = () => { if (!howto.open) back(); };
+settings.onclose = () => { if (!howto.open && !together.open) back(); };
 $("#gear").onclick = openSettings;
 $("#help").onclick = () => { howto.showModal(); settings.close(); };
 $("#trophies").onclick = openBoard;
+
+// ---------------------------------------------------------------- playing together
+let friends: { link: Link; all: Map<number, Friend> } | undefined, knownLeft = left;
+/** Shows your friends where you tear. */
+const share = (c: Cut) => { if (friends?.link.ready) friends.link.cuts.push(c); };
+function meet(id: number) {
+  if (!friends || friends.all.has(id)) return;
+  const f = new Friend(id);
+  friends.all.set(id, f);
+  scene.add(f.mesh);
+}
+function part(id: number) {
+  const f = friends?.all.get(id);
+  if (f) (scene.remove(f.mesh), friends!.all.delete(id));
+}
+/** Notes what you ripped since the last time. Always before the number changes from outside, or your rips get lost. */
+function settle() {
+  if (friends && (phase === "play" || phase === "last")) friends.link.owe += Math.max(0, knownLeft - left);
+  knownLeft = left;
+}
+/** The room knows how many layers are left. */
+function agree(n: number) {
+  if (phase !== "play") return;
+  left = Math.max(1, Math.min(TOTAL, n));
+  if (left <= 1) toLast();
+  knownLeft = left;
+}
+function finishTogether() {
+  if (phase === "play") toLast();
+  if (phase === "last") toOpen();
+}
+function friendDid(m: At) {
+  meet(m.id);
+  const f = friends?.all.get(m.id);
+  if (!f) return;
+  f.seen = true;
+  settle();
+  Object.assign(f.to, { x: m.x, z: m.z, yaw: m.yaw, hold: m.hold });
+  if (m.n) agree(left - m.n);
+  if (phase === "play" || phase === "last") for (const [i, x0, y0, x1, y1, width] of m.cuts) {
+    const w = walls[i];
+    w.tear(x0, y0, x1, y1, width);
+    for (let k = 0; k < 2; k++) scrap(onWall(w, x1, y1), normalOf(w).multiplyScalar(rand(1, 4)).add(V(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(0.06, 0.2), w.top.colors[k % w.top.colors.length]);
+    // They get the reward for a side they finish. Here it only shows the next paper.
+    if (phase === "play" && w.side.part >= 1) { if (pull?.wall === w) letGo(); w.depth++; w.fresh(size()); puff(800, 0.2, 0.2, 260); }
+  }
+  if (m.done) finishTogether();
+}
+function playTogether(dt: number) {
+  if (!live || !room.code) return;
+  if (!friends) {
+    knownLeft = left;
+    friends = { all: new Map(), link: new Link(room.code, {
+      hi: (n, done, who) => {
+        [...friends!.all.keys()].forEach(part);
+        who.forEach(meet);
+        settle();
+        agree(n - friends!.link.owe);
+        if (done) return finishTogether();
+        toast(who.length ? `Together with ${who.map((i) => NAMES[i]).join(", ")}` : "The room is open", who.length ? "You all rip the same present" : `Your friends join with the code ${room.code}`);
+      },
+      join: (id) => { meet(id); toast(`${NAMES[id]} joined`, "Now you rip together"); [660, 880, 1175].forEach((n, i) => setTimeout(() => bell(n, 0.1), i * 80)); },
+      leave: (id) => { part(id); toast(`${NAMES[id]} left`); },
+      at: friendDid,
+      lost: (why) => { [...friends!.all.keys()].forEach(part); toast(why); },
+    }) };
+  }
+  settle();
+  friends.link.send(performance.now(), { x: me.x - present.position.x, z: me.z - present.position.z, yaw, hold: down && !turning && !sitting });
+  friends.all.forEach((f) => f.step(dt, clock, present.position));
+}
+{
+  const say = (text: string) => { $("#roomnote").textContent = text; }, code = $<HTMLInputElement>("#roomcode");
+  const show = () => { settings.close(); document.exitPointerLock?.(); letGo(); down = false; keys.clear(); if (!together.open) together.showModal(); };
+  for (const b of document.querySelectorAll<HTMLElement>(".together")) (b.hidden = !SERVER, b.onclick = show);
+  together.onclose = back;
+  $("#alone").hidden = !!room.code;
+  $("#inroom").hidden = !room.code;
+  $("#roomname").textContent = room.code;
+  $("#makeroom").onclick = async () => {
+    if (live) save();
+    say("Opening a room...");
+    try {
+      const own = localStorage.getItem(ALONE) ?? "", made = await makeRoom(own);
+      localStorage.setItem(`${ALONE}-room-${made}`, own);
+      sessionStorage.setItem("invite", "1");
+      visit(made);
+    } catch { say("The room server did not answer. Try again in a moment."); }
+  };
+  $<HTMLFormElement>("#joinroom").onsubmit = (e) => { e.preventDefault(); const c = code.value.trim().toUpperCase(); if (/^[A-HJ-NP-Z2-9]{6}$/.test(c)) visit(c); else say("A code has 6 letters and numbers."); };
+  $("#copyroom").onclick = async () => { try { await navigator.clipboard.writeText(location.href); say("Copied. Send it to your friends."); } catch { say(`Tell your friends the code ${room.code}.`); } };
+  $("#leaveroom").onclick = () => visit("");
+  let invite = !!room.problem;
+  try { invite ||= !!sessionStorage.getItem("invite"); sessionStorage.removeItem("invite"); } catch { /* Then it opens closed. */ }
+  if (room.problem) say(room.problem);
+  if (invite) show();
+}
 /** The narrator watches you and says something about it, but never over the present and never in a fight. */
 function wonder(dt: number) {
   if (!words) quietFor += dt;
@@ -1713,6 +1823,7 @@ function screen(dt: number) {
 let tricks = 0, saveIn = 5, shopIn = 0;
 let shadowAt = 0, swing = 0, swingSpeed = 0, side = 0, mood: Mood = "happy";
 function step(dt: number) {
+  playTogether(dt);
   if (live && paused()) dt = 0;
   clock += dt;
   gift.time.value = clock;
@@ -1935,6 +2046,8 @@ window.addEventListener("pointermove", (e) => {
 for (const n of ["pointerup", "pointercancel", "blur"]) window.addEventListener(n, (e) => { down = turning = false; letGo(); if (n === "blur") keys.clear(); });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("keydown", (e) => {
+  // You type a room code there.
+  if (together.open) return;
   keys.add(e.code);
   if (live && e.code === "Tab") e.preventDefault();
   if (e.repeat) return;
@@ -1954,7 +2067,7 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => { keys.delete(e.code); });
 /** A slider in the settings: it shows its value, saves it and uses it at once. */
 function slider(name: string, use: (v: number) => void) {
-  const input = $<HTMLInputElement>(`#${name} input`), key = `${SAVE}-${name}`;
+  const input = $<HTMLInputElement>(`#${name} input`), key = `${ALONE}-${name}`;
   const set = () => { $(`#${name} output`).textContent = `${Math.round(+input.value * 100)}%`; use(+input.value); };
   try { input.value = localStorage.getItem(key) ?? input.value; } catch { /* Keep the normal value. */ }
   input.oninput = () => { set(); try { localStorage.setItem(key, input.value); } catch { /* Private windows cannot save. */ } };
@@ -1967,7 +2080,7 @@ const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.
 $("#again").onclick = () => location.reload();
 if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around.";
 hint();
-if (load()) (ripped = true, $("#play").textContent = "Keep ripping", $("#fresh").hidden = false);
+if (load()) (ripped = true, $("#play").textContent = "Keep ripping", $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = () => { store(""); recorder?.forget(); location.reload(); };
 $("#play").onclick = () => {
   startSound();

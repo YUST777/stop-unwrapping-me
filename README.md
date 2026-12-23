@@ -20,3 +20,9 @@ On the dev server the game also logs real play (keys, clicks, position, money, p
 ## Controls
 
 Drag to rip, WASD to walk, P or Tab for the shop, 1 to 9 for tools, E to buy the best thing you can pay, F to sit by the fire (hold the mouse to roast, Q for the phone, scroll for the next video), Q to buy the next thing, M to mute.
+
+## Playing together
+
+Up to 4 players share one present through a small room server in `server/` (a Cloudflare Worker with a Durable Object).
+The game shows "Play together" only when `VITE_ROOMS` holds the address of that server.
+Local test: `bunx wrangler dev --config server/wrangler.jsonc`, then `bun server/rooms.check.ts`, and put `VITE_ROOMS=http://localhost:8787` in `.env.local`.

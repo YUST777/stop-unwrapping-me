@@ -1,0 +1,95 @@
+/** Playing together: every player has their own tools and money, and all rip the same million layers. */
+export type Cut = [wall: number, x0: number, y0: number, x1: number, y1: number, width: number];
+export type At = { id: number; x: number; z: number; yaw: number; hold: boolean; n: number; cuts: Cut[]; done: boolean };
+type News = ({ t: "hi"; id: number; left: number; done: boolean; who: number[] }) | { t: "join" | "leave"; id: number } | ({ t: "at" } & At);
+
+/** Where the room server lives. Without one, the game has no button for it. */
+export const SERVER: string = import.meta.env?.VITE_ROOMS ?? "";
+export const NAMES = ["Red", "Green", "Blue", "Gold"];
+
+/** What a friend's computer sent becomes a save on this one, so only plain numbers and short words may pass. */
+export function tidy(text: string): string {
+  const plain = (v: unknown, deep: number): boolean =>
+    v === null || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && /^[\w .:-]{0,60}$/.test(v)) ||
+    (deep < 3 && typeof v === "object" && Object.keys(v!).length <= 400 && Object.entries(v!).every(([k, x]) => /^\w{1,30}$/.test(k) && plain(x, deep + 1)));
+  try {
+    const s = JSON.parse(text);
+    if (!plain(s, 0) || !s || Array.isArray(s)) return "";
+    if (!["left", "cash", "owned", "tool", "mile", "played"].every((k) => typeof s[k] === "number" && s[k] >= 0)) return "";
+    if (!["owned", "tool", "mile"].every((k) => Number.isInteger(s[k])) || !Array.isArray(s.depth) || !s.depth.every((d: unknown) => Number.isInteger(d) && (d as number) >= 0)) return "";
+    return JSON.stringify(s);
+  } catch { return ""; }
+}
+
+const link = () => new URLSearchParams(globalThis.location?.search ?? "");
+/** The room of this page. It is empty when you play alone. */
+export const room = { code: "", kit: "", problem: "" };
+export async function findRoom() {
+  const code = (link().get("room") ?? "").toUpperCase();
+  if (!code) return;
+  try {
+    if (!SERVER) throw 0;
+    const r = await fetch(`${SERVER}/room/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(6000) });
+    if (r.status === 404) room.problem = `There is no room ${code.slice(0, 6)}. Check the code.`;
+    else if (!r.ok) throw 0;
+    else { room.kit = tidy((await r.json()).kit); room.code = code; }
+  } catch { room.problem = "The room did not answer. Try again in a moment."; }
+}
+/** Opens this page in a room, or alone. */
+export function visit(code: string) {
+  const u = new URL(location.href);
+  if (code) u.searchParams.set("room", code);
+  else u.searchParams.delete("room");
+  // "?test=" and "?test" are the same page.
+  location.href = u.href.replace("test=", "test");
+}
+export async function makeRoom(save: string): Promise<string> {
+  const r = await fetch(`${SERVER}/room`, { method: "POST", body: tidy(save), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("no room");
+  return (await r.json()).code;
+}
+
+type Hear = { hi: (left: number, done: boolean, who: number[], id: number) => void; join: (id: number) => void; leave: (id: number) => void; at: (m: At) => void; lost: (why: string) => void };
+export class Link {
+  /** Layers you ripped that the room does not know yet. */
+  owe = 0;
+  cuts: Cut[] = [];
+  done = false;
+  ready = false;
+  private ws?: WebSocket;
+  private tries = 0;
+  private sent = "";
+  private sentAt = 0;
+  private me = crypto.randomUUID();
+  constructor(private code: string, private hear: Hear) { this.connect(); }
+  private connect() {
+    const ws = (this.ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/room/${this.code}/ws?me=${this.me}`));
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data) as News;
+      if (m.t === "hi") { this.tries = 0; this.ready = true; this.sent = ""; this.hear.hi(m.left, m.done, m.who, m.id); }
+      else if (m.t === "at") this.hear.at(m);
+      else this.hear[m.t](m.id);
+    };
+    ws.onclose = (e) => {
+      const was = this.ready;
+      this.ready = false;
+      if (e.code === 4001) return this.hear.lost("This room is full. You rip alone here");
+      if (e.code === 4004) return this.hear.lost("This room is gone. You rip alone here");
+      if (was) this.hear.lost("Connection lost. Trying again");
+      setTimeout(() => this.connect(), Math.min(10_000, 800 * 2 ** this.tries++));
+    };
+  }
+  /** Call it in every frame: it sends about six times a second, and only when something changed. */
+  send(now: number, at: { x: number; z: number; yaw: number; hold: boolean }) {
+    if (!this.ready || this.ws?.readyState !== WebSocket.OPEN || now - this.sentAt < 160) return;
+    const key = `${at.x.toFixed(1)} ${at.z.toFixed(1)} ${at.yaw.toFixed(1)} ${at.hold}`;
+    if (key === this.sent && !this.owe && !this.cuts.length && !this.done && now - this.sentAt < 10_000) return;
+    const round = (n: number) => Math.round(n * 1000) / 1000;
+    this.ws.send(JSON.stringify({ x: round(at.x), z: round(at.z), yaw: round(at.yaw), hold: at.hold, n: this.owe || undefined, cuts: this.cuts.length ? this.cuts.slice(-12).map((c) => c.map(round)) : undefined, done: this.done || undefined }));
+    this.sent = key;
+    this.sentAt = now;
+    this.owe = 0;
+    this.cuts.length = 0;
+    this.done = false;
+  }
+}
