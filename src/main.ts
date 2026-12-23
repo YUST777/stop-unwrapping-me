@@ -964,9 +964,10 @@ function openShop() {
   counts.shopped++;
   lookAgain();
   panel.toggle(true);
+  puff(500, 0.3, 0.16, 1800);
   document.exitPointerLock?.();
 }
-function closeShop() { panel.toggle(false); back(); }
+function closeShop() { panel.toggle(false); puff(1500, 0.18, 0.1, 400); back(); }
 
 /** Tests open the page with ?test, so they never touch a real save. */
 const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;

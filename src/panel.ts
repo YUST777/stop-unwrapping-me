@@ -1,9 +1,8 @@
 import { animate, stagger } from "motion";
 import { type Item, SECTIONS, dollars } from "./shop";
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const spring = calm ? { duration: 0 } : ({ type: "spring", stiffness: 420, damping: 38 } as const);
-const pop = calm ? { duration: 0 } : ({ type: "spring", stiffness: 600, damping: 16 } as const);
+const spring = ({ type: "spring", stiffness: 420, damping: 38 } as const);
+const pop = ({ type: "spring", stiffness: 600, damping: 16 } as const);
 /** Every tab has a fixed number of places, so nothing moves and nothing scrolls. */
 const PLACES = [10, 9, 6, 10], TABS = [1, 2, 3, 0], TAB_ART = ["present", "saw", "elf", "cocoa"];
 export type Advice = { it: Item; /** Seconds until you can pay for it. Zero means now. */ wait: number } | undefined;
@@ -48,12 +47,11 @@ export class Panel {
       if (b?.dataset.id && !e.detail) this.order(b.dataset.id, b);
       if (e.detail) b?.blur();
     });
-    animate(dock, { x: "100%" }, { duration: 0 });
   }
   private order(id: string, b: HTMLElement) {
     const done = this.buy(id), img = b.querySelector("img")!;
     if (done) animate(img, { scale: [1.35, 1], rotate: [-9, 0] }, pop);
-    else animate(b, { x: calm ? 0 : [0, -5, 5, -3, 0] }, { duration: 0.25 });
+    else animate(b, { x: [0, -5, 5, -3, 0] }, { duration: 0.25 });
     return done;
   }
   toggle(open: boolean) {
@@ -63,21 +61,36 @@ export class Panel {
     this.dock.querySelector("#panel")!.toggleAttribute("inert", !open);
     this.dock.querySelector("#shop")!.setAttribute("aria-expanded", String(open));
     clearTimeout(this.holding);
-    animate(this.dock, { x: open ? "0%" : "100%" }, spring);
-    if (!open) return;
     // It opens where the best thing is, until you choose a tab yourself.
-    if (!this.picked && this.advice) this.tab = this.advice.it.in;
-    this.show(this.tab);
-    animate(this.best, { opacity: [0, 1], y: [14, 0] }, { ...spring, delay: calm ? 0 : 0.08 });
+    if (open && !this.picked && this.advice) this.tab = this.advice.it.in;
+    if (open) this.draw();
+    this.slide(open);
+  }
+  private moves: { stop: () => void }[] = [];
+  /** The shop swings in like a door, then its parts land one after the other. Whole transforms run outside the game loop, so they stay smooth when the game is slow. */
+  private slide(open: boolean) {
+    const dock = this.dock, box = dock.querySelector<HTMLElement>("#panel")!, now = new DOMMatrix(getComputedStyle(dock).transform).m41 / dock.offsetWidth * 100;
+    this.moves.forEach((m) => m.stop());
+    this.moves = [];
+    // The hinge is the edge next to the handle, so the two never come apart.
+    const swing = open ? ["perspective(1100px) rotateY(58deg)", "perspective(1100px) rotateY(0deg)"] : ["perspective(1100px) rotateY(0deg)", "perspective(1100px) rotateY(35deg)"];
+    const time = open ? ({ type: "spring", duration: 0.75, bounce: 0.28 } as const) : ({ duration: 0.28, ease: [0.5, 0, 0.9, 0.5] } as const);
+    this.moves.push(animate(dock, { transform: [`translateX(${now}%)`, `translateX(${open ? 0 : 100}%)`] }, time), animate(box, { transform: swing }, time));
+    if (!open) return;
+    const land = (what: Element | Element[], from: string, delay: number, bounce = 0.35) => this.moves.push(animate(what, { opacity: [0, 1], transform: [from, "translateY(0px) scale(1)"] }, { type: "spring", duration: 0.55, bounce, delay: Array.isArray(what) ? stagger(0.045, { startDelay: delay }) : delay }));
+    land(box.querySelector("header")!, "translateY(-24px) scale(1)", 0.16);
+    land(this.best, "translateY(0px) scale(0.7)", 0.24, 0.5);
+    land([...box.querySelectorAll("nav button")], "translateY(26px) scale(0.8)", 0.32);
+    land(this.cards.filter((c) => !c.hidden), "translateY(34px) scale(0.75)", 0.42);
   }
   /** The handle jumps a little when a new tool can be bought. */
-  nudge() { if (!this.open && !calm) animate(this.dock.querySelector("#shop")!, { x: [0, -16, 0] }, { duration: 0.7, ease: "easeOut" }); }
+  nudge() { if (!this.open) animate(this.dock.querySelector("#shop")!, { x: [0, -16, 0] }, { duration: 0.7, ease: "easeOut" }); }
   private show(tab: number) {
     const way = Math.sign(TABS.indexOf(tab) - TABS.indexOf(this.tab));
     this.tab = tab;
     this.draw();
     const seen = this.cards.filter((c) => !c.hidden);
-    animate(seen, { opacity: [0, 1], x: [way * 22, 0], y: [way ? 0 : 14, 0] }, { ...spring, delay: calm ? 0 : stagger(0.018) });
+    animate(seen, { opacity: [0, 1], x: [way * 22, 0], y: [way ? 0 : 14, 0] }, { ...spring, delay: stagger(0.018) });
   }
   update(items: Item[], cash: number, perSecond: number, advice: Advice) {
     this.items = items;
