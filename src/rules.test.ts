@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BOOST, BOSS, CELLS, LEVELS, OLD_TOOLS, SANTA, bossHit, cookiePrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
+import { BOOST, BOSS, CELLS, LEVELS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
@@ -69,4 +69,8 @@ test("every throwing tool can beat a boss in time", () => {
 test("old saves keep their tools and upgrades", () => {
   expect(moveTools(OLD_TOOLS, 4, 3, [1, 2, 3, 4, 0, 0])).toEqual({ owned: 5, tool: 4, levels: [1, 2, 3, 0, 4, 0, 0, 0, 0] });
   expect(moveTools(OLD_TOOLS, 9, 0, [0, 0, 0, 0, 0, 0])).toBe(null);
+});
+test("Santa only brings helper bonuses when you have helpers", () => {
+  expect([0, 0.4, 0.6, 0.75, 0.99].map((r) => dropPrize(r, true))).toEqual(["power", "gold", "frenzy", "storm", "rush"]);
+  expect(dropPrize(0.99, false)).toBe("storm");
 });

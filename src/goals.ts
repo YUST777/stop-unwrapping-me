@@ -1,6 +1,6 @@
 import { HELPERS, type Helper, SANTA, TOOLS, type Tool } from "./rules";
 /** What the game counts. Everything here is saved. */
-const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0 };
+const plain = { cookies: 0, red: 0, jackpots: 0, storms: 0, frenzies: 0, rain: 0, perfect: 0, burnt: 0, sat: 0, videos: 0, beaten: 0, stolen: 0, bosses: 0, clean: 0, coal: 0, cocoa: 0, pets: 0, sides: 0, special: 0, shots: 0, walked: 0, hops: 0, sneezes: 0, money: 0, moon: 0, snowman: 0, still: 0, quiet: 0, broke: 0, eve: 0, drops: 0 };
 /** Layers ripped by each tool and each helper, like `by_saw` and `by_elf`. */
 export type By = `by_${Tool["id"] | Helper["id"]}`;
 export type Counts = typeof plain & Record<By, number>;
@@ -54,6 +54,7 @@ export const GOALS: Goal[] = [
   ...ladder("Money", "present", "money", (n) => n.money, (n) => `Earn $${n} in total`, [100, "Pocket money"], [1000, "Paper route"], [10_000, "Paid in paper"], [100_000, "Big wrapper"], [500_000, "Half a millionaire"], [1_000_000, "Millionaire"], [2_000_000, "Richer than Santa"]),
   ...ladder("Garden", "present", "hops", (n) => n.hops, (n) => (n === "1" ? "See the present jump" : `See the present jump ${n} times`), [1, "It can do that?!"], [10, "Kangaroo"]),
   ...ladder("Garden", "present", "sneezes", (n) => n.sneezes, (n) => (n === "1" ? "Get sneezed on" : `Get sneezed on ${n} times`), [1, "Bless you"], [6, "Call a doctor"]),
+  ...ladder("Garden", "santa", "drops", (n) => n.drops, (n) => (n === "1" ? "Open a present that Santa dropped" : `Open ${n} presents that Santa dropped`), [1, "Air mail"], [5, "Special delivery"], [15, "Santa's favourite"]),
   ...ladder("Garden", "deer", "walked", (n) => n.walked, (n) => `Walk ${n} metres`, [500, "Fresh air"], [3000, "Snow shoes"], [10_000, "Marathon, almost"]),
   ...ladder("Garden", "present", "played", (n) => n.played / 60, (n) => `Play for ${n} minutes`, [10, "Just looking"], [30, "Dinner can wait"], [60, "What day is it?"]),
   ...ladder("Garden", "present", "won", (n) => n.won, (n) => `Win ${n} trophies`, [10, "Shelf"], [40, "Bigger shelf"], [80, "Trophy room"]),

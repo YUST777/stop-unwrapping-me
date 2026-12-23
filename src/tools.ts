@@ -397,6 +397,17 @@ export function sittingSanta() {
   g.traverse((o) => { o.castShadow = true; });
   return g;
 }
+/** A small present under a striped parachute. The parachute is the second child. */
+export function dropBox() {
+  const g = new THREE.Group(), box = solid(join(part(soft(0.95, 0.75, 0.95, 0.07), "#2f8a57", [0, 0.375, 0]), part(soft(1.05, 0.2, 1.05, 0.06), "#37a068", [0, 0.8, 0]), part(soft(0.2, 0.93, 1.08, 0.03), BRIGHT, [0, 0.45, 0]), part(soft(1.08, 0.93, 0.2, 0.03), BRIGHT, [0, 0.45, 0]), bow().scale(0.95, 0.95, 0.95).translate(0, 1.12, 0)), 0.45);
+  const cloth = Array.from({ length: 10 }, (_, i) => part(new THREE.SphereGeometry(1.5, 5, 8, (i / 10) * 6.2832, 0.6284, 0, 1.25), i % 2 ? SNOW : "#d9261f", [0, 2.5, 0], [1, 0.8, 1], [0, 0, 0], 0.1));
+  const lines = Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * 6.2832; return pipe("#fff3df", 0.013, [Math.sin(a) * 0.3, 0.95, Math.cos(a) * 0.3], [Math.sin(a) * 0.9, 1.95, Math.cos(a) * 0.9], [Math.sin(a) * 1.41, 2.88, Math.cos(a) * 1.41]); });
+  const chute = solid(join(...cloth, ...lines), 0.85);
+  (chute.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  box.castShadow = chute.castShadow = true;
+  g.add(box, chute);
+  return g;
+}
 /** What you hold. Moving parts are named so the game can animate them. */
 export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED, PINCH)), scissors(), chainsaw(), caneInHand(), carrotGun(), snowCannon(), launcher(), trainInHand(), santaBell()];
 /** A round golden cookie with icing and sweets on both sides. The red one is for the angry time. */

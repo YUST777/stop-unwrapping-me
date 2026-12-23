@@ -6,9 +6,9 @@ import type { Paper } from "./papers";
 import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
 import { type Slice, Wheel } from "./wheel";
 import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
-import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, GIFTS, HELPERS, LASTS, LEVELS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, bossHit, cocoaPrice, cookiePrize, gifted, goalPrice, hirePrice, layersFor, moveTools, redPrize, santaPrice, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
-import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
-import { firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
+import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, LEVELS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, bossHit, cocoaPrice, cookiePrize, gifted, goalPrice, hirePrice, layersFor, moveTools, redPrize, santaPrice, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
+import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
+import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, thumbnails, toyTrain } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
@@ -315,7 +315,7 @@ type Phase = "play" | "last" | "open" | "star" | "lit" | "wrap" | "done";
 let live = false, clock = 0, played = 0, left = TOTAL, cash = 0, shownLeft = TOTAL, shownCash = 0;
 let phase: Phase = "play", since = 0, treeLight = 0, wrapped = 0;
 let owned = 1, tool = 0, wait = 0, surprise = 80;
-const levels = TOOLS.map(() => 0), using = (i = tool) => { const t = upgraded(TOOLS[i], levels[i]); return { ...t, power: t.power * gifted(gifts, 3), width: t.width * (boosts.frenzy > 0 ? 2.5 : 1) }; };
+const levels = TOOLS.map(() => 0), using = (i = tool) => { const t = upgraded(TOOLS[i], levels[i]); return { ...t, power: t.power * gifted(gifts, 3) * (boosts.power > 0 ? 2 : 1), width: t.width * (boosts.frenzy > 0 ? 2.5 : 1) }; };
 let yaw = 0, pitch = 0.2;
 const me = V(0, EYE, BIG / 2 + 7.4), push = V();
 const keys = new Set<string>();
@@ -325,7 +325,7 @@ let down = false, locked = false, turning = false;
 const counts = freshCounts(), won = new Set<string>();
 let cat = false, stolen = 0;
 /** Seconds left of every bonus. They work at the same time. */
-const boosts: Record<Boost, number> = { gold: 0, rush: 0, storm: 0, frenzy: 0, clot: 0 };
+const boosts: Record<Boost, number> = { gold: 0, rush: 0, storm: 0, frenzy: 0, clot: 0, power: 0 };
 /** Meals Santa has had, the gifts he gave by kind, and how long the present stays calm. */
 let santaLevel = 0, gifts = GIFTS.map(() => 0), calm = 0, rage = 0, ripAgain = 0;
 const angry = () => phase === "play" && left <= ANGRY.from && calm <= 0;
@@ -996,10 +996,10 @@ const goldenCookieCopy = () => { const c = golden.clone(); c.visible = true; ret
 const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open, sleigh: ride >= 0, drops: counts.drops });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
-  const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money" };
+  const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money", power: "x2 ripping" };
   let text = "";
   for (const k of Object.keys(boosts) as Boost[]) if (boosts[k] > 0) { boosts[k] -= dt; if (phase === "play") text += `<b class="${k}">${names[k]} ${Math.ceil(Math.max(0, boosts[k]))}</b>`; }
   if (text !== shownBoost) $("#boost").innerHTML = shownBoost = text;
@@ -1363,6 +1363,84 @@ function fight(dt: number) {
   toast(`${boss.is.name} got away`, `He took $${taken.toLocaleString("en-US")}`);
 }
 
+// ---------------------------------------------------------------- Santa flies over
+const express = sleigh(), parcel = dropBox(), RIDE = 11;
+let ride = -1, rideIn = 60, rideYaw = 0, dropAge = -1, dropFrom = V(), dropTo = V();
+const rideFrom = V();
+express.scale.setScalar(1.5);
+express.visible = parcel.visible = false;
+scene.add(express, parcel);
+function callSanta() {
+  ride = 0;
+  rideYaw = yaw;
+  rideFrom.copy(me).setY(0);
+  express.visible = true;
+  jingle();
+  recorder?.note("message", "Santa flies over");
+}
+/** He flies a big half circle around you, so he passes the sky on both sides of the present. */
+const rideAt = (t: number) => { const a = rideYaw + 2.1 - (t / RIDE) * 4.2; return V(rideFrom.x - Math.sin(a) * 25, 13.5 + Math.sin(t * 1.3) * 0.7, rideFrom.z - Math.cos(a) * 25); };
+/** True when this click, or walking there, opened the present from the sky. */
+function openDrop(click = false) {
+  if (dropAge < 0 || phase !== "play") return false;
+  const p = parcel.position;
+  if (click) { aim(); if (ray.ray.distanceToPoint(p.clone().setY(p.y + 0.5)) > 1 || me.distanceTo(p) > 16) return false; }
+  else if (Math.hypot(me.x - p.x, me.z - p.z) > 1.8 || p.y > 1.2) return false;
+  cookieGlow(p.clone().setY(p.y + 0.6), "#ffd05a", 46);
+  for (let i = 0; i < 24; i++) scrap(p.clone().setY(p.y + 0.6), V(rand(-4, 4), rand(2, 8), rand(-4, 4)), rand(0.12, 0.3), i % 2 ? "#2f8a57" : "#f4b52f");
+  dropAge = -1;
+  parcel.visible = false;
+  counts.drops++;
+  boom(0.3);
+  jingle();
+  const kind = dropPrize(Math.random(), team.some((l) => l.length));
+  start(kind);
+  if (kind === "storm") counts.storms++;
+  const text: Record<typeof kind, [string, string]> = { power: ["Santa's power", "Everything rips twice as much"], gold: ["Golden hour", `All paper pays ${BOOST} times more`], frenzy: ["RIP FRENZY", "One swipe tears a whole side"], storm: ["COOKIE STORM", "Hold the mouse and catch them all"], rush: ["Sugar rush", `Helpers work ${BOOST} times faster`] };
+  toast(...text[kind]);
+  return true;
+}
+function flyOver(dt: number) {
+  if (phase !== "play") { express.visible = parcel.visible = false; ride = dropAge = -1; return; }
+  if (ride < 0) { if (ripped && !boss && bossIn > BOSS.warn && !sitting && dropAge < 0 && (rideIn -= dt) < 0) callSanta(); }
+  else {
+    const was = ride, p = rideAt((ride += dt));
+    express.position.copy(p);
+    express.up.set(0, 1, 0);
+    express.lookAt(rideAt(ride + 0.1));
+    express.rotateZ(-0.16);
+    express.children.forEach((d) => { if (d.name === "deer") gallop(d, clock * 0.8 + d.position.x); });
+    for (let i = 0; i < 2; i++) sparks.add(p.clone().add(V(rand(-1, 1), rand(-0.6, 0.4), rand(-1, 1))), V(rand(-0.5, 0.5), rand(-1.4, -0.3), rand(-0.5, 0.5)), FIRE[Math.floor(rand(0, 6))], rand(0.4, 0.9), rand(0.8, 1.6));
+    if (Math.floor(ride / 0.9) !== Math.floor(was / 0.9)) tone(4200 + rand(0, 900), 4100, 0.14, 0.04, "sine", 0.7);
+    if (was < 2.3 && ride >= 2.3) (laugh(), toast("HO HO HO!", "Santa drops a present for you"));
+    // The present falls when he is well in view, and glides to a free spot near you.
+    if (was < 3.4 && ride >= 3.4) {
+      const turn = Math.atan2(me.x - p.x, me.z - p.z) - yaw, a = yaw + Math.sign(Math.sin(turn)) * 0.6, to = clear(V(me.x - Math.sin(a) * 5, 0, me.z - Math.cos(a) * 5), 1.5), flat = Math.hypot(to.x, to.z);
+      if (flat > YARD - 1.5) to.multiplyScalar((YARD - 1.5) / flat);
+      dropFrom = p.clone();
+      dropTo = to;
+      dropAge = 0;
+      parcel.visible = true;
+      tone(900, 300, 0.5, 0.08, "sine", 0.4);
+    }
+    if (ride > RIDE) (ride = -1, rideIn = rand(110, 160), express.visible = false);
+  }
+  if (dropAge < 0) return;
+  dropAge += dt;
+  const t = Math.min(1, dropAge / 4.5), chute = parcel.children[1];
+  parcel.position.lerpVectors(dropFrom, dropTo, ease(Math.min(1, t * 1.25))).setY(dropFrom.y * (1 - t));
+  parcel.rotation.set(0, clock * 0.5, Math.sin(clock * 2.2) * 0.14 * (1 - t));
+  // After the landing the parachute sinks down and is gone.
+  const open = clamp(1 - (dropAge - 4.5) * 1.6, 0.001, 1);
+  chute.visible = open > 0.01;
+  chute.scale.set(1 + (1 - open) * 0.5, open, 1 + (1 - open) * 0.5);
+  if (t >= 1 && dropAge - dt < 4.5) (puff(500, 0.2, 0.3, 150), tone(130, 60, 0.15, 0.2));
+  if (Math.random() < dt * 18) sparks.add(parcel.position.clone().add(V(rand(-0.6, 0.6), rand(0.2, 1), rand(-0.6, 0.6))), V(0, rand(0.8, 2.4), 0), "#ffd05a", rand(0.15, 0.4), 1.2);
+  if (!sitting) openDrop();
+  // It waits for you, but not forever.
+  if (dropAge > 60) (dropAge = -1, parcel.visible = false);
+}
+
 // ---------------------------------------------------------------- the angry present
 /** Cocoa calms the present for some minutes. You buy it from Santa. */
 function cocoa() {
@@ -1572,6 +1650,7 @@ function step(dt: number) {
     thief(dt);
     fight(dt);
     temper(dt);
+    flyOver(dt);
     santaLives(dt);
     pet(dt);
     goals(dt);
@@ -1690,7 +1769,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (wheel.open) return wheel.close(true);
   if (!locked) point(e);
   if (!locked && !touch) lock();
-  if (hitThief() || catchCookie()) return;
+  if (hitThief() || catchCookie() || openDrop(true)) return;
   down = true;
   if (!tool && seesKitten()) return void (petting = true, turning = false, joy = 0);
   // Without a locked mouse, dragging anything but the present turns the view.
@@ -1789,7 +1868,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
   more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),

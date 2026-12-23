@@ -70,11 +70,14 @@ export class Side {
 /** Golden cookies: more money, faster helpers, a rain of cookies, whole sides in one swipe, or a small gift. */
 export const BOOST = 3;
 /** How long each bonus lasts. Two different ones work together, and the same one again adds its time. */
-export const LASTS = { gold: 20, rush: 20, storm: 7, frenzy: 13, clot: 20 };
+export const LASTS = { gold: 20, rush: 20, storm: 7, frenzy: 13, clot: 20, power: 25 };
 export type Boost = keyof typeof LASTS;
 export type Prize = { kind: "gold" | "rush" | "storm" | "frenzy" } | { kind: "luck"; cash: number };
 export const cookiePrize = (roll: number, helpers: boolean, owned: number): Prize =>
   roll < 0.28 ? { kind: "gold" } : roll < 0.43 ? { kind: "storm" } : roll < 0.58 ? { kind: "frenzy" } : roll < 0.78 && helpers ? { kind: "rush" } : { kind: "luck", cash: Math.round((goalPrice(owned) * 0.1) / 10) * 10 };
+/** What Santa drops from the sky. It is always good. */
+export const dropPrize = (roll: number, helpers: boolean): Exclude<Boost, "clot"> => (roll < 0.35 ? "power" : roll < 0.55 ? "gold" : roll < 0.7 ? "frenzy" : roll < 0.85 || !helpers ? "storm" : "rush");
+
 /** Red cookies come while the present is angry. More than half of them are good, but the bad ones hurt. */
 export const redPrize = (roll: number, cash: number, owned: number): { kind: "jackpot" | "ruin"; cash: number } | { kind: "clot" } =>
   roll < 0.55 ? { kind: "jackpot", cash: Math.round((goalPrice(owned) * 0.3) / 10) * 10 } : roll < 0.8 ? { kind: "ruin", cash: Math.floor(cash * 0.15) } : { kind: "clot" };

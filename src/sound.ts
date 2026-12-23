@@ -123,3 +123,29 @@ function music() {
     beat = (beat + 1) % (CHORDS.length * 8);
   }
 }
+/** Santa's laugh: a deep voice through two mouth shapes, with a breath of air before every "ho". */
+export function laugh() {
+  if (!ctx) return;
+  [0, 0.42, 0.84].forEach((at, i) => {
+    const t = ctx!.currentTime + at, long = i === 2 ? 0.62 : 0.3, o = ctx!.createOscillator(), g = ctx!.createGain(), low = 128 - i * 9;
+    setTimeout(() => puff(520, 0.09, 0.22, 420, 0.5), at * 1000);
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(low * 1.22, t + 0.04);
+    o.frequency.exponentialRampToValueAtTime(low * 0.78, t + long);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.setValueAtTime(0.0001, t + 0.04);
+    g.gain.linearRampToValueAtTime(0.9, t + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+    for (const [f, q, v] of [[430, 6, 1], [780, 8, 0.55], [2400, 9, 0.06]]) {
+      const b = ctx!.createBiquadFilter(), k = ctx!.createGain();
+      b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; k.gain.value = v;
+      o.connect(b).connect(k).connect(g);
+    }
+    const w = ctx!.createGain();
+    w.gain.value = 0.9;
+    g.connect(out);
+    g.connect(w).connect(hall);
+    o.start(t);
+    o.stop(t + long + 0.05);
+  });
+}
