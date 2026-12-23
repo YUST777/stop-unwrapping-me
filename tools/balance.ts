@@ -27,8 +27,12 @@ console.log(`\nHelpers ripped ${gone > 0 ? Math.round((helped / gone) * 100) : 0
 console.log(`Mouse held ${Math.round((sum((l) => l.hold) / real) * 100)}% of the time, wheel open ${Math.round((sum((l) => l.wheel) / real) * 100)}%`);
 console.log(`Time per tool: ${[...use].map(([k, s]) => `${k} ${min(s)}`).join(", ")} min`);
 console.log(`Golden cookies: ${of("cookie").filter((e) => e.to).length} came, ${of("cookies").length} caught. Krampus: came ${of("krampus").filter((e) => e.to).length}, beaten ${of("beaten").length}. Achievements ${of("goals").length}`);
+// Nothing held and nothing moved: the player looked away, so this time says little about the balance.
+const away = samples.reduce((n, l, i) => { const b = samples[i - 1]; return n + (b && !l.hold && !l.wheel && l.x === b.x && l.z === b.z && l.yaw === b.yaw && l.pitch === b.pitch ? l.real : 0); }, 0);
+console.log(`Standing still without touching anything: ${min(away)} min`);
 const clicks = of("pointerdown").length, rewards = of("reward"), names = new Map<string, number>();
 for (const e of rewards) { const n = String(e.to).replace(/[+$x\d.,]+/g, "").trim() || "money"; names.set(n, (names.get(n) ?? 0) + 1); }
 console.log(`Clicks: ${clicks}, ${Math.round(clicks / (real / 60))} a minute. Rewards seen: ${[...names].map(([k, n]) => `${k} ${n}x`).join(", ") || "none"}`);
+for (const [key, name] of [["KeyB", "BORING"], ["KeyG", "FUN"]]) for (const e of of("keydown").filter((e) => e.to === key)) console.log(`${name} at minute ${min(e.t)}, ${e.left.toLocaleString("en-US")} left, $${e.cash.toLocaleString("en-US")}`);
 const fps = samples.map((l) => l.fps).sort((a, b) => a - b);
 console.log(`Frames per second: middle ${fps[fps.length >> 1]}, worst ${fps[0]}`);

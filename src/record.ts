@@ -17,11 +17,15 @@ export class Recorder {
   private wheel = 0;
   private frames = 0;
   private samples = 0;
+  private busy = false;
+  private sign = document.createElement("div");
   constructor(private key: string) {
     // The same run goes on after a reload, as long as the save does.
     const old = localStorage.getItem(`${key}-run`);
     this.run = old && localStorage.getItem(key) ? old : `${key.endsWith("-test") ? "test-" : ""}${new Date().toISOString().slice(0, 19).replace(/\D/g, "-")}`;
     localStorage.setItem(`${key}-run`, this.run);
+    this.sign.style.cssText = "position:fixed;left:16px;bottom:12px;font-size:13px;pointer-events:none;text-shadow:0 1px 3px #000";
+    document.body.append(this.sign);
   }
   forget() { localStorage.removeItem(`${this.key}-run`); }
   /** Something the player did or saw. Nothing is logged before the game starts. */
@@ -43,9 +47,22 @@ export class Recorder {
     this.real = this.hold = this.wheel = this.frames = 0;
     if (++this.samples % 5 === 0) this.flush();
   }
-  flush() {
-    if (!this.lines.length) return;
-    navigator.sendBeacon(`/playlog?run=${this.run}`, this.lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
-    this.lines = [];
+  /** Lines stay here until the server has them, so nothing is lost while it restarts. */
+  async flush() {
+    if (!this.lines.length || this.busy) return;
+    // Small parts, because the server refuses very long texts.
+    const part = this.lines.splice(0, 400);
+    this.busy = true;
+    const ok = await fetch(this.url(), { method: "POST", body: this.text(part) }).then((r) => r.ok, () => false);
+    if (!ok) this.lines.unshift(...part);
+    this.busy = false;
+    this.sign.textContent = ok ? "\u25cf REC   B = boring   G = fun" : "\u25cf NOT RECORDING";
+    this.sign.style.color = ok ? "#ff6b5e" : "#ffe14a";
   }
+  /** The page is closing, so there is no time to wait for an answer. */
+  leave() {
+    while (this.lines.length) navigator.sendBeacon(this.url(), this.text(this.lines.splice(0, 200)));
+  }
+  private url = () => `/playlog?run=${this.run}`;
+  private text = (lines: Line[]) => lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 }

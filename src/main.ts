@@ -1316,7 +1316,7 @@ if (recorder) {
   for (const n of ["keydown", "keyup"] as const) window.addEventListener(n, (e) => { if (!e.repeat) recorder.note(n, e.code); });
   for (const n of ["pointerdown", "pointerup"] as const) window.addEventListener(n, (e) => recorder.note(n, e.button));
 }
-window.addEventListener("pagehide", () => { if (live) (save(), recorder?.flush()); });
+window.addEventListener("pagehide", () => { if (live) (save(), recorder?.leave()); });
 if (import.meta.hot) {
   // A code change reloads the page. This puts you back where you stood, without the menu.
   import.meta.hot.on("vite:beforeFullReload", () => { if (live && phase === "play") sessionStorage.setItem("stay", JSON.stringify([me.x, me.z, yaw, pitch, present.position.x, present.position.z])); });
