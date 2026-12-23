@@ -698,8 +698,9 @@ const buttons = TOOLS.map((t, i) => {
   $("#tools").append(b);
   return b;
 });
-const toast = (text: string) => { const e = $("#toast"); e.textContent = text; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 1900); };
+const toast = (text: string) => { recorder?.note("message", text); const e = $("#toast"); e.textContent = text; e.getAnimations().forEach((a) => a.cancel()); e.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1)", offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], 1900); };
 function float(text: string, small = "") {
+  recorder?.note("reward", small ? `${small} ${text}` : text);
   const e = document.createElement("div");
   e.className = "float";
   e.textContent = text;
@@ -851,7 +852,7 @@ function eat() {
 const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: boost?.kind ?? "", cookie: cookie.visible, krampus: imp.visible, goals: won.size, ...counts });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: wheel.open, tools: owned, levels: levels.join(), team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: boost?.kind ?? "", cookie: cookie.visible, krampus: imp.visible, goals: won.size, ...counts });
 let shownBoost = "", idleSeat = 0;
 function cookies(dt: number) {
   if (boost && (boost.t -= dt) < 0) boost = null;
@@ -1154,7 +1155,7 @@ function step(dt: number) {
       plan(kind);
     }
     if ((saveIn -= dt) < 0) (saveIn = 5, save());
-    recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: wheel.open, helped }, facts());
+    recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: wheel.open, helped, stolen, x: me.x, z: me.z, yaw, pitch }, facts());
     shake = Math.max(0, shake - dt * 1.9);
     camera.rotation.set(pitch + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
   } else {
@@ -1310,6 +1311,11 @@ renderer.setAnimationLoop((now) => {
   step(clamp((now - last) / 1000, 0.001, 0.05));
   last = now;
 });
+if (recorder) {
+  // Every key and mouse button, down and up.
+  for (const n of ["keydown", "keyup"] as const) window.addEventListener(n, (e) => { if (!e.repeat) recorder.note(n, e.code); });
+  for (const n of ["pointerdown", "pointerup"] as const) window.addEventListener(n, (e) => recorder.note(n, e.button));
+}
 window.addEventListener("pagehide", () => { if (live) (save(), recorder?.flush()); });
 if (import.meta.hot) {
   // A code change reloads the page. This puts you back where you stood, without the menu.

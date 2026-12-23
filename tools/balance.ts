@@ -8,7 +8,7 @@ const file = process.argv[2] ?? readdirSync("playlogs").filter((f) => !f.startsW
 if (!file) throw new Error("No play logs yet. Play on the dev server first.");
 const lines = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Line);
 const samples = lines.filter((l) => "real" in l), events = lines.filter((l) => "what" in l), first = lines[0], end = lines[lines.length - 1], sim = play();
-if (!samples.length) throw new Error("This log is shorter than five seconds.");
+if (!samples.length) throw new Error("This log is shorter than a few seconds.");
 const min = (s: number) => (s / 60).toFixed(1), sum = (f: (l: (typeof samples)[number]) => number) => samples.reduce((n, l) => n + f(l), 0), of = (what: string) => events.filter((e) => e.what === what);
 const simAt = (left: number) => sim.trail.find(([l]) => l <= left)?.[1] ?? sim.minutes * 60, real = sum((l) => l.real), gone = first.left - end.left;
 
@@ -27,5 +27,8 @@ console.log(`\nHelpers ripped ${gone > 0 ? Math.round((helped / gone) * 100) : 0
 console.log(`Mouse held ${Math.round((sum((l) => l.hold) / real) * 100)}% of the time, wheel open ${Math.round((sum((l) => l.wheel) / real) * 100)}%`);
 console.log(`Time per tool: ${[...use].map(([k, s]) => `${k} ${min(s)}`).join(", ")} min`);
 console.log(`Golden cookies: ${of("cookie").filter((e) => e.to).length} came, ${of("cookies").length} caught. Krampus: came ${of("krampus").filter((e) => e.to).length}, beaten ${of("beaten").length}. Achievements ${of("goals").length}`);
+const clicks = of("pointerdown").length, rewards = of("reward"), names = new Map<string, number>();
+for (const e of rewards) { const n = String(e.to).replace(/[+$x\d.,]+/g, "").trim() || "money"; names.set(n, (names.get(n) ?? 0) + 1); }
+console.log(`Clicks: ${clicks}, ${Math.round(clicks / (real / 60))} a minute. Rewards seen: ${[...names].map(([k, n]) => `${k} ${n}x`).join(", ") || "none"}`);
 const fps = samples.map((l) => l.fps).sort((a, b) => a - b);
 console.log(`Frames per second: middle ${fps[fps.length >> 1]}, worst ${fps[0]}`);

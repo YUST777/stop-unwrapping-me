@@ -15,7 +15,7 @@ bun run dev
 
 `bun test` checks the rules and simulates a full run, so the balance stays honest.
 
-On the dev server the game also logs real play to `playlogs/` on your own computer. `bun tools/balance.ts` compares the newest log with the simulated run. The built game never records anything.
+On the dev server the game also logs real play (keys, clicks, position, money, purchases) to `playlogs/` on your own computer. `bun tools/balance.ts` compares the newest log with the simulated run. The built game never records anything.
 
 ## Controls
 
