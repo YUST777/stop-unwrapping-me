@@ -5,7 +5,8 @@ import { Side, WALL } from "./rules";
 import { ball } from "./world";
 
 const MASK = 512;
-export type Mood = "happy" | "talk" | "ouch" | "sad" | "shut" | "angry";
+/** The last six are for the moments when you take out something terrible, or use it. */
+export type Mood = "happy" | "talk" | "ouch" | "sad" | "shut" | "angry" | "shock" | "scared" | "grin" | "beg" | "cry" | "dizzy";
 
 const noise = () => {
   const n = 128, d = new Uint8Array(n * n * 4).map(() => Math.random() * 255), t = new THREE.DataTexture(d, n, n);
@@ -141,17 +142,34 @@ function drawFace(mood: Mood) {
   g.strokeStyle = "#c4281f"; g.lineWidth = 12; g.setLineDash([26, 18]); g.strokeRect(26, 26, 460, 348); g.setLineDash([]);
   g.fillStyle = "#f3a08c"; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(256 + s * 140, 232, 34, 22, 0, 0, 7); g.fill(); }
   g.strokeStyle = g.fillStyle = "#4a2424"; g.lineWidth = 17; g.lineCap = g.lineJoin = "round";
+  const INK = "#4a2424", brow = (s: number, inner: number, outer: number) => { g.beginPath(); g.moveTo(256 + s * 58, inner); g.lineTo(256 + s * 122, outer); g.stroke(); };
+  const oval = (x: number, y: number, w: number, h: number, fill: string, line = false) => { g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 7); g.fillStyle = fill; g.fill(); if (line) g.stroke(); g.fillStyle = INK; };
+  const drop = (x: number, y: number, r: number) => { g.fillStyle = "#5cb8ea"; g.beginPath(); g.moveTo(x, y - r * 2.1); g.quadraticCurveTo(x + r * 1.25, y - r * 0.2, x + r, y + r * 0.35); g.arc(x, y + r * 0.35, r, 0, Math.PI); g.quadraticCurveTo(x - r * 1.25, y - r * 0.2, x, y - r * 2.1); g.fill(); g.fillStyle = "#ffffffcc"; g.beginPath(); g.arc(x - r * 0.35, y + r * 0.2, r * 0.24, 0, 7); g.fill(); g.fillStyle = INK; };
+  if (mood === "cry") for (const s of [-1, 1]) { g.fillStyle = "#7cc9f2"; g.beginPath(); g.moveTo(256 + s * 66, 184); g.lineTo(256 + s * 104, 184); g.quadraticCurveTo(256 + s * 126, 290, 256 + s * 132, 366); g.lineTo(256 + s * 78, 366); g.quadraticCurveTo(256 + s * 82, 280, 256 + s * 66, 184); g.fill(); g.fillStyle = INK; }
   for (const s of [-1, 1]) {
     const x = 256 + s * 84, y = 178;
     g.beginPath();
     if (mood === "ouch") { g.moveTo(x + s * 24, y - 24); g.lineTo(x - s * 16, y); g.lineTo(x + s * 24, y + 24); g.stroke(); }
     else if (mood === "shut") { g.arc(x, y + 12, 24, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
-    else { g.ellipse(x, y, 17, 23, 0, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(x + 6, y - 9, 6, 0, 7); g.fill(); g.fillStyle = "#4a2424"; }
+    else if (mood === "shock") { oval(x, y - 6, 50, 56, "#fff", true); oval(x, y - 6, 10, 11, INK); brow(s, 74, 66); }
+    else if (mood === "scared") { oval(x, y - 2, 45, 50, "#fff", true); oval(x + 9, y + 12, 15, 17, INK); oval(x + 14, y + 6, 5, 5, "#fff"); brow(s, 74, 104); }
+    else if (mood === "grin") { oval(x, y - 2, 40, 42, "#fff", true); oval(x - s * 18, y + 2, 13, 15, INK); brow(s, 92, 100); }
+    else if (mood === "beg") { oval(x, y, 47, 52, INK); oval(x + 15, y - 19, 16, 18, "#fff"); oval(x - 14, y + 20, 9, 10, "#fff"); g.lineWidth = 13; brow(s, 84, 108); g.lineWidth = 17; }
+    else if (mood === "cry") { g.moveTo(x - 32, y - 6); g.quadraticCurveTo(x, y + 26, x + 32, y - 6); g.stroke(); brow(s, 104, 132); }
+    else if (mood === "dizzy") { g.lineWidth = 11; for (let i = 0; i <= 60; i++) { const a = (i / 60) * 15 * s, r = 4 + (i / 60) * 40; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.stroke(); g.lineWidth = 17; }
+    else { oval(x, y, 17, 23, INK); oval(x + 6, y - 9, 6, 6, "#fff"); }
     if (mood === "angry") { g.beginPath(); g.moveTo(x + s * 34, y - 58); g.lineTo(x - s * 28, y - 26); g.stroke(); }
     if (mood === "sad") { g.beginPath(); g.moveTo(x + s * 26, y - 40); g.lineTo(x - s * 16, y - 54); g.stroke(); }
   }
   g.beginPath();
-  if (mood === "talk") { g.ellipse(256, 252, 32, 30, 0, 0, 7); g.fill(); g.fillStyle = "#e0654a"; g.beginPath(); g.ellipse(256, 266, 19, 12, 0, 0, 7); g.fill(); }
+  const wave = (y: number, w: number, h: number) => { g.moveTo(256 - w, y); for (let i = 0; i < 4; i++) g.quadraticCurveTo(256 - w + ((i + 0.5) * w) / 2, y + (i % 2 ? h : -h), 256 - w + ((i + 1) * w) / 2, y); };
+  if (mood === "talk") { oval(256, 252, 32, 30, INK); oval(256, 266, 19, 12, "#e0654a"); }
+  else if (mood === "shock") { oval(256, 296, 36, 50, INK); oval(256, 322, 22, 18, "#e0654a"); }
+  else if (mood === "scared") { wave(290, 62, 26); g.stroke(); drop(424, 108, 19); drop(92, 92, 14); }
+  else if (mood === "grin") { g.fillStyle = "#fff"; g.lineWidth = 12; g.beginPath(); g.roundRect(186, 256, 140, 54, 22); g.fill(); g.stroke(); g.lineWidth = 7; g.beginPath(); for (const x of [221, 256, 291]) { g.moveTo(x, 258); g.lineTo(x, 308); } g.moveTo(188, 283); g.lineTo(324, 283); g.stroke(); drop(424, 104, 20); }
+  else if (mood === "beg") { wave(286, 30, 12); g.stroke(); }
+  else if (mood === "cry") { g.beginPath(); g.moveTo(196, 300); g.quadraticCurveTo(256, 206, 316, 300); g.quadraticCurveTo(256, 336, 196, 300); g.fill(); g.stroke(); oval(256, 305, 30, 13, "#e0654a"); }
+  else if (mood === "dizzy") { wave(280, 56, 20); g.stroke(); g.fillStyle = "#e0654a"; g.lineWidth = 9; g.beginPath(); g.roundRect(268, 284, 36, 48, [2, 2, 18, 18]); g.fill(); g.stroke(); }
   else if (mood === "sad" || mood === "angry") { g.arc(256, 284, 32, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
   else if (mood === "ouch") { g.moveTo(212, 260); g.quadraticCurveTo(227, 236, 242, 258); g.quadraticCurveTo(257, 280, 272, 256); g.quadraticCurveTo(286, 236, 300, 258); g.stroke(); }
   else { g.arc(256, 228, 34, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); }
@@ -197,7 +215,7 @@ export class Gift {
     this.lid.scale.y = 1 / WALL;
     this.body.add(this.lid);
 
-    this.faces = { happy: drawFace("happy"), talk: drawFace("talk"), ouch: drawFace("ouch"), sad: drawFace("sad"), shut: drawFace("shut"), angry: drawFace("angry") };
+    this.faces = Object.fromEntries((["happy", "talk", "ouch", "sad", "shut", "angry", "shock", "scared", "grin", "beg", "cry", "dizzy"] as Mood[]).map((m) => [m, drawFace(m)])) as unknown as Record<Mood, THREE.Texture>;
     this.face = new THREE.MeshStandardMaterial({ map: this.faces.happy, roughness: 0.8, emissive: "#ffffff", emissiveMap: this.faces.happy, emissiveIntensity: 0.22 });
     const edge = new THREE.MeshStandardMaterial({ color: "#e3cfa6", roughness: 0.9 });
     add(new RoundedBoxGeometry(0.37, 0.295, 0.014, 3, 0.007), edge, this.card, 0, -0.2);

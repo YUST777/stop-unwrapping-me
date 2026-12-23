@@ -427,6 +427,9 @@ const angry = () => phase === "play" && left <= ANGRY.from && calm <= 0;
 /** How many times a dollar counts right now. */
 const richness = () => (boosts.gold > 0 ? BOOST : 1) * (has("king") ? 2 : 1) * (boosts.clot > 0 ? 0.5 : 1) * (angry() ? ANGRY.pays : 1) * gifted(gifts, 0) * richer(own);
 let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
+/** How the present looks at a tool, once the first shock is over. */
+const FEAR: Partial<Record<(typeof TOOLS)[number]["id"], Mood>> = { scissors: "grin", saw: "scared", cane: "grin", bauble: "beg", deer: "beg", snow: "grin", fire: "scared", rocket: "scared", penguin: "beg", train: "scared", wand: "beg", sleigh: "beg", moon: "scared", globe: "scared" };
+let held = 0, dread = 0, hurt: Mood = "ouch", hurtAt = 0;
 let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
 let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
 const size = () => sizeAt(left);
@@ -2261,7 +2264,13 @@ function step(dt: number) {
   swing = clamp(swing + swingSpeed * dt, -0.7, 0.7);
   gift.card.rotation.z = swing;
   lid(dt);
-  const feel: Mood = !live ? lobby.mood : pain > 0.45 ? "ouch" : mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy";
+  // A new tool frightens it. A chainsaw in your hands never stops being frightening.
+  if (tool !== held) (held = tool, dread = tool ? 3 : 0);
+  dread = Math.max(0, dread - dt);
+  if (pain > 0.95 && clock - hurtAt > 0.7) (hurtAt = clock, hurt = tool > 2 ? (["ouch", "cry", "dizzy"] as const)[Math.floor(Math.random() * 3)] : "ouch");
+  const fear = dread > 2.2 ? "shock" : dread > 0 ? FEAR[TOOLS[tool].id] : TOOLS[tool].id === "saw" && !pull ? (Math.sin(clock * 0.7) > 0.3 ? "grin" : "scared") : undefined;
+  if (fear && pain < 0.45) gift.card.rotation.z += Math.sin(clock * 47) * 0.03;
+  const feel: Mood = !live ? lobby.mood : pain > 0.45 ? hurt : fear ?? (mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy");
   if (feel !== mood) gift.setMood((mood = feel));
   walls.forEach((w) => (w.uniforms.uSize.value = s));
   pool.position.set(home.x, 0.035, home.z);
