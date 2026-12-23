@@ -1,3 +1,4 @@
+import { EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
 import { BOOST, BOSS, CELLS, LEVELS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS } from "./rules";
 import { play } from "./sim";
@@ -73,4 +74,15 @@ test("old saves keep their tools and upgrades", () => {
 test("Santa only brings helper bonuses when you have helpers", () => {
   expect([0, 0.4, 0.6, 0.75, 0.99].map((r) => dropPrize(r, true))).toEqual(["power", "gold", "frenzy", "storm", "rush"]);
   expect(dropPrize(0.99, false)).toBe("storm");
+});
+test("the narrator answers what you do, waits between lines and never repeats himself", () => {
+  const calm = { ...freshCounts(), ripped: 0, owned: 1, team: [0, 0, 0], cat: 0, played: 0, won: 0, cash: 0 } as Life, missed = { ...calm, missed: 1 };
+  expect(remark(missed, calm, 5, new Set())).toBeUndefined();
+  expect(remark(missed, calm, 15, new Set())?.id).toBe("missed0");
+  expect(remark(calm, calm, 999, new Set())).toBeUndefined();
+  const heard = new Set<string>(), far = { ...calm, ripped: 20_000 };
+  for (let r; (r = remark(far, far, 60, heard)); ) { expect(heard.has(r.id)).toBe(false); heard.add(r.id); }
+  expect(heard.size).toBeGreaterThan(5);
+  const lines = [...Object.values(EVENTS).flat(), ...THOUGHTS.map(([, text]) => text)];
+  expect(new Set(lines).size).toBe(lines.length);
 });

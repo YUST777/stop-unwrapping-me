@@ -5,6 +5,7 @@ import { Gift, type Mood, type Wall } from "./gift";
 import type { Paper } from "./papers";
 import { BearWorker, ElfWorker, SnowWorker, type Worker, portraits } from "./helpers";
 import { type Slice, Wheel } from "./wheel";
+import { BACK, type Life, remark } from "./remarks";
 import { hushNarrator, narrate, setNarratorVolume } from "./narrator";
 import { ANGRY, BIG, BOOST, BOSS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, LEVELS, OLD_TOOLS, SANTA, TOOLS, TOTAL, WALL, bossHit, cocoaPrice, cookiePrize, gifted, goalPrice, hirePrice, layersFor, moveTools, redPrize, santaPrice, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
@@ -344,11 +345,15 @@ const waiting: string[] = [];
 /** Lines that start with a star belong to the narrator. */
 let teller = false;
 const told = new Set<string>();
+/** Remarks you already heard, and how long the narrator has been silent. */
+const heard = new Set<string>();
+let quietFor = 0, knew: Life | null = null, knewAge = 0, lookIn = 0;
 function speak(text: string) {
   teller = text[0] === "*";
   words = teller ? text.slice(1) : text;
   letters = 0;
-  hush = teller ? 1.2 : 2.4;
+  hush = 2.4;
+  if (teller) quietFor = 0;
   if (teller) narrate(words);
   else hushNarrator();
   if (!teller) $("#bubble").textContent = words;
@@ -372,7 +377,7 @@ function say(group: keyof typeof LINES, important = false) {
 }
 function talk(dt: number) {
   if (letters < words.length) {
-    letters += dt * (teller ? 15 : 26);
+    letters += dt * (teller ? 14 : 26);
     syllable -= dt;
     const c = words[Math.min(words.length - 1, Math.floor(letters))];
     if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
@@ -885,7 +890,7 @@ $("#shop").onclick = () => openWheel();
 const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
-const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], heard: [...heard], santaLevel, gifts, calm, bossIn: Math.max(40, bossIn), ids: TOOLS.map((t) => t.id), owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || "null");
@@ -895,6 +900,7 @@ function load() {
     left = shownLeft = s.left; cash = shownCash = s.cash; owned = mine.owned; tool = mine.tool; played = s.played; mile = s.mile; chair = !!s.chair; cat = !!s.cat;
     for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] = Number(s.counts?.[k]) || 0;
     GOALS.forEach((g) => { if (s.won?.includes?.(g.id)) won.add(g.id); });
+    if (Array.isArray(s.heard)) s.heard.forEach((id: string) => heard.add(id));
     levels.splice(0, levels.length, ...mine.levels);
     santaLevel = Math.min(SANTA, Number(s.santaLevel) || 0); gifts = GIFTS.map((_, i) => Number(s.gifts?.[i]) || 0); calm = Number(s.calm) || 0; bossIn = Number(s.bossIn) || BOSS.every;
     HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
@@ -1007,7 +1013,7 @@ function cookies(dt: number) {
   if (phase !== "play") { if (cookie.visible) gone(); return; }
   if (cookieAge < 0) { if (ripped && !hop && !soon && !boss && (cookieIn -= dt * (angry() ? 1.4 : 1)) < 0) bake(); return; }
   cookieAge += dt;
-  if (cookieAge > 13) return void gone();
+  if (cookieAge > 13) { if (cookie === golden) counts.missed++; return void gone(); }
   if (!sitting && cookieAge > 0.6 && Math.hypot(me.x - cookie.position.x, me.z - cookie.position.z) < 1.2) return eat();
   cookie.scale.setScalar(clamp(cookieAge * 3, 0, 1) * clamp((13 - cookieAge) / 2, 0, 1) * (1 + Math.sin(clock * 5) * 0.06));
   cookie.lookAt(me.x, cookie.position.y, me.z);
@@ -1208,6 +1214,21 @@ settings.onclose = () => { if (!howto.open) back(); };
 $("#gear").onclick = openSettings;
 $("#help").onclick = () => { howto.showModal(); settings.close(); };
 $("#trophies").onclick = openBoard;
+/** The narrator watches you and says something about it, but never over the present and never in a fight. */
+function wonder(dt: number) {
+  if (!words) quietFor += dt;
+  if (phase !== "play" || (lookIn -= dt) > 0) return;
+  lookIn = 0.5;
+  const now: Life = { ...progress(), cash };
+  // He remembers something that just happened for 20 seconds, until there is a quiet moment to talk about it.
+  if (!knew || (knewAge += 0.5) > 20) (knew = now, knewAge = 0);
+  if (words || waiting.length || lines.length || boss || boosts.storm > 0) return;
+  const r = remark(now, knew, quietFor, heard);
+  if (!r) return;
+  (knew = now, knewAge = 0);
+  heard.add(r.id);
+  waiting.push(`*${r.text}`);
+}
 /** Looks for new achievements twice a second, and changes the headline. */
 function goals(dt: number) {
   if ((newsIn -= dt) < 0) {
@@ -1654,6 +1675,7 @@ function step(dt: number) {
     santaLives(dt);
     pet(dt);
     goals(dt);
+    wonder(dt);
     idleSeat = sitting ? idleSeat + dt : 0;
     if (sitting) counts.sat += dt;
     if (phase === "play") secrets(dt);
@@ -1821,7 +1843,7 @@ $("#play").onclick = () => {
   document.body.classList.add("live");
   $("#menu").hidden = true;
   if (!touch) lock();
-  if (ripped) return void say("idle", true);
+  if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
   hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
   speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
@@ -1868,7 +1890,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, adopt, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
   more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),

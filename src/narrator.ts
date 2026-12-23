@@ -9,6 +9,6 @@ export function narrate(text: string) {
   if (!voice || !volume) return;
   hushNarrator();
   const s = new SpeechSynthesisUtterance(text);
-  s.voice = voice; s.lang = voice.lang; s.rate = 0.88; s.pitch = 0.2; s.volume = Math.min(1, volume * 1.3);
+  s.voice = voice; s.lang = voice.lang; s.rate = 0.92; s.pitch = 0.85; s.volume = Math.min(1, volume * 1.3);
   speechSynthesis.speak(s);
 }
