@@ -1,38 +1,108 @@
 import * as THREE from "three";
+import { type Bone, type P, cone as capsule, melt, skin } from "./hand";
 import { HELPERS } from "./rules";
-import { ball, cone, join, painted, part, ring, snowman, soft, tube } from "./world";
+import { ball, cone, join, painted, part, scarf, snowman, soft, turned, twig, woolly } from "./world";
 
 const ELF_TURN = HELPERS[0].turn;
 
-const SKIN = "#f3bd98", GOLD = "#edb23c", WHITE = "#fffaf2", SHOE = "#5a3320", HAIR = ["#8a4a22", "#d98a3a", "#4a2c1c", "#c9502c"], SUITS = [["#2f9a5a", "#d8342a"], ["#d8342a", "#2f9a5a"], ["#2f7fc4", "#f0b63c"], ["#8450ae", "#2f9a5a"]];
-/** A round shape made by turning a line around, like a vase. Points are [radius, height]. */
-const turned = (...line: [number, number][]) => new THREE.LatheGeometry(new THREE.SplineCurve(line.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(22), 28);
+const SKIN = "#f6b48a", GOLD = "#edb23c", WHITE = "#fffaf2", SHOE = "#5a3320", HAIR = ["#c25a1c", "#8a4a22", "#e0a13a", "#5a3018"], SUITS = [["#3f8a2f", "#d02c26"], ["#d8342a", "#2f9a5a"], ["#2f7fc4", "#f0b63c"], ["#8450ae", "#2f9a5a"]];
 const limb = (name: string, x: number, y: number, z: number, g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, painted(0.75)); m.name = name; m.position.set(x, y, z); m.castShadow = true; return m; };
-/** A small helper with a big head, about 1.3 metres tall. It looks toward -z. */
+/** Shapes that take a while to build are made once. */
+const kept = new Map<string, THREE.BufferGeometry>();
+const once = (name: string, make: () => THREE.BufferGeometry) => { let g = kept.get(name); if (!g) kept.set(name, (g = make())); return g; };
+const bones = (...line: [number, number, number, number][]): Bone[] => line.slice(1).map((b, i) => ({ a: line[i].slice(0, 3) as P, b: b.slice(0, 3) as P, ra: line[i][3], rb: b[3] }));
+const blend = (p: P, list: Bone[], k: number) => list.reduce((d, b) => melt(d, capsule(p, b), k), 9);
+/** Distance to an egg, close enough for modelling. */
+const egg = (p: P, c: P, r: P) => { const k = Math.hypot((p[0] - c[0]) / r[0], (p[1] - c[1]) / r[1], (p[2] - c[2]) / r[2]); return (k - 1) * Math.min(...r); };
+const rgb = (c: string): P => new THREE.Color(c).toArray() as P;
+const mix = (a: P, b: P, t: number): P => { const k = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+/** A round cloth edge cut into points: the collar and the hem of the jacket. */
+function petals(top: [number, number], low: [number, number], points: number, drop: number) {
+  const g = new THREE.CylinderGeometry(1, 1, 1, points * 6, 5, true), p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const t = 0.5 - p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), tip = Math.abs((((a / 6.2832) * points + 9) % 1) * 2 - 1), r = top[0] + (low[0] - top[0]) * Math.sin(t * 1.5708) + Math.sin(a * points) * 0.006 * t;
+    p.setXYZ(i, Math.sin(a) * r, top[1] + (low[1] - top[1]) * t - drop * t * t * tip, Math.cos(a) * r);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const both = (g: THREE.BufferGeometry, outside: string, inside: string, at: P = [0, 0, 0], scale: P | number = 1) => {
+  const back = part(g, inside, at, scale), p = back.getAttribute("position"), n = back.getAttribute("normal"), c = back.getAttribute("color");
+  for (const v of [p, n, c]) for (let i = 0; i < v.count; i += 3) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i); v.setXYZ(i, v.getX(i + 1), v.getY(i + 1), v.getZ(i + 1)); v.setXYZ(i + 1, x, y, z); }
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  return [part(g, outside, at, scale, [0, 0, 0], 0.2), back];
+};
+const FINE = 0.0185;
+/** Where the hat sits: high on the forehead and low in the neck. */
+const rim = (z: number) => 1.185 - z * 0.24;
+const head = () => once("head", () => {
+  const ears = [-1, 1].map((s) => ({ s, line: bones([s * 0.17, 1.0, 0.02, 0.055], [s * 0.265, 1.035, 0.03, 0.058], [s * 0.395, 1.12, 0.05, 0.014]) }));
+  // Ears are flat, so depth counts more than height there.
+  const ear = (p: P, e: (typeof ears)[0]) => blend([p[0], p[1], 0.03 + (p[2] - 0.03) * 2.1], e.line, 0.02) * 0.6;
+  const field = (p: P) => {
+    let d = melt(egg(p, [0, 1.055, 0], [0.213, 0.19, 0.188]), egg(p, [0, 0.95, -0.02], [0.182, 0.118, 0.158]), 0.05);
+    for (const s of [-1, 1]) d = melt(d, egg(p, [s * 0.085, 0.935, -0.11], [0.06, 0.05, 0.05]), 0.04);
+    d = melt(d, capsule(p, { a: [0, 0.86, 0], b: [0, 0.76, 0], ra: 0.06, rb: 0.065 }), 0.025);
+    d = melt(d, egg(p, [0, 0.972, -0.193], [0.037, 0.033, 0.034]), 0.012);
+    for (const e of ears) d = melt(d, ear(p, e), 0.02);
+    return d;
+  };
+  const face = rgb(SKIN), rose = rgb("#ee8468"), nose = rgb("#ec7a5c");
+  return skin(field, [-0.43, 0.76, -0.25], [0.43, 1.27, 0.21], FINE, (p) => {
+    let c = mix(face, rose, 0.95 - Math.hypot((Math.abs(p[0]) - 0.128) / 0.055, (p[1] - 0.945) / 0.042) * 0.95);
+    if (p[2] < -0.196) c = mix(c, nose, 1 - Math.hypot(p[0], p[1] - 0.975) / 0.04);
+    // The inside of the ear, seen from the front.
+    if (Math.abs(p[0]) > 0.2 && p[2] < 0.03) c = mix(c, rose, 0.75 - Math.abs(p[1] - (1.0 + (Math.abs(p[0]) - 0.16) * 0.42)) / 0.034);
+    return mix([c[0] * 0.62, c[1] * 0.5, c[2] * 0.48], c, (p[1] - 0.8) / 0.09);
+  }).toNonIndexed();
+});
+const TUFTS: [number, number, number, number, number, number][] = [
+  // From root to tip: the curls on the forehead, then the sides, then the back.
+  [0.06, 1.19, -0.15, -0.045, 1.145, -0.2], [0.03, 1.2, -0.16, 0.035, 1.165, -0.205], [0.1, 1.19, -0.13, 0.095, 1.135, -0.178], [-0.05, 1.2, -0.15, -0.105, 1.15, -0.172], [-0.12, 1.19, -0.11, -0.155, 1.11, -0.13], [0.14, 1.18, -0.09, 0.17, 1.1, -0.115],
+  ...[-1, 1].flatMap((s) => [[s * 0.17, 1.14, -0.05, s * 0.192, 1.03, -0.075], [s * 0.18, 1.1, 0.0, s * 0.19, 0.985, -0.045], [s * 0.17, 1.0, 0.07, s * 0.175, 0.89, 0.03], [s * 0.13, 1.0, 0.12, s * 0.14, 0.86, 0.09], [s * 0.05, 1.0, 0.15, s * 0.055, 0.845, 0.125]] as [number, number, number, number, number, number][]),
+];
+const hair = () => once("hair", () => skin((p) => {
+  let d = melt(egg(p, [0, 1.08, 0.035], [0.205, 0.17, 0.175]), egg(p, [0, 0.98, 0.075], [0.175, 0.13, 0.13]), 0.03);
+  // Leave the face free.
+  d = Math.max(d, -egg(p, [0, 1.02, -0.16], [0.18, 0.15, 0.16]));
+  for (const [a, b, c, x, y, z] of TUFTS) d = melt(d, capsule(p, { a: [a, b, c], b: [x, y, z], ra: 0.038, rb: 0.013 }), 0.008);
+  return Math.max(d, p[1] - rim(p[2])) + Math.sin(p[0] * 95 + p[1] * 40) * Math.cos(p[1] * 50 - p[2] * 90) * 0.0022;
+}, [-0.24, 0.81, -0.25], [0.24, 1.28, 0.25], 0.0195));
+const hat = () => once("hat", () => skin((p) => Math.max(rim(p[2]) - 0.01 - p[1], blend(p, bones([0, 1.19, 0.02, 0.212], [0.01, 1.27, 0.02, 0.172], [0.05, 1.335, 0.015, 0.135], [0.13, 1.355, 0.0, 0.098], [0.215, 1.31, -0.015, 0.068], [0.275, 1.23, -0.025, 0.046], [0.3, 1.15, -0.03, 0.032]), 0.03) + Math.sin(p[0] * 34 + p[1] * 12) * Math.max(0, p[0] - 0.08) * 0.02), [-0.24, 1.1, -0.24], [0.38, 1.5, 0.26], 0.024));
+const brim = () => once("brim", () => woolly(new THREE.TorusGeometry(0.218, 0.054, 14, 64), 0.011, 88));
+const pompom = () => once("pompom", () => woolly(new THREE.SphereGeometry(0.066, 30, 22), 0.008, 100));
+const cuff = () => once("cuff", () => woolly(new THREE.TorusGeometry(0.042, 0.032, 12, 32), 0.007, 100));
+const jacket = () => once("jacket", () => turned([0, 0.5], [0.13, 0.51], [0.136, 0.56], [0.132, 0.64], [0.122, 0.71], [0.088, 0.77], [0.05, 0.8], [0, 0.805]));
+const sleeve = () => once("sleeve", () => skin((p) => blend(p, bones([0, 0, 0, 0.05], [0, -0.09, 0, 0.055], [0, -0.21, 0, 0.05]), 0.02) + Math.sin(p[1] * 90 + p[0] * 25) * 0.0016, [-0.08, -0.28, -0.08], [0.08, 0.07, 0.08], FINE));
+const mitten = () => once("mitten", () => skin((p) => melt(blend(p, bones([0, -0.24, 0, 0.034], [0, -0.3, -0.004, 0.047], [0, -0.355, -0.01, 0.032]), 0.02), capsule(p, { a: [0, -0.275, -0.02], b: [0, -0.315, -0.066], ra: 0.02, rb: 0.019 }), 0.012), [-0.07, -0.42, -0.11], [0.07, -0.19, 0.07], 0.0135));
+const boot = () => once("boot", () => skin((p) => {
+  let d = blend(p, bones([0, -0.225, 0.005, 0.063], [0, -0.32, 0.0, 0.06], [0, -0.355, -0.03, 0.062], [0, -0.362, -0.105, 0.055]), 0.03);
+  // The toe rolls up and back.
+  d = melt(d, blend(p, bones([0, -0.36, -0.105, 0.053], [0, -0.352, -0.175, 0.036], [0, -0.31, -0.212, 0.026], [0, -0.265, -0.205, 0.02], [0, -0.25, -0.18, 0.017]), 0.02), 0.02);
+  // A rolled edge at the top and a flat sole.
+  d = Math.min(d, Math.hypot(Math.hypot(p[0], p[2] - 0.005) - 0.058, p[1] + 0.215) - 0.016);
+  return Math.max(d, -0.415 - p[1]);
+}, [-0.1, -0.43, -0.27], [0.1, -0.17, 0.1], 0.0175));
+/** A small helper with a big head, about 1.5 metres tall with the hat. It looks toward -z. Built after a character sheet: front, side and back. */
 export function elf(i: number) {
-  const [suit, trim] = SUITS[i % 4], g = new THREE.Group();
-  // The hat bends to one side: each piece starts where the last one ended.
-  const hat = [[0, 1.12, 0.02, 0.235, 0.2], [0.02, 1.25, 0.05, 0.185, 0.16], [0.06, 1.36, 0.1, 0.135, 0.13], [0.12, 1.42, 0.17, 0.092, 0.1], [0.185, 1.41, 0.235, 0.06, 0.08]];
+  const [suit, trim] = SUITS[i % 4], g = new THREE.Group(), locks = HAIR[i % 4], dark = "#2a1712";
+  const eye = (s: number) => [
+    part(ball, "#fffdf8", [s * 0.083, 1.03, -0.157], [0.047, 0.053, 0.03], [0, -s * 0.28, 0], 0), part(ball, "#4a2a18", [s * 0.079, 1.028, -0.1735], [0.036, 0.042, 0.018], [0, -s * 0.24, 0], 0), part(ball, "#140b0c", [s * 0.078, 1.028, -0.1785], [0.025, 0.031, 0.016], [0, -s * 0.24, 0], 0),
+    part(ball, "#ffffff", [s * 0.078 + 0.013, 1.046, -0.1915], [0.0105, 0.0125, 0.006], [0, 0, 0], 0), part(ball, "#c98a6a", [s * 0.076 - 0.01, 1.01, -0.1915], [0.009, 0.006, 0.004], [0, 0, 0], 0),
+    // Upper lash line and eyebrow.
+    part(new THREE.TorusGeometry(0.05, 0.0065, 6, 18, 2.3), dark, [s * 0.084, 1.031, -0.176], [1, 1.1, 1], [0, -s * 0.3, 0.42], 0), part(new THREE.TorusGeometry(0.05, 0.0105, 7, 16, 1.7), locks, [s * 0.09, 1.067, -0.178], [1, 0.95, 1], [0.1, -s * 0.36, 0.72], 0),
+  ];
   g.add(limb("body", 0, 0, 0, join(
-    part(turned([0, 0.27], [0.24, 0.25], [0.255, 0.28], [0.2, 0.4], [0.165, 0.52], [0.15, 0.62], [0.08, 0.7], [0, 0.71]), suit, [0, 0, 0], 1, [0, 0, 0], 0.12),
-    part(ring, WHITE, [0, 0.275, 0], [0.235, 0.235, 0.36], [Math.PI / 2, 0, 0]), part(ring, SHOE, [0, 0.445, 0], [0.18, 0.18, 0.3], [Math.PI / 2, 0, 0]), part(soft(0.085, 0.075, 0.03, 0.012), GOLD, [0, 0.445, -0.2]),
-    ...[0.56, 0.35].map((y) => part(ball, GOLD, [0, y, y > 0.5 ? -0.16 : -0.225], 0.02)),
-    // A collar with points.
-    ...Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * 6.283; return part(cone, trim, [Math.sin(a) * 0.13, 0.63, Math.cos(a) * 0.13], [0.055, 0.11, 0.03], [Math.PI + Math.cos(a) * -0.5, a * 0, Math.sin(a) * 0.5]); }),
-    part(ball, SKIN, [0, 0.93, 0], [0.245, 0.225, 0.23]), part(ball, "#ee9478", [0, 0.905, -0.235], [0.042, 0.036, 0.036]),
-    ...[-1, 1].flatMap((s) => [
-      part(ball, "#2b1a1a", [s * 0.088, 0.955, -0.213], [0.026, 0.036, 0.014]), part(ball, "#ffffff", [s * 0.088 - 0.008, 0.968, -0.226], 0.008), part(ball, "#f09a86", [s * 0.145, 0.885, -0.18], [0.042, 0.028, 0.02]),
-      part(ball, SKIN, [s * 0.275, 0.945, 0.02], [0.1, 0.055, 0.028], [0, 0, s * 0.42]), part(cone, SKIN, [s * 0.38, 1.0, 0.03], [0.036, 0.13, 0.022], [0, 0, -s * 1.02]), part(ball, "#e58f74", [s * 0.27, 0.943, -0.006], [0.055, 0.028, 0.014], [0, 0, s * 0.42]),
-      part(ball, HAIR[i % 4], [s * 0.19, 1.02, -0.09], [0.07, 0.075, 0.09]),
-    ]),
-    part(new THREE.TorusGeometry(0.05, 0.009, 6, 14, 2.4), "#a8433a", [0, 0.862, -0.212], 1, [0, 0, Math.PI + 0.37]),
-    part(ball, HAIR[i % 4], [0, 0.95, 0.06], [0.25, 0.21, 0.21]),
-    part(ring, WHITE, [0, 1.07, 0.012], [0.215, 0.215, 0.62], [Math.PI / 2 - 0.1, 0, 0]),
-    ...hat.map(([x, y, z, r, h]) => part(ball, trim, [x, y, z], [r, h, r], [0.1, 0, -0.2], 0.08)), part(ball, WHITE, [0.225, 1.36, 0.285], 0.062),
+    part(jacket(), suit, [0, 0, 0], [1, 1, 0.88], [0, 0, 0], 0.15), ...both(petals([0.13, 0.545], [0.205, 0.44], 9, 0.05), suit, "#1d3d2a"), ...both(petals([0.055, 0.815], [0.165, 0.735], 9, 0.055), trim, trim),
+    part(new THREE.TorusGeometry(0.137, 0.02, 10, 36), SHOE, [0, 0.555, 0], [1, 0.9, 1.5], [Math.PI / 2, 0, 0]), part(new THREE.TorusGeometry(0.034, 0.0085, 8, 4).rotateZ(Math.PI / 4), GOLD, [0, 0.555, -0.148], [1.15, 1, 1], [0, 0, 0], 0.1), part(soft(0.035, 0.008, 0.012, 0.003), GOLD, [0.012, 0.555, -0.15]),
+    ...[0.69, 0.63].map((y) => part(ball, GOLD, [0, y, y > 0.65 ? -0.113 : -0.118], [0.0165, 0.0165, 0.011])),
+    head(), ...eye(-1), ...eye(1), part(hair(), locks, [0, 0, 0], 1, [0, 0, 0], 0.45),
+    part(new THREE.TorusGeometry(0.07, 0.006, 6, 20, 1.75), "#8c3a30", [0, 0.983, -0.168], 1, [0.12, 0, Math.PI + 0.7], 0), ...[-1, 1].map((s) => part(ball, "#d9755d", [s * 0.056, 0.942, -0.166], 0.008)),
+    part(hat(), trim, [0, 0, 0], 1, [0, 0, 0], 0.18), part(brim(), WHITE, [0, 1.183, 0.012], [1, 1, 1.05], [Math.PI / 2 + 0.235, 0, 0], 0.15), part(pompom(), WHITE, [0.305, 1.115, -0.03], 1, [0, 0, 0], 0.15),
   )));
   for (const s of [-1, 1]) {
-    g.add(limb("arm", s * 0.155, 0.6, 0, join(part(new THREE.CapsuleGeometry(0.052, 0.17, 5, 14), suit, [0, -0.1, 0]), part(ring, WHITE, [0, -0.215, 0], [0.052, 0.052, 0.12], [Math.PI / 2, 0, 0]), part(ball, WHITE, [0, -0.275, 0], [0.06, 0.066, 0.056]), part(ball, WHITE, [-s * 0.05, -0.262, -0.02], [0.026, 0.036, 0.026]))));
-    g.add(limb("leg", s * 0.095, 0.29, 0, join(...[0, 1, 2, 3, 4].map((k) => part(new THREE.CylinderGeometry(0.056, 0.056, 0.044, 16), k % 2 ? trim : WHITE, [0, -0.02 - k * 0.044, 0])), part(ball, SHOE, [0, -0.245, -0.045], [0.075, 0.052, 0.125]), part(ball, SHOE, [0, -0.215, -0.165], [0.034, 0.04, 0.034]), part(ball, GOLD, [0, -0.17, -0.18], 0.026))));
+    g.add(limb("arm", s * 0.118, 0.74, 0, join(part(sleeve(), suit, [0, 0, 0], 1, [0, 0, 0], 0.15), part(cuff(), WHITE, [0, -0.215, 0], [1, 1, 1.15], [Math.PI / 2, 0, 0], 0.15), part(mitten(), WHITE, [0, 0, 0], 1, [0, 0, 0], 0.12))));
+    g.add(limb("leg", s * 0.078, 0.415, 0, join(...Array.from({ length: 8 }, (_, k) => part(new THREE.CylinderGeometry(0.053 - k * 0.0008, 0.0522 - k * 0.0008, 0.031, 20), k % 2 ? WHITE : "#cf2f29", [0, 0.015 - k * 0.031, 0], 1, [0, 0, 0], 0.08)), part(boot(), SHOE, [0, 0, 0], 1, [0, -s * 0.5, 0], 0.4), part(ball, GOLD, [s * 0.085, -0.235, -0.155], 0.029), part(ball, "#7a5215", [s * 0.095, -0.238, -0.181], [0.012, 0.005, 0.005], [0, -s * 0.5, 0]))));
   }
   return g;
 }
@@ -71,7 +141,7 @@ export class ElfWorker {
     m.rotation.set(0, Math.atan2(away.x, away.z), reach ? Math.sin(clock * 30 + this.i) * 0.06 : 0);
     m.scale.setScalar(scale);
     m.children.forEach((c, k) => {
-      const s = k % 2 ? 1 : -1;
+      const s = Math.sign(c.position.x);
       if (c.name === "arm") c.rotation.z = s * (reach || !busy ? -0.55 : 0.25);
       if (c.name === "arm") c.rotation.x = reach ? 2.7 + Math.sin(clock * 24 + k) * 0.18 : busy ? Math.sin(clock * 16 + this.i) * 0.9 * s : 2.6 + Math.sin(clock * 9 + k) * 0.4;
       if (c.name === "leg") c.rotation.x = reach ? 0.5 * s + Math.sin(clock * 20) * 0.3 * s : walk ? Math.sin(clock * 16 + this.i) * -0.9 * s : 0;
@@ -81,8 +151,8 @@ export class ElfWorker {
 }
 const facing = (wall: THREE.Object3D) => new THREE.Vector3(0, 0, 1).applyQuaternion(wall.getWorldQuaternion(new THREE.Quaternion()));
 export function snowThrower() {
-  const g = new THREE.Group(), arm = limb("throw", 0.36, 1.35, 0, join(part(tube, "#5a3824", [0.05, 0.3, 0], [0.035, 0.62, 0.035], [0, 0, -0.15]), part(ball, "#f4f4ff", [0.1, 0.68, 0], 0.15)));
-  g.add(limb("body", 0, 0, 0, snowman), arm);
+  const g = new THREE.Group(), arm = limb("throw", 0.42, 1.14, 0, join(part(twig(0.6), "#6b3f22", [0, 0, 0], 1, [0, 0, -0.3], 0.3), part(ball, "#f4f4ff", [0.26, 0.86, 0], 0.15)));
+  g.add(limb("body", 0, 0, 0, snowman([-1])), arm);
   return g;
 }
 /** Stands back and throws a snowball at the paper. */
@@ -119,18 +189,37 @@ export class SnowWorker {
     return [];
   }
 }
-const POLAR = "#f7f3ee";
+const POLAR = "#f4e9da", CLAW = "#3a2a26";
+const bearBody = () => once("bear", () => {
+  const fur = rgb(POLAR), light = rgb("#fff8ee"), pink = rgb("#eec0a8");
+  return skin((p) => {
+    let d = melt(egg(p, [0, 1.02, 0], [0.88, 0.92, 0.78]), egg(p, [0, 1.7, -0.02], [0.72, 0.62, 0.6]), 0.35);
+    d = melt(d, egg(p, [0, 0.78, -0.86], [0.19, 0.19, 0.19]), 0.08);
+    let h = melt(egg(p, [0, 2.7, 0], [0.66, 0.54, 0.56]), egg(p, [0, 2.46, 0.36], [0.4, 0.27, 0.32]), 0.16);
+    for (const s of [-1, 1]) h = melt(h, Math.max(egg(p, [s * 0.5, 3.1, -0.02], [0.22, 0.22, 0.14]), -egg(p, [s * 0.5, 3.1, 0.14], [0.14, 0.14, 0.1])), 0.07);
+    return melt(d, h, 0.15) + Math.sin(p[0] * 21 + p[1] * 9) * Math.sin(p[1] * 25) * Math.sin(p[2] * 23 + p[0] * 7) * 0.003;
+  }, [-1.05, 0.05, -1.15], [1.05, 3.4, 0.95], 0.055, (p) => {
+    let c = mix(mix(fur, [fur[0] * 0.7, fur[1] * 0.6, fur[2] * 0.52], 0.75 - p[1] * 0.75), light, 1.25 - Math.hypot(p[0] / 0.6, (p[1] - 1.1) / 0.75) - (p[2] < 0.3 ? 2 : 0));
+    if (p[2] > 0 && p[1] > 2.9) c = mix(c, pink, 1.3 - Math.hypot(Math.abs(p[0]) - 0.5, p[1] - 3.1) / 0.12);
+    return mix(c, light, 1.2 - Math.hypot(p[0] / 0.36, (p[1] - 2.45) / 0.24) - (p[2] < 0.4 ? 2 : 0));
+  }).toNonIndexed();
+});
+const bearArm = () => once("bearArm", () => skin((p) => blend(p, bones([0, 0.02, 0, 0.25], [0, -0.45, 0.02, 0.24], [0, -0.82, 0.06, 0.25]), 0.1), [-0.36, -1.16, -0.32], [0.36, 0.36, 0.4], 0.05));
+const bearLeg = () => once("bearLeg", () => skin((p) => Math.max(-0.42 - p[1], melt(egg(p, [0, 0.02, 0], [0.37, 0.46, 0.38]), egg(p, [0, -0.28, 0.2], [0.33, 0.2, 0.42]), 0.12)), [-0.45, -0.47, -0.45], [0.45, 0.55, 0.7], 0.05));
+/** Built after its character sheet. It looks toward +z. */
 export function polarBear() {
   const g = new THREE.Group();
   g.add(limb("body", 0, 0, 0, join(
-    part(turned([0, 0.3], [0.62, 0.42], [0.86, 0.95], [0.78, 1.6], [0.55, 2.15], [0.34, 2.4], [0, 2.45]), POLAR, [0, 0, 0]), part(ball, "#ffffff", [0, 1.15, 0.36], [0.6, 0.72, 0.52]),
-    part(ball, POLAR, [0, 2.72, 0.06], [0.5, 0.45, 0.47]), part(ball, "#ffffff", [0, 2.6, 0.46], [0.24, 0.19, 0.22]), part(ball, "#2b2028", [0, 2.68, 0.65], [0.085, 0.062, 0.05]),
-    ...[-1, 1].flatMap((s) => [part(ball, "#2b2028", [s * 0.19, 2.84, 0.44], 0.045), part(ball, POLAR, [s * 0.36, 3.08, -0.02], [0.15, 0.15, 0.09]), part(ball, "#e8b7ae", [s * 0.36, 3.08, 0.05], [0.085, 0.085, 0.045])]),
-    part(ring, "#c9302a", [0, 2.28, 0.02], [0.45, 0.45, 0.6], [Math.PI / 2, 0, 0]), part(soft(0.24, 0.8, 0.1, 0.04), "#c9302a", [0.26, 1.88, 0.62], 1, [-0.12, 0, 0.14]), part(ball, POLAR, [0, 0.72, -0.8], 0.17),
+    bearBody(), part(ball, "#2b1d1c", [0, 2.56, 0.67], [0.135, 0.095, 0.07], [-0.2, 0, 0], 0.1), part(ball, "#ffffff", [-0.03, 2.605, 0.72], [0.03, 0.015, 0.01], [0, 0, 0], 0), part(soft(0.022, 0.1, 0.02, 0.008), "#4a2f2a", [0, 2.44, 0.675], 1, [0.12, 0, 0]),
+    ...[-1, 1].flatMap((s) => [
+      part(ball, "#fffdf8", [s * 0.235, 2.75, 0.475], [0.118, 0.135, 0.07], [0, s * 0.35, 0], 0), part(ball, "#3d2418", [s * 0.225, 2.745, 0.515], [0.088, 0.106, 0.052], [0, s * 0.32, 0], 0), part(ball, "#120a0a", [s * 0.222, 2.745, 0.53], [0.062, 0.078, 0.046], [0, s * 0.32, 0], 0), part(ball, "#ffffff", [s * 0.222 - 0.034, 2.79, 0.572], [0.026, 0.031, 0.014], [0, 0, 0], 0),
+      part(new THREE.TorusGeometry(0.13, 0.021, 7, 16, 1.5), "#5a4034", [s * 0.25, 2.83, 0.475], 1, [-0.12, s * 0.42, 0.82], 0), part(new THREE.TorusGeometry(0.085, 0.013, 6, 14, 2), "#4a2f2a", [s * 0.083, 2.435, 0.665], 1, [0.1, s * 0.2, Math.PI + 0.57], 0),
+    ]),
+    scarf(1.87, 0.62, 0.15, 1.0),
   )));
   for (const s of [-1, 1]) {
-    g.add(limb("arm", s * 0.62, 1.98, 0.08, join(part(new THREE.CapsuleGeometry(0.23, 0.72, 6, 18), POLAR, [0, -0.42, 0]), part(ball, POLAR, [0, -0.95, 0.03], [0.27, 0.24, 0.27]), ...[-1, 0, 1].map((k) => part(cone, "#3a3038", [k * 0.13, -1.16, 0.16], [0.04, 0.2, 0.04], [Math.PI, 0, 0])))));
-    g.add(limb("leg", s * 0.42, 0.42, 0.05, join(part(ball, POLAR, [0, 0, 0], [0.34, 0.42, 0.36]), part(ball, POLAR, [0, -0.27, 0.22], [0.3, 0.17, 0.42]))));
+    g.add(limb("arm", s * 0.68, 1.82, 0.04, join(part(bearArm(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.15), ...[-1.5, -0.5, 0.5, 1.5].map((k) => part(cone, CLAW, [k * 0.095, -1.05, 0.17 - Math.abs(k) * 0.03], [0.04, 0.2, 0.04], [Math.PI - 0.25, 0, 0])))));
+    g.add(limb("leg", s * 0.44, 0.42, 0.05, join(part(bearLeg(), POLAR, [0, 0, 0], 1, [0, 0, 0], 0.3), ...[-1.5, -0.5, 0.5, 1.5].map((k) => part(ball, CLAW, [k * 0.13, -0.34, 0.6 - Math.abs(k) * 0.05], [0.04, 0.045, 0.075])))));
   }
   return g;
 }

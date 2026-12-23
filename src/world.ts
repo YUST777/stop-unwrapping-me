@@ -140,12 +140,49 @@ const cottage = (wall: string, roof: string, door: string) => {
 };
 const panes = () => join(...[-1, 1].flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => part(soft(0.29, 0.3, 0.06, 0.03), "#ffd27a", [s * 0.98 + a * 0.17, 1.46 + b * 0.18, 1.31], 1, [0, 0, 0], 0.1)))), part(ball, "#ffd27a", [0, 2.9, 1.2], [0.24, 0.24, 0.05]));
 
-export const snowman = join(
-  part(ball, "#f4f4ff", [0, 0.5, 0], [0.62, 0.56, 0.62]), part(ball, "#f4f4ff", [0, 1.22, 0], [0.45, 0.42, 0.45]), part(ball, "#fbfbff", [0, 1.8, 0], 0.33),
-  part(ring, "#c9302a", [0, 1.52, 0], [0.31, 0.31, 0.42], [Math.PI / 2, 0, 0]), part(soft(0.16, 0.5, 0.09), "#c9302a", [0.2, 1.28, 0.38], 1, [0.2, 0, 0.15]),
-  part(cone, "#ee8130", [0, 1.8, 0.45], [0.07, 0.38, 0.07], [Math.PI / 2, 0, 0]), ...[-1, 1].map((s) => part(ball, "#241c2c", [s * 0.12, 1.9, 0.29], 0.04)), ...[1.35, 1.15].map((y) => part(ball, "#241c2c", [0, y, 0.44], 0.045)),
-  part(tube, "#2a2238", [0, 2.08, 0], [0.36, 0.05, 0.36]), part(tube, "#2a2238", [0, 2.28, 0], [0.24, 0.4, 0.24]), part(tube, "#c9302a", [0, 2.14, 0], [0.25, 0.09, 0.25]),
-  ...[-1, 1].map((s) => part(tube, "#5a3824", [s * 0.62, 1.35, 0], [0.03, 0.6, 0.03], [0, 0, s * -1])),
+/** A round shape made by turning a line around, like a vase. Points are [radius, height]. */
+export const turned = (...line: [number, number][]) => new THREE.LatheGeometry(new THREE.SplineCurve(line.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(36), 32).rotateY(Math.PI);
+/** Makes a round shape woolly: many small lumps along its surface. */
+export const woolly = (g: THREE.BufferGeometry, size: number, fine: number) => {
+  const p = g.getAttribute("position"), n = g.getAttribute("normal");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = size * (Math.sin(x * fine + Math.sin(y * fine * 0.7) * 2) * Math.sin(y * fine * 1.1 + z * fine * 0.5) * Math.cos(z * fine + x * fine * 0.4));
+    p.setXYZ(i, x + n.getX(i) * k, y + n.getY(i) * k, z + n.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+/** Knitted wool: rows of small V stitches pressed into a shape that still has its picture coordinates. */
+export const knit = (g: THREE.BufferGeometry, rows: number, stitches: number, deep: number) => {
+  const p = g.getAttribute("position"), n = g.getAttribute("normal"), uv = g.getAttribute("uv");
+  for (let i = 0; i < p.count; i++) {
+    const v = uv.getY(i) * rows, u = uv.getX(i) * stitches + Math.abs((v % 1) - 0.5) * 1.2, k = deep * (Math.abs(Math.sin(v * Math.PI)) * 0.7 + Math.abs(Math.sin(u * Math.PI)) * 0.6 - 0.6);
+    p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+/** A scarf wound twice around a neck of this size, with one end hanging down in front. */
+export const scarf = (y: number, r: number, thick: number, long: number) => join(
+  part(knit(new THREE.TorusGeometry(r, thick, 14, 90), 6, 34, thick * 0.16), "#c8201f", [0, y, 0], [1, 1, 1.15], [Math.PI / 2 + 0.06, 0, 0.05], 0.25), part(knit(new THREE.TorusGeometry(r * 0.95, thick * 0.94, 14, 90), 6, 32, thick * 0.16), "#d3231f", [0, y + thick * 1.15, 0], [1, 1, 1.1], [Math.PI / 2 - 0.09, 0.05, 0], 0.25),
+  part(knit(new THREE.BoxGeometry(r * 0.52, long, thick * 0.7, 10, 24, 2), 12, 4, thick * 0.12), "#d3231f", [r * 0.45, y - long * 0.45, r + thick * 1.35], 1, [-0.13, 0.25, 0.05], 0.2),
+  ...Array.from({ length: 6 }, (_, i) => part(new THREE.CapsuleGeometry(r * 0.036, long * 0.14, 2, 6), "#b81a1a", [r * (0.27 + i * 0.083), y - long * 0.99, r + thick * 1.3 + long * 0.08], 1, [-0.1, 0, 0])),
+);
+/** A stick arm with twig fingers. It starts at 0 and grows upward. */
+export const twig = (long: number) => join(part(new THREE.CylinderGeometry(0.026, 0.04, long, 8), "#6b3f22", [0, long / 2, 0]), ...[[-0.5, 0.2], [0, 0.24], [0.55, 0.19]].map(([a, l]) => part(new THREE.CylinderGeometry(0.014, 0.024, l, 7), "#7a4a2a", [-Math.sin(a) * l * 0.45, long + Math.cos(a) * l * 0.42, 0], 1, [0, 0, a])));
+/** Built after its character sheet. Arms: -1 is one side, 1 is the other. */
+export const snowman = (arms: number[]) => join(
+  part(woolly(turned([0, 0], [0.42, 0.02], [0.6, 0.24], [0.62, 0.48], [0.52, 0.76], [0.44, 0.86], [0.48, 1.0], [0.49, 1.14], [0.41, 1.34], [0.33, 1.43], [0.38, 1.6], [0.4, 1.78], [0.34, 1.97], [0.2, 2.09], [0, 2.12]), 0.007, 23), "#f7f7ff", [0, 0, 0], 1, [0, 0, 0], 0.22),
+  scarf(1.32, 0.37, 0.08, 0.62),
+  part(new THREE.CapsuleGeometry(0.5, 0.001, 6, 40), "#262130", [0, 2.05, 0], [1, 0.065, 1], [0.05, 0, -0.1]), part(turned([0, 0], [0.33, 0], [0.315, 0.12], [0.33, 0.3], [0.365, 0.46], [0.34, 0.5], [0, 0.5]), "#2c2738", [0, 2.05, 0], 1, [0.05, 0, -0.1], 0.3), part(new THREE.CylinderGeometry(0.328, 0.336, 0.11, 40), "#c8201f", [0.012, 2.14, 0], 1, [0.05, 0, -0.1], 0.2),
+  ...[[-0.2, 0.75], [-0.08, 0.2], [-0.24, -0.35]].map(([x, a]) => part(ball, "#2f8a45", [x, 2.2 + a * 0.05, 0.31 - Math.abs(x) * 0.25], [0.11, 0.045, 0.025], [0, -0.4, a])), ...[[-0.15, 2.18], [-0.19, 2.15], [-0.13, 2.13]].map(([x, y]) => part(ball, "#e03028", [x, y, 0.335], 0.028)),
+  ...[-1, 1].flatMap((s) => [
+    part(ball, "#17131c", [s * 0.145, 1.8, 0.335], [0.058, 0.07, 0.034], [0, s * 0.35, 0], 0), part(ball, "#ffffff", [s * 0.145 - 0.02, 1.828, 0.368], [0.018, 0.022, 0.01], [0, 0, 0], 0), part(ball, "#ffb3b0", [s * 0.225, 1.675, 0.322], [0.066, 0.045, 0.022], [0, s * 0.7, 0], 0),
+    part(new THREE.TorusGeometry(0.07, 0.012, 6, 14, 1.6), "#2a2230", [s * 0.15, 1.86, 0.34], 1, [-0.15, s * 0.4, 0.77], 0),
+  ]),
+  part(turned([0, -0.02], [0.062, 0], [0.056, 0.1], [0.034, 0.24], [0, 0.34]), "#f08022", [0, 1.71, 0.36], 1, [Math.PI / 2 - 0.05, 0, 0], 0.2), part(new THREE.TorusGeometry(0.15, 0.012, 6, 22, 1.7), "#2a2230", [0, 1.72, 0.384], 1, [0.16, 0, Math.PI + 0.72], 0),
+  ...[[1.12, 0.49], [0.95, 0.485], [0.62, 0.585], [0.4, 0.625]].map(([y, z]) => part(ball, "#241f2b", [0, y, z - 0.01], [0.048, 0.048, 0.03])),
+  ...arms.map((s) => part(twig(0.55), "#6b3f22", [s * 0.42, 1.12, 0], 1, [0, 0, -s * 1.05], 0.3)),
 );
 const parcel = (a: string, b: string) => join(part(soft(1, 1, 1, 0.05), a, [0, 0.5, 0]), part(soft(0.2, 1.03, 1.03, 0.03), b, [0, 0.5, 0]), part(soft(1.03, 1.03, 0.2, 0.03), b, [0, 0.5, 0]), ...[-1, 1].map((s) => part(ring, b, [s * 0.2, 1.12, 0], [0.18, 0.11, 0.2], [0, 0, s * 0.5])), part(ball, b, [0, 1.09, 0], 0.09));
 const fence = join(part(soft(0.26, 1.25, 0.26, 0.07, 1), "#8c3a28", [0, 0.6, 0]), part(soft(0.36, 0.16, 0.36, 0.08, 1), "#f3f3ff", [0, 1.28, 0]), ...[0.45, 0.92].map((y) => part(soft(3.05, 0.17, 0.12, 0.05, 1), "#a84a30", [1.45, y, 0])), part(soft(2.9, 0.09, 0.16, 0.04, 1), "#f3f3ff", [1.45, 1.03, 0]));
@@ -367,7 +404,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   crowd(campfire, paint, [{ x: FIRE_SPOT.x, z: FIRE_SPOT.z, y: 0 }]);
   const RING = 54;
   crowd(fence, paint, Array.from({ length: RING }, (_, i) => { const a = (i / RING) * 6.283; return { x: Math.sin(a) * 26.2, z: Math.cos(a) * 26.2, a: a + Math.PI / RING, y: 0 }; }));
-  crowd(snowman, paint, [{ x: 15, z: -18, s: 1.7, a: -0.7 }, { x: -20, z: 11, s: 1.5, a: 2.1 }, { x: 17.6, z: -16.2, s: 1.2, a: -0.9 }]);
+  crowd(snowman([-1, 1]), paint, [{ x: 15, z: -18, s: 1.7, a: -0.7 }, { x: -20, z: 11, s: 1.5, a: 2.1 }, { x: 17.6, z: -16.2, s: 1.2, a: -0.9 }]);
   [["#2f8a57", "#f2c14b"], ["#c9302a", "#fff0d8"], ["#3d63b8", "#f2c14b"], ["#f1e4cc", "#c9302a"]].forEach(([a, b], k) => crowd(parcel(a, b), paint, posts.filter((_, i) => i % 4 === k).map((p, i) => ({ x: p.x * 0.96 + (i % 2 ? 1.2 : -1.1), z: p.z * 0.96, a: k + i, s: 0.95 + ((i + k) % 3) * 0.3, y: 0 }))));
   crowd(ball, new THREE.MeshStandardMaterial({ color: "#d3cfee", roughness: 0.95 }), Array.from({ length: 20 }, (_, i) => { const a = i * 2.4, r = 22.4 + (i % 3); return { x: Math.sin(a) * r, z: Math.cos(a) * r, y: -0.55, s: 1.1 + (i % 4) * 0.3 }; }));
   homes.forEach((h, i) => {

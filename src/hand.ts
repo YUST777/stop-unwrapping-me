@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-type P = [number, number, number];
-type Bone = { a: P; b: P; ra: number; rb: number };
+export type P = [number, number, number];
+export type Bone = { a: P; b: P; ra: number; rb: number };
 /** How far each finger bends at its three joints, in degrees, from the index finger to the little finger. */
 export type Pose = { fingers: P[]; thumb: P[] };
 export const RELAXED: Pose = { fingers: [[12, 26, 16], [20, 32, 20], [26, 36, 22], [30, 38, 24]], thumb: [[-0.018, -0.004, 0.068], [-0.045, -0.016, 0.034], [-0.06, -0.024, 0.004], [-0.06, -0.026, -0.024]] };
@@ -12,13 +12,13 @@ const KNUCKLES: P[] = [[-0.036, 0.004, 0.002], [-0.012, 0.008, -0.004], [0.012, 
 const LENGTHS: P[] = [[0.043, 0.027, 0.021], [0.048, 0.031, 0.022], [0.044, 0.029, 0.022], [0.034, 0.022, 0.02]];
 const RADIUS = [0.0112, 0.0114, 0.0108, 0.0096];
 
-const cone = (p: P, { a, b, ra, rb }: Bone) => {
+export const cone = (p: P, { a, b, ra, rb }: Bone) => {
   const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], px = p[0] - a[0], py = p[1] - a[1], pz = p[2] - a[2];
   const t = Math.max(0, Math.min(1, (px * x + py * y + pz * z) / (x * x + y * y + z * z)));
   return Math.hypot(px - x * t, py - y * t, pz - z * t) - (ra + (rb - ra) * t);
 };
 /** Joins two shapes with a soft fold, like skin between a finger and the palm. */
-const melt = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
+export const melt = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - (h * h * k) / 4; };
 
 /** Makes one smooth hand. Fingers point to -z, the back of the hand to +y, the thumb to -x. Real size, in metres. */
 export function handShape(pose: Pose) {
@@ -50,7 +50,7 @@ export function handShape(pose: Pose) {
 }
 
 /** Covers a shape with triangles: one point in every small cube that the surface crosses. */
-function skin(field: (p: P) => number, lo: P, hi: P, step: number) {
+export function skin(field: (p: P) => number, lo: P, hi: P, step: number, paint?: (p: P) => P) {
   const n = lo.map((l, i) => Math.ceil((hi[i] - l) / step) + 1), at = (i: number, j: number, k: number) => i + n[0] * (j + n[1] * k);
   const f = new Float32Array(n[0] * n[1] * n[2]), id = new Int32Array(f.length).fill(-1), pos: number[] = [], nor: number[] = [], col: number[] = [], index: number[] = [];
   for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) f[at(i, j, k)] = field([lo[0] + i * step, lo[1] + j * step, lo[2] + k * step]);
@@ -70,6 +70,7 @@ function skin(field: (p: P) => number, lo: P, hi: P, step: number) {
     id[at(i, j, k)] = pos.length / 3;
     pos.push(...q);
     nor.push(...g.map((x) => x / l));
+    if (paint) { col.push(...paint(q)); continue; }
     // Three stitched lines on the back of the glove, and soft shade wherever another finger is close.
     const line = q[2] > 0.018 && q[2] < 0.068 && g[1] > 0 ? Math.min(...[-0.024, 0, 0.023].map((x) => Math.abs(q[0] - x * (1 - (q[2] - 0.018) * 5)))) : 1;
     const open = Math.max(0, Math.min(1, field([q[0] + (g[0] / l) * 0.009, q[1] + (g[1] / l) * 0.009, q[2] + (g[2] / l) * 0.009]) / 0.009)), shade = (0.5 + 0.5 * open) * (line < 0.0016 ? 0.62 : 1);

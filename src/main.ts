@@ -981,8 +981,11 @@ $("#play").onclick = () => {
   waiting.push(LINES.intro[0]);
 };
 
-let last = performance.now(), frames = 0, spent = 0;
+let last = performance.now(), frames = 0, spent = 0, tick = false;
+renderer.shadowMap.autoUpdate = false;
 renderer.setAnimationLoop((now) => {
+  // Shadows are drawn on every second frame. Nobody sees the difference, and it saves a lot of work.
+  if ((tick = !tick)) renderer.shadowMap.needsUpdate = true;
   // Slow computers get a softer picture instead of a slow game. Long gaps are a hidden tab, not a slow frame.
   if (now - last < 200) (frames++, spent += now - last);
   if (frames === 40) {
