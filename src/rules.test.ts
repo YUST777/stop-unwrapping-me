@@ -1,9 +1,9 @@
-import { EVENTS, type Life, THOUGHTS, remark } from "./remarks";
+import { BACK, EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
 import { backPay, impact, BOOST, BOSS, BOSSES, bossLife, nextBoss, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, PARTS, TOTAL, layersFor, leveled, tough, upgraded } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
-import { MILESTONES } from "./voice";
+import { MILESTONES, STORY } from "./voice";
 import { STANDS, UPS, bulk, fresh, pick, stock, take } from "./shop";
 
 test("tearing pays once per square and finishes a side", () => {
@@ -117,10 +117,13 @@ test("the news never repeats at once", () => {
 test("a red cookie never costs money", () => {
   for (let roll = 0; roll < 1; roll += 0.01) { const p = redPrize(roll, 100); if (p.kind === "sweet") expect(p.cash).toBeGreaterThan(0); }
 });
-test("the game uses no names of others, no gambling words and no recordings", async () => {
+test("the game uses no names of others, no gambling words, and credits the recorded voice", async () => {
   const all = await Promise.all([...new Bun.Glob("**/*").scanSync("src")].map(async (f) => [f, /\.(ts|css)$/.test(f) && !f.endsWith(".test.ts") ? await Bun.file(`src/${f}`).text() : ""]));
-  expect(all.filter(([f]) => /\.(mp3|wav|ogg|m4a)$/.test(f))).toEqual([]);
-  for (const [f, text] of [...all, ["index.html", await Bun.file("index.html").text()], ["texts.json", await Bun.file("submission/texts.json").text()]]) expect([f, text.match(/big frosty|rudolph|tiktok|gifttok|monopoly|polar express|cookie monster|toy story|\bjackpot\b|casino|roulette|elevenlabs|pages\.dev/i)?.[0]]).toEqual([f, undefined]);
+  const lines = [...Object.keys(STORY), ...BACK.map((_, i) => `back${i}`), ...Object.entries(EVENTS).flatMap(([id, l]) => l!.map((_, i) => `${id}${i}`)), ...THOUGHTS.map((_, i) => `t${i}`)];
+  // Each recording belongs to a line, there is no other sound file, and the free ElevenLabs plan wants its name in the title.
+  expect(all.filter(([f]) => /\.(mp3|wav|ogg|m4a)$/.test(f)).map(([f]) => f).filter((f) => !lines.some((id) => f === `voice/${id}.mp3`))).toEqual([]);
+  expect(await Bun.file("index.html").text()).toMatch(/<title>[^<]*elevenlabs\.io[^<]*<\/title>/);
+  for (const [f, text] of [...all, ["index.html", await Bun.file("index.html").text()], ["texts.json", await Bun.file("submission/texts.json").text()]]) expect([f, text.match(/big frosty|rudolph|tiktok|gifttok|monopoly|polar express|cookie monster|toy story|\bjackpot\b|casino|roulette|pages\.dev/i)?.[0]]).toEqual([f, undefined]);
 });
 test("every throwing tool can beat a boss in time", () => {
   const best = TOOLS[TOOLS.length - 1], tool = (id: string) => TOOLS.find((t) => t.id === id)!;

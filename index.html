@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-    <title>Stop Unwrapping Me!</title>
+    <title>Stop Unwrapping Me! (narrator voice: elevenlabs.io)</title>
     <style>
       :root { --cream: #fff3df; --ink: #3a1a20; --red: #c4281f; --gold: #f4c04a; --night: #1d1636; }
       * { box-sizing: border-box; margin: 0; }
@@ -144,6 +144,8 @@
       .tag ul { list-style: none; padding: 0; margin: 14px 0; text-align: left; }
       .tag li { display: flex; gap: 12px; align-items: baseline; padding: 4px 0; }
       .tag li b { flex: none; width: 7.2em; text-align: right; color: var(--red); }
+      #credit { font-size: 14px; margin: -8px 0 16px; }
+      #credit a { color: inherit; font-weight: 600; }
       #how { font-size: 16px; line-height: 1.4; margin: 12px 0 18px; text-wrap: balance; }
       @media (pointer: coarse) { .tag ul { display: none; } }
       #end { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; overflow: auto; padding-top: 30px; text-align: center; font-size: 22px; line-height: 1.5; background: #150a2866; }
@@ -199,6 +201,7 @@
             <li><b>Esc</b>for settings, <b style="width:auto">M</b>for sound</li>
           </ul>
           <p id="how">Mouse to look, hold to rip, WASD to walk. It saves by itself.</p>
+          <p id="credit">Narrator voice: <a href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a></p>
           <form method="dialog" class="row"><button type="button" id="watch">Watch the intro</button><button id="close">Close</button></form>
         </div>
       </dialog>

@@ -4,7 +4,7 @@ One present. A million layers. It has asked you very nicely to go home.
 
 A first-person Christmas game for the browser. Rip the paper, buy sillier tools, hire elves, snowmen and polar bears, and find out what is inside. A full run takes about 45 minutes.
 
-Made for the Verse8 x VARCO Christmas Game Jam 2026 with three.js, TypeScript and Vite. Every model, texture and sound is made in code, and no recorded voices or sound files are used. AI tools helped: Claude Code with the code, ChatGPT with sketches for some models. The music is two old carols, "Deck the Halls" and "Jingle Bells". Licences of the font and the libraries are in `public/licenses.txt`.
+Made for the Verse8 x VARCO Christmas Game Jam 2026 with three.js, TypeScript and Vite. Every model, texture and sound is made in code. Only the narrator is recorded: his voice was made with [elevenlabs.io](https://elevenlabs.io) on the free plan, which allows non-commercial use with this credit. AI tools also helped with the code (Claude Code) and with sketches for some models (ChatGPT). The music is two old carols, "Deck the Halls" and "Jingle Bells". Licences of the font and the libraries are in `public/licenses.txt`.
 
 ## Run it
 

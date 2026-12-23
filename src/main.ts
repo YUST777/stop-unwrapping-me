@@ -18,6 +18,7 @@ import { bolt, coatClock, coatOf, wear } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { Recorder } from "./record";
+import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
 import { Friend, spares } from "./friends";
 import { type Boss, monsters } from "./monsters";
@@ -447,6 +448,8 @@ function speak(text: string) {
   letters = 0;
   hush = 2.4;
   if (teller) quietFor = 0;
+  if (teller) narrate(words);
+  else hushNarrator();
   if (!teller) $("#bubble").textContent = words;
 }
 /** The narrator waits until the present has finished talking. */
@@ -468,15 +471,10 @@ function say(group: keyof typeof LINES, important = false) {
 }
 function talk(dt: number) {
   if (letters < words.length) {
-    letters += dt * (teller ? 19 : 26);
+    letters += dt * (teller ? narratorPace() : 26);
     syllable -= dt;
     const c = words[Math.min(words.length - 1, Math.floor(letters))];
-    if (teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
-      // The narrator hums his words, low and slow.
-      syllable = 0.15;
-      const f = 128 + (c.toLowerCase().charCodeAt(0) % 7) * 9;
-      tone(f, f * rand(0.88, 1.06), 0.16, 0.07, "triangle", 0.12);
-    } else if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
+    if (!teller && syllable < 0 && /[a-z0-9]/i.test(c)) {
       syllable = 0.08;
       const loud = c === c.toUpperCase() && /[A-Z]/.test(c), f = (loud ? 640 : 460) + (c.toLowerCase().charCodeAt(0) % 9) * 24 + (BIG - size()) * 16;
       tone(f, f * rand(0.86, 1.22), 0.085, loud ? 0.13 : 0.085, "triangle", 0.1);
@@ -2432,7 +2430,7 @@ function slider(name: string, use: (v: number) => void) {
   set();
   return input;
 }
-const volume = slider("volume", setVolume);
+const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
@@ -2446,8 +2444,8 @@ $("#fresh").onclick = (e) => {
 };
 const lobby = new Lobby(scene), from = { at: V(), turn: new THREE.Quaternion() };
 let enter = 1;
-/** Leaves the menu. */
-export function begin() {
+/** Leaves the menu. `told` means that the intro has just said hello. */
+export function begin(told = false) {
   if (live) return;
   startSound();
   setMusic(Math.min(6, owned));
@@ -2462,7 +2460,7 @@ export function begin() {
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
   hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
-  speak(`*${STORY.start}`);
+  if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }
 /** Prepares the first picture while the menu already works. */

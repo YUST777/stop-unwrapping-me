@@ -2,6 +2,7 @@ import "./intro.css";
 import { ALONE } from "./keys";
 import { ICONS, PICTURES } from "./pictures";
 import { bell, boom, puff } from "./sound";
+import voice from "./voice/start.mp3?url";
 
 const touch = matchMedia("(pointer: coarse)").matches, box = document.querySelector<HTMLDialogElement>("#story")!;
 const art = (name: string, kind = "") => `<img class="art ${kind}" src="${PICTURES[name]}" alt="">`, icon = (name: string, i: number) => `<img src="${ICONS[name]}" alt="" style="--i:${i}">`;
@@ -21,9 +22,12 @@ for (const url of [...Object.values(PICTURES)]) new Image().src = url;
 const SEEN = `${ALONE}-intro`;
 export const seen = () => { try { return !!localStorage.getItem(SEEN); } catch { return false; } };
 /** Tells the game in half a minute. A click goes on, Esc or Skip ends it. */
-export function tell() {
+export function tell(loud: number) {
   return new Promise<void>((done) => {
+    const talk = new Audio(voice);
     let at = -1, timer = 0;
+    talk.volume = Math.min(1, loud * 1.5);
+    talk.play().catch(() => {});
     box.innerHTML = `<div class="bars">${SCENES.map(() => "<i></i>").join("")}</div><button id="skip">Skip</button><div class="scene"></div>`;
     const scene = box.querySelector<HTMLElement>(".scene")!, bars = [...box.querySelectorAll<HTMLElement>(".bars i")];
     const next = () => {
@@ -43,6 +47,7 @@ export function tell() {
     box.onkeydown = (e) => { if (["ArrowRight", " ", "Enter"].includes(e.key) && (e.target as HTMLElement).tagName !== "BUTTON") next(); };
     box.onclose = () => {
       clearTimeout(timer);
+      talk.pause();
       box.innerHTML = "";
       try { localStorage.setItem(SEEN, "1"); } catch { /* Private windows see it every time. */ }
       done();
