@@ -25,6 +25,8 @@
       #volume input { width: 96px; accent-color: var(--red); cursor: pointer; }
       #volume input:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
       #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(320px, 82vw); padding: 11px 18px; background: #fffaf0; color: var(--ink); border-radius: 20px; font-size: 21px; line-height: 1.25; font-weight: 600; text-align: center; box-shadow: 0 6px 0 #2a0f1e3d; pointer-events: none; opacity: 0; }
+      /* Sitting by the fire: only the numbers stay, and only just. */
+      #tools, #shop { transition: opacity 0.8s; } body.chill :is(#tools, #shop) { opacity: 0; pointer-events: none; }
       #dot { --p: 0%; position: fixed; width: 38px; height: 38px; margin: -19px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 3px, #0007 4px 5px, transparent 6px), conic-gradient(var(--gold) var(--p), #ffffff3d 0); mask: radial-gradient(circle, #000 0 6px, transparent 7px 14px, #000 15px); }
       #dot.far { filter: grayscale(1) brightness(0.6); }
       #wheel #hand { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px #0009); pointer-events: none; }

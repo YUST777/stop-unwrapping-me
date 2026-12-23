@@ -10,7 +10,7 @@ import { BIG, DONE, HELPERS, LEVELS, TOOLS, TOTAL, WALL, hirePrice, layersFor, s
 import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { firework, heldTools, reindeer, sleigh, thumbnails } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
-import { Glow, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
+import { FIRE_SPOT, Glow, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -716,12 +716,12 @@ $("#shop").onclick = () => openWheel();
 const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
-const save = () => store(phase === "play" ? JSON.stringify({ left, cash, owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash, chair, owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || "null");
     if (!s || !(s.left > 1 && s.left < TOTAL - 5) || !(s.owned >= 1 && s.owned <= TOOLS.length) || s.levels?.length !== TOOLS.length || s.depth?.length !== 4) return false;
-    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile;
+    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile; chair = !!s.chair;
     levels.splice(0, levels.length, ...s.levels);
     HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
     told.add("first");
@@ -730,6 +730,33 @@ function load() {
     walls.forEach((w, i) => { w.depth = s.depth[i]; w.fresh(size()); });
     return true;
   } catch { return false; }
+}
+// ---------------------------------------------------------------- the chair by the fire
+const CHAIR = 250;
+let chair = false, sitting = false;
+const nearChair = () => phase === "play" && !sitting && Math.hypot(me.x - SEAT.x, me.z - SEAT.z) < 3.4;
+function sit() {
+  if (sitting) return stand();
+  if (!nearChair()) return;
+  if (!chair) {
+    if (cash < CHAIR) return toast(`The chair costs $${CHAIR}`);
+    cash -= CHAIR;
+    chair = true;
+    jingle();
+  }
+  letGo();
+  sitting = true;
+  yaw = SEAT_YAW;
+  pitch = 0.02;
+  push.set(0, 0, 0);
+  puff(500, 0.3, 0.2, 200);
+  document.body.classList.add("chill");
+}
+function stand() {
+  sitting = false;
+  // You get up on the open side, between the chair and the present.
+  me.set(SEAT.x + Math.cos(SEAT_YAW) * 1.3, EYE, SEAT.z - Math.sin(SEAT_YAW) * 1.3);
+  document.body.classList.remove("chill");
 }
 const show = (n: number) => Math.ceil(n).toLocaleString("en-US");
 const near = (n: number) => n.toLocaleString("en-US", { notation: n >= 1e5 ? "compact" : "standard", maximumFractionDigits: n >= 1e5 ? 0 : 0 });
@@ -759,15 +786,15 @@ function screen(dt: number) {
       b.querySelector("small")!.textContent = i < owned ? (i === tool ? "in hand" : "ready") : can ? "BUY NOW" : `$${near(TOOLS[i].price)}`;
     });
   }
-  const dot = $("#dot"), wall = pull?.wall ?? (locked && !wheel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
+  const dot = $("#dot"), wall = pull?.wall ?? (locked && !sitting && !wheel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
   dot.classList.toggle("far", far);
-  dot.style.display = (locked || pull) && !wheel.open ? "" : "none";
+  dot.style.display = (locked || pull) && !wheel.open && !sitting ? "" : "none";
   dot.style.setProperty("--p", `${Math.min(100, (wall?.side.part ?? 0) * 100)}%`);
   dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * innerWidth}px`;
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
   const buy = cash >= (TOOLS[owned]?.price ?? Infinity) ? [String(owned + 1), `Buy ${TOOLS[owned].name}`] : next >= 0 ? ["Q", `Hire: ${HELPERS[next].name}`] : canUp ? ["E", `Stronger ${TOOLS[tool].name}`] : null;
-  const tip = touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
+  const tip = sitting && !wheel.open ? "" : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
   const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
@@ -804,6 +831,7 @@ function step(dt: number) {
     let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown");
     const r = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"), gap = Math.hypot(me.x - home.x, me.z - home.z);
     const walk = V(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
+    if (sitting && (walk.lengthSq() || phase !== "play")) stand();
     if (walk.lengthSq()) {
       me.addScaledVector(walk.normalize(), dt * 6);
       if (Math.floor(clock * 2.8) !== Math.floor((clock - dt) * 2.8)) puff(1100, 0.09, 0.12);
@@ -817,14 +845,20 @@ function step(dt: number) {
       if (Math.abs(bx) > Math.abs(bz)) me.x = home.x + Math.sign(bx) * edge;
       else me.z = home.z + Math.sign(bz || 1) * edge;
     }
+    // The fire is hot.
+    const fx = me.x - FIRE_SPOT.x, fz = me.z - FIRE_SPOT.z, heat = Math.hypot(fx, fz);
+    if (heat < 1.5) (me.x = FIRE_SPOT.x + (fx / (heat || 1)) * 1.5, me.z = FIRE_SPOT.z + (fz / (heat || 1)) * 1.5);
+    // It crackles, louder when you are close.
+    if (heat < 11 && Math.random() < dt * 9) puff(rand(900, 3400), rand(0.015, 0.05), (1 - heat / 11) ** 2 * rand(0.05, 0.3));
     const flat = Math.hypot(me.x, me.z);
     if (flat > YARD) (me.x *= YARD / flat, me.z *= YARD / flat);
     me.y = EYE + (walk.lengthSq() ? Math.abs(Math.sin(clock * 8.8)) * 0.07 : 0);
+    if (sitting) me.set(SEAT.x, 1.42 + Math.sin(clock * 1.3) * 0.012, SEAT.z);
     present.updateMatrixWorld();
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (down && !turning) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
+    if (down && !turning && !sitting) { if (TOOLS[tool].wait) fire(); else if (!pull) grab(); }
     rip(dt);
     helpersWork(dt);
     ending(dt);
@@ -876,7 +910,7 @@ function step(dt: number) {
   contact.scale.setScalar(s * 1.75 * (1 - home.y * 0.12));
 
   // Your hand and the tool.
-  models.forEach((g, i) => (g.visible = live && i === tool && !["open", "star", "lit", "wrap", "done"].includes(phase)));
+  models.forEach((g, i) => (g.visible = live && !sitting && i === tool && !["open", "star", "lit", "wrap", "done"].includes(phase)));
   const reach = pull ? 0.12 : 0;
   kick = Math.max(0, kick - dt * 5);
   grip.position.lerp(V(0.37 - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
@@ -934,7 +968,7 @@ canvas.addEventListener("pointerdown", (e) => {
   down = true;
   // Without a locked mouse, dragging anything but the present turns the view.
   turning = !locked && phase !== "wrap" && !look();
-  if (!turning && !TOOLS[tool].wait) grab();
+  if (!turning && !sitting && !TOOLS[tool].wait) grab();
 });
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
@@ -952,6 +986,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Tab") openWheel();
   const n = Number(e.code.replace("Digit", ""));
   if (live && e.code.startsWith("Digit") && n >= 1 && n <= TOOLS.length) choose(n - 1);
+  if (live && e.code === "KeyF") sit();
   if (live && e.code === "KeyE") upgrade();
   if (live && e.code === "KeyQ") hire();
   if (e.code === "KeyM") quiet();
