@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { CUP, type P, type Pose, RELAXED, TRIGGER, WRAP, cone, melt, riggedHand, skin } from "./hand";
+import { baubleGun, fireplaceGun, moonLasso, penguinGun, snowGlobe, starWand } from "./arsenal";
 import { TRAIN, ball, cone as spike, join, painted, part, ring, soft, softDisc, tube, woolly } from "./world";
 
 const RED = "#c4281f", STEEL = "#cfd6e4", DARK = "#2d2833";
-const solid = (g: THREE.BufferGeometry, rough = 0.6) => new THREE.Mesh(g, painted(rough));
+export { DARK };
+export const solid = (g: THREE.BufferGeometry, rough = 0.6) => new THREE.Mesh(g, painted(rough));
 /** A thick roll of white fur, made of many small tufts that hang a little to the hand. */
 const fur = () => {
   const roll = part(new THREE.TorusGeometry(0.047, 0.021, 10, 36), "#e2d8d6", [0, 0, 0], 1, [0, 0, 0], 0.1), tuft = new THREE.ConeGeometry(0.0085, 0.021, 5, 1, true).translate(0, 0.006, 0), up = new THREE.Vector3(0, 1, 0), out = new THREE.Vector3(), at = new THREE.Object3D(), hair: THREE.BufferGeometry[] = [];
@@ -107,17 +109,17 @@ function hand(x: number, y: number, z: number, pose: Pose) {
 }
 // ---------------------------------------------------------------- the weapons
 // They are built on their sheet: side view, pointing left. Places are sheet pixels, 100 pixels are one unit, and the finished tool is scaled.
-type At = [number, number, number];
+export type At = [number, number, number];
 /** Turns a sheet pixel into a place, seen from the point where the hand holds the tool. */
-const sheet = (ox: number, oy: number) => (px: number, py: number, x = 0): At => [x, (oy - py) / 100, (px - ox) / 100];
+export const sheet = (ox: number, oy: number) => (px: number, py: number, x = 0): At => [x, (oy - py) / 100, (px - ox) / 100];
 type Sheet = ReturnType<typeof sheet>;
-const WOOD = "#9a5a30", BARK = "#5b3524", GREEN = "#2c8540", BRIGHT = "#f4b52f", SNOW = "#fff6ea", LEAF = "#3f9b41";
+export const WOOD = "#9a5a30", BARK = "#5b3524", GREEN = "#2c8540", BRIGHT = "#f4b52f", SNOW = "#fff6ea", LEAF = "#3f9b41";
 /** A round barrel along the tool: [pixel, radius] from front to back. */
-const barrel = (on: Sheet, y: number, color: string, ...line: [number, number][]) => part(new THREE.LatheGeometry(line.map(([px, r]) => new THREE.Vector2(r, on(px, y)[2])), 28).rotateX(Math.PI / 2), color, [0, on(0, y)[1], 0], 1, [0, 0, 0], 0.25);
+export const barrel = (on: Sheet, y: number, color: string, ...line: [number, number][]) => part(new THREE.LatheGeometry(line.map(([px, r]) => new THREE.Vector2(r, on(px, y)[2])), 28).rotateX(Math.PI / 2), color, [0, on(0, y)[1], 0], 1, [0, 0, 0], 0.25);
 /** A round band with soft edges. */
-const band = (on: Sheet, y: number, color: string, from: number, to: number, r: number, soft = 2.5) => { const s = soft / 100; return barrel(on, y, color, [from, 0], [from, r - s], [from + soft * 0.3, r - s * 0.3], [from + soft, r], [to - soft, r], [to - soft * 0.3, r - s * 0.3], [to, r - s], [to, 0]); };
+export const band = (on: Sheet, y: number, color: string, from: number, to: number, r: number, soft = 2.5) => { const s = soft / 100; return barrel(on, y, color, [from, 0], [from, r - s], [from + soft * 0.3, r - s * 0.3], [from + soft, r], [to - soft, r], [to - soft * 0.3, r - s * 0.3], [to, r - s], [to, 0]); };
 /** A flat piece cut out of the side view, with round corners and soft edges. */
-const plate = (on: Sheet, color: string, thick: number, line: [number, number][], corner = 5, x = 0, edge = 0.03) => {
+export const plate = (on: Sheet, color: string, thick: number, line: [number, number][], corner = 5, x = 0, edge = 0.03) => {
   const p = line.map(([px, py]) => { const q = on(px, py); return new THREE.Vector2(q[2], q[1]); }), s = new THREE.Shape(), n = p.length;
   p.forEach((q, i) => {
     const before = p[(i + n - 1) % n], after = p[(i + 1) % n], cut = (o: THREE.Vector2) => q.clone().lerp(o, Math.min(0.48, corner / 100 / q.distanceTo(o)));
@@ -127,8 +129,8 @@ const plate = (on: Sheet, color: string, thick: number, line: [number, number][]
   });
   return part(new THREE.ExtrudeGeometry(s, { depth: thick - edge * 2, bevelSize: edge, bevelOffset: -edge, bevelThickness: edge, bevelSegments: 3, curveSegments: 5 }).translate(0, 0, edge - thick / 2).rotateY(-Math.PI / 2), color, [x, 0, 0], 1, [0, 0, 0], 0.25);
 };
-const pipe = (color: string, r: number, ...line: At[]) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(...p))), line.length * 6, r, 10), color, [0, 0, 0], 1, [0, 0, 0], 0.2);
-const screw = (on: Sheet, px: number, py: number, x: number, r = 0.035) => [-1, 1].map((s) => part(ball, BRIGHT, on(px, py, s * x), [r * 0.6, r, r]));
+export const pipe = (color: string, r: number, ...line: At[]) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(...p))), line.length * 6, r, 10), color, [0, 0, 0], 1, [0, 0, 0], 0.2);
+export const screw = (on: Sheet, px: number, py: number, x: number, r = 0.035) => [-1, 1].map((s) => part(ball, BRIGHT, on(px, py, s * x), [r * 0.6, r, r]));
 /** A grip with a trigger, shared by the two guns. */
 const trigger = (on: Sheet, px: number, py: number) => [part(new THREE.TorusGeometry(0.105, 0.025, 8, 24), BRIGHT, on(px, py), 1, [0, Math.PI / 2, 0]), pipe(DARK, 0.026, on(px + 4, py - 11), on(px + 5, py - 3), on(px - 1, py + 4))];
 /** The rocket in the launcher, which is also the one that flies. */
@@ -172,7 +174,7 @@ const egg = (p: P, c: At, r: At) => { const q = Math.hypot((p[0] - c[0]) / r[0],
 const bone = (a: At, b: At, ra: number, rb: number) => ({ a, b, ra, rb });
 const FURRY = linear("#a95522"), PALE = linear("#efc79c"), HORN = linear("#6b3f2a"), HOOF = linear("#3a2620");
 const kept = new Map<string, THREE.BufferGeometry>();
-const once = (name: string, build: () => THREE.BufferGeometry) => { if (!kept.has(name)) kept.set(name, build()); return kept.get(name)!; };
+export const once = (name: string, build: () => THREE.BufferGeometry) => { if (!kept.has(name)) kept.set(name, build()); return kept.get(name)!; };
 /** Side view of the running reindeer and of Santa. They look toward +z. */
 const animal = (ox: number, oy: number) => (px: number, py: number, x = 0): At => [x, (oy - py) / 100, (ox - px) / 100];
 const DEER = 0.77;
@@ -273,7 +275,7 @@ export function sleigh() {
   return g;
 }
 /** A tool made of shiny and dull pieces, moved so the sheet's hold point sits in the hand. */
-const scaled = (k: number, g: THREE.BufferGeometry, rough: number) => solid(g.scale(k, k, k), rough);
+export const scaled = (k: number, g: THREE.BufferGeometry, rough: number) => solid(g.scale(k, k, k), rough);
 /**
  * A hand closed around something. `at` is the middle of the thing and `fat` its radius, `wrist` points from the thing to
  * the wrist, `back` is where the back of the hand looks, and `arm` is the way to the elbow.
@@ -289,14 +291,14 @@ export function holding(pose: Pose, at: At, fat: number, wrist: At, back: At, ar
   return h;
 }
 /** The right hand on an upright grip, thumb on top. */
-const gripped = (pose: Pose, at: At, fat = 0.045, lean = 0) => holding(pose, at, fat, [0.12, -0.1 - lean, 1], [1, 0.12, 0], [0.42, -0.5, 1]);
+export const gripped = (pose: Pose, at: At, fat = 0.045, lean = 0) => holding(pose, at, fat, [0.12, -0.1 - lean, 1], [1, 0.12, 0], [0.42, -0.5, 1]);
 /** The left hand under a barrel. */
-const under = (at: At, fat: number) => holding(CUP, at, fat, [-1, -0.35, 0.5], [-0.35, -1, 0.1], [-0.62, -0.6, 0.75], true);
+export const under = (at: At, fat: number) => holding(CUP, at, fat, [-1, -0.35, 0.5], [-0.35, -1, 0.1], [-0.62, -0.6, 0.75], true);
 /** Points the front of a tool a little to the middle of the screen, so you see its side. */
-const aimed = (g: THREE.Group, turn: number, up = 0) => (g.rotation.set(up, turn, 0), g);
-const make = (x: number, y: number, z: number, ...m: THREE.Object3D[]) => { const g = new THREE.Group(); g.userData.at = [x, y, z]; m.forEach((o) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); }); return g; };
+export const aimed = (g: THREE.Group, turn: number, up = 0) => (g.rotation.set(up, turn, 0), g);
+export const make = (x: number, y: number, z: number, ...m: THREE.Object3D[]) => { const g = new THREE.Group(); g.userData.at = [x, y, z]; m.forEach((o) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); }); return g; };
 /** Many small pieces that fly out of one spot, forever. The game moves them. */
-function bits(name: string, count: number, geo: THREE.BufferGeometry, material: THREE.Material, at: At) {
+export function bits(name: string, count: number, geo: THREE.BufferGeometry, material: THREE.Material, at: At) {
   const m = new THREE.InstancedMesh(geo, material, count);
   m.name = name;
   m.position.set(...at);
@@ -488,7 +490,7 @@ export function dropBox() {
   return g;
 }
 /** What you hold. Moving parts are named so the game can animate them. */
-export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED)), scissors(), chainsaw(), caneInHand(), carrotGun(), snowCannon(), launcher(), trainInHand(), santaBell()];
+export const heldTools = () => [make(0, 0, 0, hand(0, 0, 0, RELAXED)), scissors(), chainsaw(), caneInHand(), baubleGun(), carrotGun(), snowCannon(), fireplaceGun(), launcher(), penguinGun(), trainInHand(), starWand(), santaBell(), moonLasso(), snowGlobe()];
 /** A round golden cookie with icing and sweets on both sides. The red one is for the angry time. */
 export function goldenCookie(red = false) {
   const g = new THREE.Group(), cookie = solid(join(

@@ -4,7 +4,7 @@ import { type Item, SECTIONS, dollars } from "./shop";
 const spring = ({ type: "spring", stiffness: 420, damping: 38 } as const);
 const pop = ({ type: "spring", stiffness: 600, damping: 16 } as const);
 /** Every tab has a fixed number of places, so nothing moves and nothing scrolls. */
-const PLACES = [10, 9, 6, 10], TABS = [1, 2, 3, 0], TAB_ART = ["present", "saw", "elf", "cocoa"];
+const PLACES = [10, 15, 6, 10], TABS = [1, 2, 3, 0], TAB_ART = ["present", "saw", "elf", "cocoa"];
 export type Advice = { it: Item; /** Seconds until you can pay for it. Zero means now. */ wait: number } | undefined;
 const put = (e: Element, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
@@ -24,7 +24,7 @@ export class Panel {
     box.innerHTML = `<header><h2>Shop</h2><p><b></b><span></span></p><button data-close aria-label="Close the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg></button></header>
       <button id="best"><img alt=""><span><small></small><b></b><em></em></span><strong></strong><kbd>E</kbd></button>
       <nav role="tablist">${TABS.map((k) => `<button role="tab" data-tab="${k}"><img src="${art[TAB_ART[k]]}" alt=""><b>${SECTIONS[k]}</b><i></i></button>`).join("")}</nav>
-      <div id="cards" role="tabpanel">${"<button><img alt=\"\"><i></i><span><b></b><em></em></span><strong></strong></button>".repeat(10)}</div>`;
+      <div id="cards" role="tabpanel">${"<button><img alt=\"\"><i></i><span><b></b><em></em></span><strong></strong></button>".repeat(15)}</div>`;
     this.best = box.querySelector("#best")!;
     this.grid = box.querySelector("#cards")!;
     this.cards = [...this.grid.querySelectorAll("button")];

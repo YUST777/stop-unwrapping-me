@@ -1,6 +1,6 @@
 import { EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
-import { backPay, BOOST, BOSS, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, PARTS, TOTAL, layersFor, leveled, tough, upgraded } from "./rules";
+import { backPay, BOOST, BOSS, BOSSES, bossLife, nextBoss, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, PARTS, TOTAL, layersFor, leveled, tough, upgraded } from "./rules";
 import { play } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES } from "./voice";
@@ -49,7 +49,7 @@ test("every upgrade is felt, adds a part, and a new tool still beats the old one
   for (let i = 1; i < TOOLS.length; i++) expect(TOOLS[i].power).toBeGreaterThan(TOOLS[i - 1].power * leveled(7) * 0.99);
 });
 test("an old save from the middle of the game goes on well", () => {
-  const left = 562_000, { minutes, wait, buys } = play(0.5, { mine: { owned: 9, levels: [5, 0, 5, 0, 3, 0, 3, 0, 0], team: [5, 3, 1], cat: true }, left, cash: backPay(TOTAL - left) });
+  const left = 562_000, { minutes, wait, buys } = play(0.5, { mine: { ...moveTools(["hands", "scissors", "saw", "cane", "deer", "snow", "rocket", "train", "sleigh"], 7, 6, [5, 0, 5, 0, 3, 0, 3, 0, 0])!, team: [5, 3, 1], cat: true }, left, cash: backPay(TOTAL - left) });
   console.log("old save:", minutes.toFixed(1), "minutes to go,", buys.length, "buys");
   expect(minutes).toBeGreaterThan(12);
   expect(minutes).toBeLessThan(35);
@@ -110,12 +110,22 @@ test("a red cookie never takes more than you have", () => {
   for (const roll of [0, 0.6, 0.9]) { const p = redPrize(roll, 100, 3); if (p.kind === "ruin") expect(p.cash).toBeLessThanOrEqual(100); }
 });
 test("every throwing tool can beat a boss in time", () => {
-  const best = TOOLS[TOOLS.length - 1];
+  const best = TOOLS[TOOLS.length - 1], tool = (id: string) => TOOLS.find((t) => t.id === id)!;
   // Hits per second times damage: even the first throwing tool needs less than the time he stays.
-  for (const t of TOOLS.filter((t) => t.wait)) expect(BOSS.life / (bossHit(t, best) / t.wait!)).toBeLessThan(BOSS.stay);
+  for (const t of TOOLS.filter((t) => t.wait)) expect(BOSS.life / (bossHit(0, t, best) / t.wait!)).toBeLessThan(BOSS.stay);
+  // The others: only the right tool works, and it is fast enough for four players, too.
+  BOSSES.forEach(({ weak }, k) => {
+    if (!weak) return;
+    for (const t of TOOLS) expect(bossHit(k, t, best, 1) > 0).toBe(t.id === weak);
+    const t = tool(weak);
+    expect(bossLife(4) / ((bossHit(k, t, best, 1) / (t.wait ?? 1)) * 4)).toBeLessThan(BOSS.stay * 0.6);
+    expect(bossLife(1) / (bossHit(k, t, best, 1) / (t.wait ?? 1))).toBeLessThan(BOSS.stay * 0.6);
+  });
+  expect([1, 2, 3, 4, 7, 9].map((n) => nextBoss([], n))).toEqual([-1, 2, 1, 0, 3, 5].map((k) => k));
+  expect(nextBoss([0, 0, 0, 0, 0, 1], 9)).toBe(4);
 });
 test("old saves keep their tools and upgrades", () => {
-  expect(moveTools(OLD_TOOLS, 4, 3, [1, 2, 3, 4, 0, 0])).toEqual({ owned: 5, tool: 4, levels: [1, 2, 3, 0, 4, 0, 0, 0, 0] });
+  expect(moveTools(OLD_TOOLS, 4, 3, [1, 2, 3, 4, 0, 0])).toEqual({ owned: 6, tool: 5, levels: TOOLS.map((t) => ({ hands: 1, scissors: 2, saw: 3, deer: 4 })[t.id as string] ?? 0) });
   expect(moveTools(OLD_TOOLS, 9, 0, [0, 0, 0, 0, 0, 0])).toBe(null);
 });
 test("Santa only brings helper bonuses when you have helpers", () => {

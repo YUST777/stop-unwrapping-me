@@ -95,7 +95,10 @@ export class Room extends DurableObject {
       if (done || now - (this.saved ?? 0) > 10_000) { this.saved = now; this.ctx.storage.put("room", this.room); }
     }
     const cuts = Array.isArray(m.cuts) ? m.cuts.slice(0, 12).filter(Array.isArray).map((c) => [num(c[0], 0, 3) | 0, ...[1, 2, 3, 4].map((i) => num(c[i], 0, 1)), num(c[5], 0, 3)]) : [];
-    this.tell(ws, { t: "at", id: p.id, x: num(m.x, -60, 60), z: num(m.z, -60, 60), yaw: num(m.yaw, -1e4, 1e4), hold: m.hold === true, n, cuts, done: this.room.done });
+    // The tool in the hand, its level, how many tools, what was thrown at which side (4 is the boss), and the fight.
+    const shots = Array.isArray(m.shots) ? m.shots.slice(0, 8).filter(Array.isArray).map((s) => [num(s[0], 0, 63) | 0, num(s[1], 0, 4) | 0, num(s[2], 0, 1), num(s[3], 0, 1)]) : [];
+    const boss = Array.isArray(m.boss) && m.boss.length === 7 ? m.boss.map((v) => num(v, -1000, 1000)) : undefined;
+    this.tell(ws, { t: "at", tool: num(m.tool, 0, 63) | 0, lv: num(m.lv, 0, 999) | 0, owned: num(m.owned, 1, 64) | 0, shots, hit: num(m.hit, 0, 30), boss, id: p.id, x: num(m.x, -60, 60), z: num(m.z, -60, 60), yaw: num(m.yaw, -1e4, 1e4), hold: m.hold === true, n, cuts, done: this.room.done });
   }
   leave(ws, code = 1000) {
     const p = ws.deserializeAttachment();

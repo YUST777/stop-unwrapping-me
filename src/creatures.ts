@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { type P, cone as capsule, melt, skin } from "./hand";
+import { type Boss, monsters } from "./monsters";
+import { BOSSES } from "./rules";
 import { ball, cone, join, painted, part, ring, snowman, soft, tube, woolly } from "./world";
 
 // Krampus and the kitten, built after their sheet. 100 sheet pixels are one unit, both look toward +z.
@@ -64,8 +66,7 @@ export function moveKrampus(g: THREE.Group, clock: number, mood: "walk" | "steal
   sack.scale.setScalar(0.8 + full * 0.75);
 }
 
-/** The two mini bosses. Both look toward +z and are as big as a small house. */
-export type Boss = { name: string; mesh: THREE.Group; tall: number; move: (clock: number, mood: "walk" | "steal" | "hurt") => void };
+/** The mini bosses, in the order of BOSSES. All look toward +z and are as big as a small house. */
 export function bosses(): Boss[] {
   const king = krampus(), head = king.children.find((c) => c.name === "body")!.children[0];
   const crown = new THREE.Mesh(join(part(new THREE.CylinderGeometry(0.33, 0.3, 0.2, 28, 1, true), "#f4b52f", [0, 0, 0], 1, [0, 0, 0], 0.2), part(new THREE.TorusGeometry(0.305, 0.035, 8, 30), "#ffd05e", [0, -0.1, 0], 1, [Math.PI / 2, 0, 0]), ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * 6.283; return [part(cone, "#f4b52f", [Math.sin(a) * 0.32, 0.2, Math.cos(a) * 0.32], [0.09, 0.24, 0.05], [0, a, 0]), part(ball, i % 2 ? "#e02a22" : "#2f9a48", [Math.sin(a) * 0.335, 0.32, Math.cos(a) * 0.335], 0.05)]; }).flat()), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, side: THREE.DoubleSide }));
@@ -79,16 +80,18 @@ export function bosses(): Boss[] {
   body.castShadow = true;
   frost.add(body);
   frost.scale.setScalar(2.5);
-  return [
-    { name: "King Krampus", mesh: king, tall: 5.6, move: (clock, mood) => moveKrampus(king, clock * 0.6, mood, 0.6) },
-    { name: "Big Frosty", mesh: frost, tall: 5.6, move: (clock, mood) => {
+  const old: Record<string, Boss> = {
+    king: { name: "King Krampus", mesh: king, tall: 5.6, move: (clock, mood) => moveKrampus(king, clock * 0.6, mood, 0.6) },
+    frosty: { name: "Big Frosty", mesh: frost, tall: 5.6, move: (clock, mood, life) => {
       // He has no legs, so he hops, and squeezes together when he lands.
       const w = clock * (mood === "walk" ? 7 : 3), up = Math.abs(Math.sin(w));
       body.position.y = mood === "walk" ? up * 0.3 : 0;
-      body.scale.set(1 + (1 - up) * 0.05, 0.95 + up * 0.05, 1 + (1 - up) * 0.05);
+      // Fire melts him: he gets short and wide.
+      body.scale.set(1.25 - life * 0.25 + (1 - up) * 0.05, 0.5 + life * 0.45 + up * 0.05, 1.25 - life * 0.25 + (1 - up) * 0.05);
       body.rotation.set(mood === "hurt" ? -0.3 : 0.06, 0, mood === "hurt" ? Math.sin(clock * 38) * 0.14 : Math.sin(w) * 0.09);
     } },
-  ];
+  };
+  return BOSSES.map((b) => old[b.id] ?? monsters[b.id as keyof typeof monsters]());
 }
 
 const ORANGE = rgb("#ee8a2c"), STRIPE = rgb("#c25a15"), CREAM = rgb("#ffe6c4");

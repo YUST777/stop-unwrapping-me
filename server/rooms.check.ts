@@ -11,12 +11,15 @@ const join = async (me: string) => { const got: any[] = [], ws = new WebSocket(`
 const a = await join("a"), b = await join("b");
 must(a.got[0].t === "hi" && a.got[0].left === 1000 && a.got[1].t === "join", "the first hears the second");
 must(b.got[0].who.join() === "0" && b.got[0].id === 1, "the second sees the first");
-a.say({ x: 1, z: 2, yaw: 0, hold: true, n: 300, cuts: [[1, 0, 0, 9, 1, 0.2]] });
+a.say({ x: 1, z: 2, yaw: 0, hold: true, n: 300, cuts: [[1, 0, 0, 9, 1, 0.2]], tool: 6, lv: 5000, owned: 7, shots: [[6, 9, 0.5, -3], "no"], hit: 99, boss: [1, 2, 13, 13, 45, 3, -4] });
 b.say({ x: 1, z: 2, yaw: 0, n: 200 });
 a.say("{broken"); a.say({ n: "9", x: null, cuts: "no" }); a.say({ n: -50 });
 await wait(300);
 const m = b.got.find((g) => g.t === "at");
 must(m.n === 300 && m.hold && m.cuts[0][3] === 1, "rips arrive, and wild numbers are cut");
+must(m.tool === 6 && m.lv === 999 && m.owned === 7 && m.shots.length === 1 && m.shots[0].join() === "6,4,0.5,0", "the tool and the shots arrive");
+must(m.hit === 30 && m.boss.join() === "1,2,13,13,45,3,-4", "the boss fight arrives");
+must(!b.got.some((g) => g.boss && g.boss.length !== 7), "a broken boss is dropped");
 const c = await join("c"), d = await join("d"), e = await join("e");
 must(c.got[0].left === 500, "the room counts everybody together");
 must(d.got[0].id === 3 && e.closed() === 4001, "a fifth player finds it full");

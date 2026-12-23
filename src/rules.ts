@@ -11,45 +11,59 @@ export const DONE = 0.72;
 
 /** Hand tools tear along your mouse. Tools with a wait throw something that tears round holes.
  *  Power is how many layers of new paper a tool takes in a second, at any size of the present, so a dearer tool is always the better one. */
-export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "deer" | "snow" | "rocket" | "train" | "sleigh"; name: string; about: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number; /** Big tools also tear the sides next to the one they hit. */ sides?: number };
+export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "bauble" | "deer" | "snow" | "fire" | "rocket" | "penguin" | "train" | "wand" | "sleigh" | "moon" | "globe"; name: string; about: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number; /** Big tools also tear the sides next to the one they hit. */ sides?: number };
 export const TOOLS: Tool[] = [
   { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
   { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 100, power: 36, width: 1.8, speed: 14, range: 9 },
   { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 1000, power: 95, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 15000, power: 255, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 250000, power: 690, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 4000000, power: 1860, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 70000000, power: 5000, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "train", name: "Toy train", about: "Drives through three sides", price: 1200000000, power: 13500, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 20000000000, power: 36000, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 11e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 90e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 700e3, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5.5e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 42e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 320e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 2.8e9, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 25e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 220e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 2e12, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 10e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
+  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 32e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 2], [100000, 17], [200000, 42], [350000, 370], [500000, 1100], [650000, 31000], [800000, 190000], [900000, 190000], [1000000, 190000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 3.1], [100000, 25], [200000, 170], [350000, 5800], [500000, 370000], [650000, 5300000], [800000, 6800000], [900000, 11000000], [1000000, 19000000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
   return p * (q / p) ** ((x - a) / (b - a));
 };
 export const tough = (ripped: number) => between(TOUGH, ripped);
-/** Saves from before the shop get the money that they would have earned by now. */
-export const backPay = (ripped: number) => between([[0, 1], [10000, 20000], [100000, 940000], [200000, 11000000], [300000, 96000000], [400000, 660000000], [500000, 8100000000], [600000, 140000000000], [700000, 7200000000000], [800000, 77000000000000], [900000, 220000000000000], [1000000, 650000000000000]], ripped);
+/** Saves from before the shop, or from before the later tools, get the money that they would have earned by now. */
+export const backPay = (ripped: number) => between([[0, 1], [10000, 22000], [100000, 5e6], [200000, 120e6], [300000, 3.3e9], [400000, 140e9], [500000, 8.6e12], [600000, 49e12], [700000, 260e12], [800000, 420e12], [900000, 610e12], [1000000, 880e12]], ripped);
 /** Levels never end. Each one adds a part, and at 10, 25, 50 and then every 50 there is a big jump. */
 export const steps = (level: number, part: number, jump = 1.5) => (1 + level * part) * jump ** ([10, 25].filter((n) => level >= n).length + Math.floor(level / 50));
 /** Paper squares that a job usually tears, because some of it is always gone already. */
 const usual = (area: number, s: number) => Math.max(1, CELLS * CELLS * 0.6 * Math.min(1, area / (s * s)));
 /** Power for one square of paper, so that `seconds` of work on `area` square metres is worth what it should be. */
 export const each = (power: number, seconds: number, area: number, s: number) => (power * seconds) / usual(area, s);
-/** Each of the first ten levels bolts a new part on the tool, and you see it in your hand. */
+/** Each of the first ten levels changes the tool in your hand: six new working parts, and four times a whole new coat. */
+export const COATS = { 2: "Candy paint", 4: "Deep freeze", 7: "Solid gold", 10: "Northern lights" } as const;
+const kit = (...p: [string, string, string, string, string, string]) => [p[0], COATS[2], p[1], COATS[4], p[2], p[3], COATS[7], p[4], p[5], COATS[10]];
 export const PARTS: Record<Tool["id"], string[]> = {
-  hands: ["Golden knuckles", "Candy claws", "Snowflake badge", "Fairy lights", "Jingle bells", "Holly", "Golden armour", "Big ruby", "Wings", "Ring of stars"],
-  scissors: ["Saw teeth", "Golden spine", "Longer tips", "Fairy lights", "Second blades", "Jingle bells", "Big ruby", "Holly", "Wings", "Ring of stars"],
-  saw: ["Golden bar", "Big exhausts", "Fairy lights", "Second blade", "Turbo", "Jingle bells", "Cocoa tank", "Candy spikes", "Wings", "Ring of stars"],
-  cane: ["Golden rings", "Candy spikes", "Fairy lights", "Star tip", "Jingle bells", "Second cane", "Holly", "Big ruby", "Wings", "Ring of stars"],
-  deer: ["Golden muzzle", "Fairy lights", "Extra carrots", "Jingle bells", "Scope", "Cocoa tanks", "Holly", "Big exhausts", "Wings", "Candy spikes"],
-  snow: ["Golden rings", "Ice spikes", "Fairy lights", "Side barrels", "Frost tanks", "Snowflake badge", "Scope", "Holly", "Wings", "Ring of stars"],
-  rocket: ["Golden rings", "Side rockets", "Fairy lights", "Scope", "Candy spikes", "Top rockets", "Cocoa tanks", "Holly", "Wings", "Ring of stars"],
-  train: ["Snow plough", "Fairy lights", "Second chimney", "Jingle bells", "Big exhausts", "Holly", "Star lamp", "Cocoa tanks", "Wings", "Ring of stars"],
-  sleigh: ["Golden rim", "Little bells", "Fairy lights", "Snowflake badge", "Rubies", "Second rim", "Holly", "Candy spikes", "Wings", "Ring of stars"],
+  hands: kit("Steel knuckles", "Claws", "Armour plates", "Power core", "Wrist rockets", "Longer claws"),
+  scissors: kit("Saw teeth", "Steel spine", "Longer tips", "Second blades", "Power bolt", "Rocket boost"),
+  saw: kit("Wide bar", "Big exhausts", "Turbo", "Second blade", "Fuel tanks", "Front teeth"),
+  cane: kit("Steel rings", "Spikes", "Second cane", "Sharp tip", "Power core", "Rocket boost"),
+  bauble: kit("Muzzle brake", "Side barrels", "Scope", "Pressure tanks", "Cooling fins", "Turbo"),
+  deer: kit("Steel muzzle", "Extra carrots", "Scope", "Fuel tanks", "Big exhausts", "Front teeth"),
+  snow: kit("Steel rings", "Side barrels", "Frost tanks", "Scope", "Ice teeth", "Turbo"),
+  fire: kit("Muzzle brake", "Side burners", "Gas tanks", "Cooling fins", "Big exhausts", "Turbo"),
+  rocket: kit("Steel rings", "Side rockets", "Scope", "Top rockets", "Fuel tanks", "Front teeth"),
+  penguin: kit("Muzzle brake", "Side barrels", "Scope", "Frost tanks", "Cooling fins", "Turbo"),
+  train: kit("Snow plough", "Second chimney", "Big exhausts", "Headlight", "Steam tanks", "Steam whistles"),
+  wand: kit("Steel rings", "Power core", "Star guard", "Second core", "Energy tanks", "Crystal crown"),
+  sleigh: kit("Heavy rim", "Little bells", "Rubies", "Second rim", "Sound spikes", "Power ring"),
+  moon: kit("Steel rings", "Side anchors", "Scope", "Gravity tanks", "Cooling fins", "Turbo"),
+  globe: kit("Steel rings", "Crystal claws", "Power core", "Orbit ring", "Second orbit", "Crystal crown"),
 };
 /** How much stronger a level makes a tool. Big jumps come at 5, 25 and every 50. */
 export const leveled = (level: number) => 1.11 ** Math.min(level, 10) * (1 + Math.max(0, level - 10) * 0.06) * 1.2 ** ([5, 25].filter((n) => level >= n).length + Math.floor(level / 50));
@@ -134,9 +148,31 @@ export const GIFTS = [
 export const gifted = (gifts: number[], kind: number) => 1 + (gifts[kind] ?? 0) * GIFTS[kind].step;
 
 /** The mini boss. `life` is how many seconds of steady hits with your best tool he survives. */
-export const BOSS = { every: 230, warn: 30, stay: 45, life: 13, prize: 0.3, takes: 0.1 };
-/** Damage is counted in seconds, so an old tool still works, only slower. */
-export const bossHit = (tool: { wait?: number; power: number }, best: { power: number }) => (tool.wait ?? 0) * Math.min(1, (tool.power / best.power) ** 0.25);
+export const BOSS = { every: 200, warn: 30, stay: 50, life: 13, prize: 0.3, takes: 0.1 };
+/** Every boss but the first can be hurt by one tool only. */
+export const BOSSES: { id: string; name: string; weak?: Tool["id"]; how: string; seconds: number }[] = [
+  { id: "king", name: "King Krampus", how: "Throw anything at him", seconds: 1 },
+  { id: "tree", name: "Mad Christmas Tree", weak: "saw", how: "Only the chainsaw cuts it", seconds: 0.62 },
+  { id: "tangle", name: "The Tangle", weak: "scissors", how: "Only scissors cut the cable", seconds: 0.62 },
+  { id: "golem", name: "Fire Golem", weak: "snow", how: "Only snow puts him out", seconds: 1 },
+  { id: "frosty", name: "Big Frosty", weak: "fire", how: "Only fire melts him", seconds: 1 },
+  { id: "nut", name: "Iron Nutcracker", weak: "rocket", how: "Only fireworks crack him", seconds: 1 },
+];
+const place = (id: Tool["id"]) => TOOLS.findIndex((t) => t.id === id);
+/** The tool you need for a boss. King Krampus needs anything that flies. */
+const needs = (i: number) => place(BOSSES[i].weak ?? "cane");
+/** The next boss is one you have met least, and the newest of those. */
+export const nextBoss = (met: number[], owned: number) => BOSSES.map((_, i) => i).filter((i) => owned > needs(i)).sort((a, b) => (met[a] ?? 0) - (met[b] ?? 0) || needs(b) - needs(a))[0] ?? -1;
+/** Damage is counted in seconds. An old tool still works on the king, only slower, but the others laugh about the wrong tool. */
+export function bossHit(k: number, tool: { id: Tool["id"]; wait?: number; power: number }, best: { power: number }, dt = 0) {
+  const { weak, seconds } = BOSSES[k];
+  if (weak && weak !== tool.id) return 0;
+  return tool.wait ? tool.wait * (weak ? seconds : Math.max(0.3, Math.min(1, (tool.power / best.power) ** 0.25))) : dt * (weak ? seconds : 0.5);
+}
+/** Friends hit together, so he gets tougher, but less than twice as tough for two. */
+export const bossLife = (players: number) => BOSS.life * (1 + 0.7 * (players - 1));
+/** What a friend in your room already owns costs you half, so nobody stays behind. */
+export const CATCH_UP = 0.5;
 
 /** Saves from before the candy cane, the snow cannon and the train knew only these tools. */
 export const OLD_TOOLS = ["hands", "scissors", "saw", "deer", "rocket", "sleigh"];

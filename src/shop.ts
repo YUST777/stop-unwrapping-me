@@ -1,4 +1,4 @@
-import { HELPERS, PARTS, TOOLS, hirePrice, leveled, levelPrice, steps } from "./rules";
+import { CATCH_UP, HELPERS, PARTS, TOOLS, hirePrice, leveled, levelPrice, steps } from "./rules";
 
 /** Businesses in the garden. They earn money every second, you can buy as many as you like, and each one costs 20% more than the last. */
 export const STANDS = [
@@ -16,7 +16,7 @@ export const STANDS = [
 
 export const KITTEN = 400;
 /** Everything you own. The simulator and the game use the same shape. */
-export type Mine = { owned: number; levels: number[]; team: number[]; train: number[]; stands: number[]; ups: Set<string>; cat: boolean; ripped: number; won: number };
+export type Mine = { owned: number; levels: number[]; team: number[]; train: number[]; stands: number[]; ups: Set<string>; cat: boolean; ripped: number; won: number; /** The most tools a friend in your room owns. */ friend?: number };
 export const fresh = (): Mine => ({ owned: 1, levels: TOOLS.map(() => 0), team: HELPERS.map(() => 0), train: HELPERS.map(() => 0), stands: STANDS.map(() => 0), ups: new Set(), cat: false, ripped: 0, won: 0 });
 
 /** Things you buy once. `open` tells when they show up. */
@@ -57,6 +57,8 @@ export const SECTIONS = ["Upgrades", "Tools", "Helpers", "Garden"] as const;
 export type Item = { id: string; in: number; name: string; about: string; price: number; art: string; level?: number; locked?: boolean; /** Its fixed place in the tab. */ place?: number };
 const standPrice = (i: number, n: number) => Math.round(STANDS[i].price * 1.2 ** n);
 const trainPrice = (k: number, n: number) => nice(HELPERS[k].price * 8 * 1.42 ** n);
+/** Everybody has their own money and tools. What a friend already owns is cheaper, so you catch up. */
+export const toolPrice = (m: Mine, i: number) => Math.round((TOOLS[i]?.price ?? Infinity) * (i < (m.friend ?? 0) ? CATCH_UP : 1));
 /** What the next level gives, in a few words. */
 const better = (level: number, part: number, jump?: number) => `+${Math.round((steps(level + 1, part, jump) / steps(level, part, jump) - 1) * 100)}% ripping`;
 export const sharper = (i: number, level: number) => `+${Math.round((leveled(level + 1) / leveled(level) - 1) * 100)}%, ${PARTS[TOOLS[i].id][level]?.toLowerCase() ?? "more power"}`;
@@ -65,9 +67,9 @@ export function stock(m: Mine): Item[] {
   if (!m.cat && m.ripped > 30) list.push({ id: "cat", in: 0, name: "Kitten", about: "Trophies pay more", price: KITTEN, art: "kitten" });
   list.push(...UPS.filter((u) => !m.ups.has(u.id) && u.open(m)).map(({ id, name, about, price, art }) => ({ id, in: 0, name, about, price, art })).sort((a, b) => a.price - b.price));
   const next = TOOLS[m.owned];
-  if (next) list.push({ id: `tool${m.owned}`, in: 1, name: next.name, about: "New tool, x3", price: next.price, art: next.id, place: m.owned });
+  if (next) list.push({ id: `tool${m.owned}`, in: 1, name: next.name, about: m.owned < (m.friend ?? 0) ? "Half price: a friend has it" : "New tool, x3", price: toolPrice(m, m.owned), art: next.id, place: m.owned });
   for (let i = m.owned - 1; i >= 0; i--) list.push({ id: `tool${i}`, in: 1, name: TOOLS[i].name, about: sharper(i, m.levels[i]), place: i, price: levelPrice(i, m.levels[i]), art: TOOLS[i].id, level: m.levels[i] });
-  if (TOOLS[m.owned + 1]) list.push({ id: "tool?", in: 1, name: "???", about: "Later", place: m.owned + 1, price: TOOLS[m.owned + 1].price, art: TOOLS[m.owned + 1].id, locked: true });
+  if (TOOLS[m.owned + 1]) list.push({ id: "tool?", in: 1, name: "???", about: "Later", place: m.owned + 1, price: toolPrice(m, m.owned + 1), art: TOOLS[m.owned + 1].id, locked: true });
   HELPERS.forEach((h, k) => {
     if (m.team[k] === h.max) list.push({ id: `full${k}`, in: 2, name: `${h.name} team`, about: "Complete", price: 0, art: h.id, level: h.max, locked: true, place: k * 2 });
     if (k && !m.team[k - 1]) { if (k === 1 || m.team[k - 2]) list.push({ id: `hire${k}?`, in: 2, name: "???", about: "Later", place: k * 2, price: h.price, art: h.id, locked: true }); return; }

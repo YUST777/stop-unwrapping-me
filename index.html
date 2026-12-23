@@ -25,8 +25,9 @@
       #boost { display: grid; gap: 7px; margin-top: 13px; } #boost b { font-size: 19px; font-weight: 600; } #boost .clot { color: #ff9a8c; } #boost :is(.frenzy, .power) { color: #a9ec9c; }
       #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 100vw - 700px); pointer-events: none; text-align: center; }
       @media (max-width: 1060px) { #mid { top: var(--under); width: min(460px, 92vw); } }
-      #boss { width: 100%; padding: 8px 14px 11px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
-      #boss div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
+      #boss { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 8px 14px 11px 10px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
+      #boss > div { flex: 1; min-width: 0; } #boss img { width: 58px; height: 58px; object-fit: contain; background: #ffffff1f; border-radius: 10px; } #boss img:not([src]) { display: none; } #boss em { display: block; font-style: normal; font-size: 16px; color: var(--gold); }
+      #boss div div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
       #line { max-width: 100%; padding: 6px 14px 7px; border-radius: 12px; background: #1d1230c7; line-height: 1.25; opacity: 0; transition: opacity 0.25s; text-wrap: balance; } #line b { display: block; font-size: 18px; font-weight: 600; color: var(--gold); } #line b:empty { display: none; } #line span { font-size: 16px; }
       #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(230px, 70vw); padding: 7px 13px 8px; background: #fffaf0; color: var(--ink); border-radius: 14px; font-size: 16px; line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance; box-shadow: 0 3px 0 #2a0f1e3d; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
       /* Sitting by the fire: only the numbers stay, and only just. */
@@ -38,11 +39,11 @@
       #tools img { width: 48px; height: 46px; object-fit: contain; }
       #tools b { display: none; }
       #tools small { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px #000; white-space: nowrap; }
-      #tools .on { width: 96px; height: 84px; color: var(--ink); background: var(--cream); } #tools .on img { width: 66px; height: 58px; margin-bottom: 14px; } #tools .on small { text-shadow: none; font-size: 15px; bottom: 5px; }
+      #tools .on { width: 118px; height: 84px; color: var(--ink); background: var(--cream); } #tools .on img { width: 66px; height: 58px; margin-bottom: 14px; } #tools .on small { text-shadow: none; font-size: 15px; bottom: 5px; }
       #tools :is(.locked, .can) { width: 82px; } #tools :is(.locked, .can) img { margin-bottom: 12px; }
       #tools .locked img { filter: brightness(0.6) saturate(0.4); }
       #tools .locked::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--gold); transform: scaleX(var(--full)); transform-origin: 0 0; }
-      #tools .can { background: #2f8a45; }
+      #tools .can { background: #2f8a45; } #tools .need { box-shadow: 0 0 0 3px var(--gold); animation: need 0.7s ease-in-out infinite alternate; } @keyframes need { to { background: #8a6a1e; } }
       #trophies { position: fixed; right: 18px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 10px; font-size: 16px; color: var(--cream); background: #1d1230b8; transition: background 0.3s, color 0.3s; }
       #trophies svg { width: 20px; height: 20px; fill: var(--gold); } #trophies.new { background: var(--gold); color: var(--ink); } #trophies.new svg { fill: var(--ink); }
       body.chill #trophies { opacity: 0; pointer-events: none; }
@@ -84,6 +85,8 @@
       #panel nav button:hover { background: #f4e2c9; } #panel nav [aria-selected="true"], #panel nav [aria-selected="true"]:hover { color: var(--cream); background: var(--red); }
       #panel nav i { position: absolute; right: 12px; top: 4px; min-width: 21px; padding: 1px 5px; border-radius: 11px; font-style: normal; font-size: 13px; line-height: 1.4; color: #fff; background: #2a7a3d; } #panel nav i:empty { display: none; }
       #cards { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, minmax(0, 88px)); gap: 7px; }
+      /* Fifteen tools fit in three columns, picture on the left and the price below. */
+      #cards[data-tab="1"] { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(5, minmax(0, 104px)); } #cards[data-tab="1"] button { grid-template-columns: 38px 1fr; grid-template-rows: 1fr auto auto; gap: 0 7px; padding: 3px 6px 5px; } #cards[data-tab="1"] img { grid-row: 1; width: 36px; height: 32px; } #cards[data-tab="1"] b { font-size: 14px; padding-right: 12px; overflow-wrap: anywhere; } #cards[data-tab="1"] em { grid-column: 1 / 3; grid-row: 2; font-size: 12px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; } #cards[data-tab="1"] strong { grid-column: 1 / 3; grid-row: 3; justify-self: stretch; text-align: center; margin-top: 2px; padding-block: 1px; }
       #cards[data-tab="2"] { grid-template-rows: repeat(3, minmax(0, 132px)); } #cards[data-tab="2"] button { grid-template-columns: 62px 1fr; } #cards[data-tab="2"] img { width: 62px; height: 80px; } #cards[data-tab="2"] b { font-size: 17px; }
       #cards button { position: relative; display: grid; grid-template-columns: 46px 1fr; grid-template-rows: 1fr auto; align-items: center; gap: 0 9px; min-width: 0; padding: 5px 9px 6px 7px; text-align: left; background: #f8e9d3; border-radius: 13px; overflow: hidden; cursor: default; }
       #cards img { grid-row: 1 / 3; width: 46px; height: 46px; object-fit: contain; } #cards img:not([src]) { visibility: hidden; }
@@ -149,7 +152,7 @@
   <body>
     <div id="lens"></div>
     <div id="top"><div id="count"><div id="left">1,000,000</div><small>layers</small></div><div id="money"><div id="cash">$0</div><div id="gain"></div></div><div id="pace"></div><div id="boost"></div><button id="coach" hidden><img alt=""><span><b></b><em></em><strong></strong></span><kbd></kbd></button></div>
-    <div id="mid"><div id="boss" hidden><p><b></b><span></span></p><div><i></i></div></div><div id="line" role="status"><b></b><span></span></div></div>
+    <div id="mid"><div id="boss" hidden><img alt=""><div><p><b></b><span></span></p><em></em><div><i></i></div></div></div><div id="line" role="status"><b></b><span></span></div></div>
     <div id="bubble" role="status"></div>
     <div id="dot" style="display: none"></div>
     <div id="tools"></div>

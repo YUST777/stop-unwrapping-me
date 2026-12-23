@@ -17,9 +17,11 @@ const TOOL_NAMES: Record<Tool["id"], [string, string, string]> = {
   hands: ["Finger food", "Paper fingers", "Bare-handed legend"], scissors: ["Snip snip", "Barber of the garden", "Edward who?"], saw: ["Brrrm", "Lumberjack", "The noise complaint"],
   cane: ["Sweet return", "Candy ninja", "It always comes back"], deer: ["Oh deer", "Red nose, red alert", "The whole herd"], snow: ["Brain freeze", "Snow day", "Winter is here"],
   rocket: ["Ooh! Aah!", "Early New Year", "Rocket scientist"], train: ["All aboard", "Express delivery", "No brakes"], sleigh: ["Ho", "Ho ho", "Ho ho ho"],
+  bauble: ["Decorator", "Interior disaster", "Deck the walls"], fire: ["Warm welcome", "Chimney sweep", "Too cosy"], penguin: ["Air penguin", "Slippery business", "March of the penguins"],
+  wand: ["Star student", "Wish list", "Written in the stars"], moon: ["Moonwalk", "High tide", "Over the moon"], globe: ["Shake it", "Small universe", "Event horizon"],
 };
 /** Early tools are weak and you use them for a short time, so they need less. */
-const MASTERY: Partial<Record<Tool["id"], number[]>> = { hands: [50, 300, 1500], scissors: [50, 400, 2000], saw: [200, 3000, 12_000], cane: [200, 3000, 15_000], deer: [200, 4000, 20_000] };
+const MASTERY: Partial<Record<Tool["id"], number[]>> = { hands: [50, 300, 1500], scissors: [50, 400, 2000], saw: [200, 3000, 12_000], cane: [200, 3000, 12_000], bauble: [200, 3000, 12_000], deer: [200, 3000, 15_000], snow: [200, 4000, 20_000], fire: [200, 4000, 25_000], rocket: [200, 4000, 25_000] };
 const HELPER_NAMES: Record<Helper["id"], [string, string, string, string]> = { elf: ["Little helper", "Elf academy", "Tiny hands, big holes", "Elf and safety"], snowman: ["Do you want to hire one?", "Snow team", "Cold blooded", "Avalanche"], bear: ["Bear with me", "Two is a pair", "Unbearable", "Polar express"] };
 const STAND_NAMES: [string, string][] = [["Hot business", "Cocoa nostra"], ["One man's trash", "Another man's yacht"], ["Rolling in dough", "The upper crust"], ["Branching out", "Money does grow on trees"], ["Cold education", "Melting pot of ideas"], ["Room service", "Five edible stars"], ["Toy story", "Batteries not included"], ["That rings a bell", "Please make it stop"], ["Small world", "Too big to shake"], ["Be careful what you wish for", "Your call is number 9,000"]];
 export const GOALS: Goal[] = [
