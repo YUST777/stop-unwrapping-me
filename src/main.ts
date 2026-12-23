@@ -11,6 +11,8 @@ import { bell, boom, jingle, puff, ripping, setMusic, setVolume, startSound, ton
 import { firework, gallop, goldenCookie, heldTools, reindeer, sleigh, thumbnails } from "./tools";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
+import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
+import { GOALS, KITTEN, THIEF, freshCounts, headline, purr, steal } from "./goals";
 import { FIRE_SPOT, Glow, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -304,6 +306,9 @@ const me = V(0, EYE, BIG / 2 + 7.4), push = V();
 const keys = new Set<string>();
 const pointer = new THREE.Vector2();
 let down = false, locked = false, turning = false;
+/** What the player has done, for the achievements. */
+const counts = freshCounts(), won = new Set<string>();
+let cat = false, stolen = 0;
 /** A short bonus from a golden cookie. */
 let boost: { kind: "gold" | "rush"; t: number } | null = null;
 let pull: { wall: Wall; x: number; y: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
@@ -389,7 +394,7 @@ function letGo() {
 }
 function earn(layers: number, pays: number) {
   if (phase !== "play") return 0;
-  const n = Math.min(left - 1, layers), money = n * pays * (boost?.kind === "gold" ? BOOST : 1);
+  const n = Math.min(left - 1, layers), money = n * pays * (boost?.kind === "gold" ? BOOST : 1) * purr(cat, won.size);
   left -= n;
   cash += money;
   let next: (typeof MILESTONES)[number] | undefined;
@@ -773,12 +778,14 @@ function slices(): Slice[] {
       : { name: i === owned ? t.name : "???", about: i === owned ? ABOUT[t.id] : "Buy the tool before it first", note: dollars(t.price), look: i === owned && cash >= t.price ? "can" : "locked" }),
     { name: `Stronger ${TOOLS[tool].name}`, about: "A third more layers with every pull", note: full ? "full" : dollars(cost), look: !full && cash >= cost ? "can" : "locked", pips: [level, LEVELS] },
     ...HELPERS.map((h, k): Slice => ({ name: h.name, about: h.about, note: team[k].length < h.max ? dollars(hirePrice(h, team[k].length)) : "full team", look: canHire(k) ? "can" : "locked", pips: [team[k].length, h.max] })),
+    { name: "Kitten", about: "2% more money for every achievement", note: cat ? `+${won.size * 2}%` : dollars(KITTEN), look: cat ? "ready" : cash >= KITTEN ? "can" : "locked", pips: [won.size, GOALS.length] },
   ];
 }
 const wheel = new Wheel($("#wheel"), [...icons.slice(0, TOOLS.length), ARROW, ...icons.slice(TOOLS.length)], (i) => {
   if (i < TOOLS.length) choose(i);
   else if (i === TOOLS.length) upgrade();
-  else hire(i - TOOLS.length - 1);
+  else if (i - TOOLS.length - 1 < HELPERS.length) hire(i - TOOLS.length - 1);
+  else adopt();
 });
 const openWheel = () => { if (live && phase === "play" && !wheel.open) (letGo(), down = false, wheel.show(slices())); };
 $("#shop").onclick = () => openWheel();
@@ -787,12 +794,14 @@ $("#shop").onclick = () => openWheel();
 const SAVE = `stop-unwrapping-me${import.meta.env.DEV && location.search === "?test" ? "-test" : ""}`;
 /** The game takes half an hour, so it remembers where you were. An empty save means a new game. */
 const store = (text: string) => { try { localStorage.setItem(SAVE, text); } catch { /* Private windows cannot save. */ } };
-const save = () => store(phase === "play" ? JSON.stringify({ left, cash, chair, owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
+const save = () => store(phase === "play" ? JSON.stringify({ left, cash: cash + stolen, chair, cat, counts, won: [...won], owned, tool, levels, team: team.map((l) => l.length), played, mile, depth: walls.map((w) => w.depth) }) : "");
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || "null");
     if (!s || !(s.left > 1 && s.left < TOTAL - 5) || !(s.owned >= 1 && s.owned <= TOOLS.length) || s.levels?.length !== TOOLS.length || s.depth?.length !== 4) return false;
-    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile; chair = !!s.chair;
+    left = shownLeft = s.left; cash = shownCash = s.cash; owned = s.owned; tool = Math.min(s.tool, owned - 1); played = s.played; mile = s.mile; chair = !!s.chair; cat = !!s.cat;
+    for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] = Number(s.counts?.[k]) || 0;
+    GOALS.forEach((g) => { if (s.won?.includes?.(g.id)) won.add(g.id); });
     levels.splice(0, levels.length, ...s.levels);
     HELPERS.forEach((h, k) => { for (let i = 0; i < Math.min(h.max, s.team?.[k] ?? 0); i++) addHelper(k); });
     told.add("first");
@@ -831,6 +840,7 @@ function catchCookie() {
 function eat() {
   const at = cookie.position.clone(), prize = cookiePrize(Math.random(), team.some((l) => l.length), owned);
   gone();
+  counts.cookies++;
   for (let i = 0; i < 40; i++) sparks.add(at, V(rand(-5, 5), rand(-1, 6), rand(-5, 5)), "#ffd05a", rand(0.3, 0.6), rand(0.6, 1.4));
   jingle();
   if (prize.kind === "luck") (cash += prize.cash, float(`+$${prize.cash.toLocaleString("en-US")}`, "LUCKY COOKIE"));
@@ -853,6 +863,127 @@ function cookies(dt: number) {
   if (Math.random() < dt * 14) sparks.add(cookie.position.clone().add(V(rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5))), V(0, rand(0.2, 0.9), 0), "#ffd05a", rand(0.12, 0.3), 0.8);
 }
 
+// ---------------------------------------------------------------- Krampus, the kitten, achievements and news
+const imp = krampus(), puss = kitten(), HOME = V(-20, 0, -9);
+let impSits = false, impIn = 150, impHits = 0, impHurt = 0, impAway = 0;
+imp.visible = puss.visible = false;
+imp.scale.setScalar(0.68);
+puss.scale.setScalar(0.42);
+scene.add(imp, puss);
+/** Pushes a spot out of the present and the fire. */
+function clear(p: THREE.Vector3, room: number) {
+  const s = size() / 2 + room, bx = p.x - present.position.x, bz = p.z - present.position.z;
+  if (Math.abs(bx) < s && Math.abs(bz) < s) { if (Math.abs(bx) > Math.abs(bz)) p.x = present.position.x + Math.sign(bx) * s; else p.z = present.position.z + Math.sign(bz || 1) * s; }
+  const fx = p.x - FIRE_SPOT.x, fz = p.z - FIRE_SPOT.z, far = Math.hypot(fx, fz) || 1;
+  if (far < 2) (p.x = FIRE_SPOT.x + (fx / far) * 2, p.z = FIRE_SPOT.z + (fz / far) * 2);
+  return p;
+}
+/** Krampus comes out of the woods, sits down near you and fills his sack. */
+function sneak() {
+  const a = yaw + (Math.random() < 0.5 ? -1 : 1) * rand(1.2, 1.9);
+  imp.position.set(me.x - Math.sin(a) * 16, 0, me.z - Math.cos(a) * 16);
+  const flat = Math.hypot(imp.position.x, imp.position.z);
+  if (flat > 26) imp.position.multiplyScalar(26 / flat);
+  imp.visible = true;
+  impSits = false;
+  impHits = impAway = impHurt = stolen = 0;
+  toast("Krampus wants your money!");
+  [220, 208, 196, 147].forEach((f, i) => setTimeout(() => tone(f, f * 0.97, 0.25, 0.12, "sawtooth", 0.3), i * 150));
+}
+const impMiddle = () => imp.position.clone().setY(0.85);
+function hitThief() {
+  if (!imp.visible || impAway || phase !== "play") return false;
+  aim();
+  if (ray.ray.distanceToPoint(impMiddle()) > 1.05) return false;
+  impHits++;
+  impHurt = 0.45;
+  kick = 1;
+  shake = Math.max(shake, 0.2);
+  boom(0.25);
+  tone(900, 300, 0.18, 0.12, "square", 0.2);
+  for (let i = 0; i < 16; i++) sparks.add(impMiddle(), V(rand(-4, 4), rand(2, 6), rand(-4, 4)), "#ffd05a", rand(0.25, 0.5), rand(0.5, 1.1));
+  if (impHits >= THIEF.hits) payBack();
+  return true;
+}
+/** He drops everything, with interest, and runs home. */
+function payBack() {
+  const money = Math.round(stolen * THIEF.back) + Math.round((TOOLS[owned]?.price ?? 120_000) * 0.02);
+  cash += money;
+  stolen = 0;
+  impAway = 0.01;
+  counts.beaten++;
+  jingle();
+  float(`+$${money.toLocaleString("en-US")}`, "KRAMPUS DROPS IT ALL");
+}
+function thief(dt: number) {
+  if (phase !== "play") { if (imp.visible) (imp.visible = false, cash += stolen, stolen = 0); return; }
+  if (!imp.visible) { if (ripped && cash > 200 && !hop && !soon && cookieAge < 0 && (impIn -= dt) < 0) sneak(); return; }
+  impHurt = Math.max(0, impHurt - dt);
+  // He sits down between you and the open garden, never inside the present or the fire.
+  const to = impAway ? HOME : clear(V(me.x - Math.sin(yaw + 0.22) * 4.6, 0, me.z - Math.cos(yaw + 0.22) * 4.6), 1.4), gap = to.clone().sub(imp.position).setY(0), far = gap.length();
+  // Once he sits he stays, until you walk or turn away.
+  impSits = far < (impSits ? 5 : 0.8);
+  const walking = !impHurt && (impAway > 0 || !impSits);
+  if (walking) imp.position.addScaledVector(gap.normalize(), dt * (impAway ? 9 : 5));
+  clear(imp.position, 1.4);
+  const look = walking && impAway ? gap : me.clone().sub(imp.position);
+  imp.rotation.y = Math.atan2(look.x, look.z);
+  if (impAway) { if ((impAway += dt) > 4 || far < 1) (imp.visible = false, impIn = rand(140, 210)); }
+  else if (!walking && !impHurt) {
+    const take = steal(cash, stolen, dt);
+    cash -= take;
+    stolen += take;
+    if (take && Math.random() < dt * 5) (sparks.add(impMiddle().add(V(rand(-1, 1), rand(0.4, 1.2), rand(-1, 1))), V(0, -1.4, 0), "#ffd05a", 0.3, 0.5), bell(rand(1500, 2200), 0.02));
+  }
+  moveKrampus(imp, clock, impHurt ? "hurt" : walking ? "walk" : "steal", Math.min(1, (stolen / (cash + stolen + 1)) * 3));
+}
+function adopt() {
+  if (cat || cash < KITTEN || phase !== "play") return;
+  cash -= KITTEN;
+  cat = true;
+  jingle();
+  tone(700, 1100, 0.18, 0.1, "triangle", 0.2);
+  setTimeout(() => tone(1050, 620, 0.32, 0.1, "triangle", 0.2), 170);
+  float("NEW KITTEN!", "MEOW");
+}
+let run = 0, joy = 0;
+/** The kitten follows you and sits down when you stop. */
+function pet(dt: number) {
+  if (!cat) return;
+  if (!puss.visible) (puss.visible = true, puss.position.set(me.x - 3, 0, me.z + 1));
+  const a = yaw + 0.62, to = clear(V(me.x - Math.sin(a) * 3.4, 0, me.z - Math.cos(a) * 3.4), 0.8);
+  const gap = to.sub(puss.position), far = gap.length(), go = far > (run > 0.2 ? 0.5 : 2.4);
+  run += ((go ? 1 : 0) - run) * Math.min(1, dt * 7);
+  joy = Math.max(0, joy - dt * 0.6);
+  if (go) puss.position.addScaledVector(gap.normalize(), Math.min(far, dt * 7));
+  const look = go ? gap : me.clone().sub(puss.position), turn = Math.atan2(look.x, look.z) - puss.rotation.y;
+  puss.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8);
+  moveKitten(puss, clock, run, joy);
+}
+let checkIn = 0, newsIn = 6, news = "";
+/** Looks for new achievements twice a second, and changes the headline. */
+function goals(dt: number) {
+  if ((newsIn -= dt) < 0) {
+    newsIn = 15;
+    const box = $("#news");
+    box.style.opacity = "0";
+    setTimeout(() => { box.textContent = phase === "play" ? (news = headline(TOTAL - left, news, Math.random())) : ""; box.style.opacity = "1"; }, 500);
+  }
+  if ((checkIn -= dt) > 0 || phase !== "play") return;
+  checkIn = 0.5;
+  const now = { ...counts, ripped: TOTAL - left, owned, hired: team.reduce((n, l) => n + l.length, 0), chair }, next = GOALS.find((g) => !won.has(g.id) && g.done(now));
+  if (!next) return;
+  // One at a time, so each card can be read.
+  checkIn = 3.4;
+  won.add(next.id);
+  joy = 1;
+  const card = $("#medal"), name = document.createElement("b");
+  name.textContent = next.name;
+  card.replaceChildren(name, `${next.how}${cat ? ". Kitten +2%" : ""}`);
+  card.animate([{ opacity: 0, transform: "translateX(120%)" }, { opacity: 1, transform: "none", offset: 0.08 }, { opacity: 1, transform: "none", offset: 0.92 }, { opacity: 0, transform: "translateX(120%)" }], 3300);
+  [784, 1047, 1319].forEach((f, i) => setTimeout(() => bell(f, 0.07), i * 80));
+}
+
 // ---------------------------------------------------------------- the chair by the fire
 const CHAIR = 250;
 let chair = false, sitting = false;
@@ -861,6 +992,7 @@ const chill = new Chill(camera, (f) => tone(f, f, 0.14, 0.025, "triangle"));
 function taste(how: "raw" | "soft" | "perfect" | "burnt") {
   const money = Math.max(1, Math.round((TOOLS[owned]?.price ?? 120_000) * { raw: 0, soft: 0.002, perfect: 0.008, burnt: 0 }[how]));
   for (let i = 0; i < 5; i++) setTimeout(() => puff(rand(900, 1700), 0.05, 0.14), i * 110);
+  if (how === "perfect" || how === "burnt") counts[how]++;
   if (how === "raw") return float("Still cold");
   if (how === "burnt") return (puff(300, 0.5, 0.2, 90), float("Charcoal", "BURNT"));
   cash += money;
@@ -929,11 +1061,11 @@ function screen(dt: number) {
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * innerHeight}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
   const buy = cash >= (TOOLS[owned]?.price ?? Infinity) ? [String(owned + 1), `Buy ${TOOLS[owned].name}`] : next >= 0 ? ["Q", `Hire: ${HELPERS[next].name}`] : canUp ? ["E", `Stronger ${TOOLS[tool].name}`] : null;
-  const tip = sitting && !wheel.open ? (idleSeat > 9 ? "" : "Hold the mouse to roast <kbd>Q</kbd>Phone <kbd>Scroll</kbd>Next video <kbd>W</kbd>Stand up") : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
+  const tip = imp.visible && !impAway && !wheel.open && stolen > 0 ? `Krampus took $${Math.floor(stolen).toLocaleString("en-US")}. Click him ${THIEF.hits - impHits}x!` : sitting && !wheel.open ? (idleSeat > 9 ? "" : "Hold the mouse to roast <kbd>Q</kbd>Phone <kbd>Scroll</kbd>Next video <kbd>W</kbd>Stand up") : nearChair() && !wheel.open && !touch ? `<kbd>F</kbd>${chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`}` : touch || (phase !== "play" && !far) || (!ripped && !far) || wheel.open || ($("#hint").textContent && !far) || (words && teller && !far) ? "" : far ? `<kbd>W</kbd>Too far for ${TOOLS[tool].name.toLowerCase()}. Walk closer` : locked ? (buy ? `<kbd>${buy[0]}</kbd>${buy[1]}` : "") : "Click the present to go on";
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   const bubble = $("#bubble"), at = gift.card.getWorldPosition(V()).add(V(0, -size() * 0.2, 0)).project(camera), front = at.z < 1 && Math.abs(at.x) < 1.6;
   const wide = bubble.offsetWidth, x = (at.x * 0.5 + 0.5) * innerWidth, y = (0.5 - at.y * 0.5) * innerHeight, gap = clamp((size() * 0.2 * innerHeight) / Math.max(1, me.distanceTo(present.position)), 30, 190);
-  const right = x + gap + wide + 10 < innerWidth, bx = !front ? innerWidth / 2 - wide / 2 : clamp(right ? x + gap : x - wide / 2, 10, innerWidth - wide - 10), by = !front ? 130 : clamp(right ? y - 26 : y + gap * 0.9, innerWidth < 700 ? 150 : 14, innerHeight - 230);
+  const right = x + gap + wide + 10 < innerWidth, bx = !front ? innerWidth / 2 - wide / 2 : clamp(right ? x + gap : x - wide / 2, 10, innerWidth - wide - 10), by = !front ? 130 : clamp(right ? y - 26 : y + gap * 0.9, innerWidth < 700 ? 150 : 50, innerHeight - 230);
   bubble.style.transform = `translate(${bx}px, ${by}px)`;
   bubble.style.opacity = words && !teller ? "1" : "0";
   $("#story").style.opacity = words && teller ? "1" : "0";
@@ -997,6 +1129,9 @@ function step(dt: number) {
     rip(dt);
     helpersWork(dt);
     cookies(dt);
+    thief(dt);
+    pet(dt);
+    goals(dt);
     idleSeat = sitting ? idleSeat + dt : 0;
     const eaten = chill.step(dt, clock, sitting && down);
     if (eaten) taste(eaten);
@@ -1094,7 +1229,7 @@ const lock = () => { try { (canvas.requestPointerLock() as Promise<void> | undef
 const touch = matchMedia("(pointer: coarse)").matches;
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
-window.addEventListener("wheel", (e) => { if (sitting) return chill.next(e.deltaY > 0 ? 1 : -1); if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
+window.addEventListener("wheel", (e) => { if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; if (!locked) (down = false, letGo()); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
@@ -1103,7 +1238,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (wheel.open) return wheel.close(true);
   if (!locked) point(e);
   if (!locked && !touch) lock();
-  if (catchCookie()) return;
+  if (hitThief() || catchCookie()) return;
   down = true;
   // Without a locked mouse, dragging anything but the present turns the view.
   turning = !locked && phase !== "wrap" && !sitting && !look();
@@ -1190,7 +1325,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   look: (y: number, p: number) => ((yaw = y), (pitch = p)),
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, upgrade, hire, plan, wheel, openWheel,
-  bake,
+  bake, sneak, adopt, hitThief,
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */

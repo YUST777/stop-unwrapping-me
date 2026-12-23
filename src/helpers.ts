@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { type Bone, type P, cone as capsule, melt, skin } from "./hand";
+import { kitten } from "./creatures";
 import { HELPERS } from "./rules";
 import { ball, cone, join, painted, part, scarf, snowman, soft, turned, twig, woolly } from "./world";
 
@@ -276,4 +277,4 @@ export class BearWorker {
 }
 export type Worker = ElfWorker | SnowWorker | BearWorker;
 /** One picture of each helper for the wheel. Elves look the other way, so they turn around first. */
-export const portraits = () => { const e = new THREE.Group(), little = elf(1); little.rotation.y = Math.PI; e.add(little); return [e, snowThrower(), polarBear()]; };
+export const portraits = () => { const e = new THREE.Group(), little = elf(1); little.rotation.y = Math.PI; e.add(little); const cat = new THREE.Group(); cat.add(kitten()); return [e, snowThrower(), polarBear(), cat]; };

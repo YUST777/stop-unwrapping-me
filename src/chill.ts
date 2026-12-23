@@ -77,7 +77,8 @@ export class Chill {
     parent.add(this.group);
   }
   sit(on: boolean) { this.group.visible = on; this.out = 0; this.toast = 0; this.bite = -1; this.raise = 0; }
-  next(way: number) { if (this.phoneOut && this.slide >= 1) (this.clip = (this.clip + way + CLIPS.length) % CLIPS.length, this.slide = 0, this.beat = 0); }
+  /** True when a new video starts. */
+  next(way: number) { if (!this.phoneOut || this.slide < 1) return false; this.clip = (this.clip + way + CLIPS.length) % CLIPS.length; this.slide = this.beat = 0; return true; }
   /** Returns how the marshmallow was when it is eaten. */
   step(dt: number, clock: number, hold: boolean) {
     if (!this.group.visible) return null;

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { BOOST, CELLS, cookiePrize, HELPERS, LEVELS, Side, TOOLS, TOTAL, hirePrice, layersFor, sideBonus, sizeAt, upgradePrice, upgraded } from "./rules";
+import { GOALS, freshCounts, headline, purr, steal } from "./goals";
 import { MILESTONES } from "./voice";
 import { sliceAt } from "./wheel";
 
@@ -41,8 +42,8 @@ function play() {
     });
     left -= gain;
     // Special paper pays more, and catching half of the golden cookies means x3 money for about 4% of the time.
-    const purse = cash + gain * 1.25;
-    cash += gain * 1.25;
+    const purse = cash + gain * 1.25 * purr(true, 4 + (12 * (TOTAL - left)) / TOTAL);
+    cash = purse;
     const next = HELPERS.findIndex((h, k) => hired[k] < h.max && cash >= hirePrice(h, hired[k]));
     if (owned < TOOLS.length && cash >= TOOLS[owned].price) (cash -= TOOLS[owned++].price, bought.push(Math.round(time)), x = 0, y = 0.05);
     else if (next >= 0) cash -= hirePrice(HELPERS[next], hired[next]++);
@@ -74,4 +75,20 @@ test("golden cookies always give something", () => {
   expect(cookiePrize(0.6, false, 2)).toEqual({ kind: "luck", cash: 100 });
   expect(cookiePrize(0.9, true, TOOLS.length)).toEqual({ kind: "luck", cash: 12_000 });
   expect(BOOST).toBeGreaterThan(1);
+});
+test("Krampus never takes more than a third", () => {
+  let cash = 900, stolen = 0;
+  for (let i = 0; i < 6000; i++) { const take = steal(cash, stolen, 1 / 60); cash -= take; stolen += take; }
+  expect(stolen).toBeGreaterThan(290);
+  expect(stolen).toBeLessThanOrEqual(300.001);
+  expect(steal(0, 0, 1)).toBe(0);
+});
+test("achievements start locked and can all be reached", () => {
+  const none = { ...freshCounts(), ripped: 0, owned: 1, hired: 0, chair: false }, all = { cookies: 10, perfect: 1, burnt: 1, beaten: 5, videos: 8, ripped: 999_999, owned: TOOLS.length, hired: HELPERS.reduce((n, h) => n + h.max, 0), chair: true };
+  expect(GOALS.filter((g) => g.done(none)).length).toBe(0);
+  expect(GOALS.every((g) => g.done(all))).toBe(true);
+  expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length);
+});
+test("the news never repeats at once", () => {
+  for (const roll of [0, 0.3, 0.999]) { const a = headline(0, "", roll); expect(headline(0, a, roll)).not.toBe(a); }
 });

@@ -27,6 +27,8 @@
       #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(320px, 82vw); padding: 11px 18px; background: #fffaf0; color: var(--ink); border-radius: 20px; font-size: 21px; line-height: 1.25; font-weight: 600; text-align: center; box-shadow: 0 6px 0 #2a0f1e3d; pointer-events: none; opacity: 0; }
       /* Sitting by the fire: only the numbers stay, and only just. */
       #tools, #shop { transition: opacity 0.8s; } body.chill :is(#tools, #shop) { opacity: 0; pointer-events: none; }
+      #news { position: fixed; top: 12px; left: 50%; translate: -50% 0; max-width: 44vw; padding: 5px 16px; border-radius: 10px; background: #1d1636b3; color: #fff3df; font-size: 15px; font-weight: 500; text-align: center; transition: opacity 0.5s; pointer-events: none; } #news:empty { display: none; }
+      #medal { position: fixed; right: 16px; top: 84px; max-width: 250px; padding: 10px 16px; border-radius: 14px; background: #fff3df; color: #33161c; font-size: 15px; font-weight: 500; border-left: 8px solid #f2b92e; transform: translateX(120%); opacity: 0; pointer-events: none; } #medal b { display: block; font-size: 19px; }
       #boost { width: fit-content; margin-top: 6px; padding: 5px 12px; border-radius: 10px; background: #f2b92e; color: #33161c; font-size: 17px; font-weight: 600; } #boost:empty { display: none; }
       #dot { --p: 0%; position: fixed; width: 38px; height: 38px; margin: -19px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 3px, #0007 4px 5px, transparent 6px), conic-gradient(var(--gold) var(--p), #ffffff3d 0); mask: radial-gradient(circle, #000 0 6px, transparent 7px 14px, #000 15px); }
       #dot.far { filter: grayscale(1) brightness(0.6); }
@@ -95,9 +97,9 @@
       #end h2 { font-size: clamp(32px, 5vw, 46px); margin-bottom: 10px; }
       #time { display: block; font-size: 62px; font-weight: 600; line-height: 1.15; }
       #again { margin-top: 20px; font-size: 26px; padding: 12px 32px; }
-      body:not(.live) :is(#top, #tools, #shop, #story, #tip, #hint, #dot, #bubble, #toast) { visibility: hidden; }
+      body:not(.live) :is(#news, #medal, #top, #tools, #shop, #story, #tip, #hint, #dot, #bubble, #toast) { visibility: hidden; }
       @media (max-width: 700px) {
-        #top { left: 14px; } #cash { font-size: 27px; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
+        #news { display: none; } #top { left: 14px; } #cash { font-size: 27px; } #bubble { font-size: 18px; } #menu { width: auto; justify-content: flex-end; gap: 15px; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); font-size: 17px; } #menu::before { background: linear-gradient(0deg, #150a28f0, #150a2880 48%, transparent 72%); }
         #logo { width: min(290px, 82vw, 36vh); } #play { font-size: 30px; padding: 12px 48px; } #volume input { width: 72px; } #volume { right: 12px; top: 12px; }
         #tools { gap: 6px; } #tools button { width: 78px; font-size: 14px; } #tools small { font-size: 13px; } #tools img { width: 50px; height: 42px; } #tools kbd { display: none; }
         #hint { bottom: 196px; font-size: 17px; } #story { bottom: 250px; font-size: 20px; } #shop { right: 12px; bottom: 128px; padding: 8px 14px; font-size: 16px; } #shop kbd { display: none; } #wheel svg:not(#hand) { width: 94vmin; } #wheel div { width: 34vmin; } #wheel b { font-size: 15px; } #wheel small { font-size: 10px; }
@@ -108,6 +110,8 @@
   <body>
     <div id="lens"></div>
     <div id="top"><div id="left">1,000,000</div><span>layers left</span><div id="track"><div id="whole"></div></div><div id="cash">$0</div><div id="boost"></div></div>
+    <div id="news" role="status"></div>
+    <div id="medal" role="status"></div>
     <div id="toast"></div>
     <div id="bubble" role="status"></div>
     <div id="dot" style="display: none"></div>
@@ -155,6 +159,7 @@
             <li><b>1 to 6</b>to change tool</li>
             <li><b>E</b>to make a tool stronger</li>
             <li><b>Q</b>to hire a helper</li>
+            <li><b>Click</b>golden cookies and Krampus</li>
             <li><b>Tab</b>hold it for the wheel: tools, helpers, everything</li>
             <li><b>M</b>for sound</li>
           </ul>
