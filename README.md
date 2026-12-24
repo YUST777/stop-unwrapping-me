@@ -10,12 +10,23 @@ Free, no account, on a computer or a phone. A full run takes about 45 minutes an
 
 ## A look around
 
-| | |
-|---|---|
-| ![Bare hands tearing red paper, green tartan under it](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/rip.webp)<br>**Rip.** Hold and drag. The paper tears where you pull it, and there is always more under it. | ![A whole sheet of red paper rolling up around the corner](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/peel.webp)<br>**One piece.** Swipe from edge to edge, and the sheet rolls off around the corner with the next one. |
-| ![The shop, with elves, snowmen and polar bears to hire](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/shop.webp)<br>**Shop.** Tools, helpers, a garden and silly upgrades. It says what is best to buy now. | ![Snowmen, a gnome, a ghost, fairies and a dragon ripping the present](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/team.webp)<br>**Helpers.** 13 kinds, from an elf to a yeti. They help, but you do most of the work. |
-| ![King Krampus with a crown and big horns behind a firework launcher](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/boss.webp)<br>**Bosses.** Six of them want your money. Beat one and you keep his power. | ![Three friends in green, gold and blue coats around a golden present](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/friends.webp)<br>**Play together.** Up to 4 players on one present, with a room code. |
-| ![The weapon bar while the slots are changed](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/slots.webp)<br>**Your own slots.** Press **I** and drag any weapon onto any key. | ![The game on a phone with two thumb sticks](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/screenshots/phone.webp)<br>**On a phone.** Two thumb sticks, or touch the paper directly. |
+![A whole sheet of red paper rolls off the present and around the corner](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/peel.webp)
+
+*Swipe from edge to edge, and the whole sheet comes off in one piece.*
+
+![All 15 weapons: hands, scissors, chainsaw, candy cane, bauble bombs, reindeer, snow cannon, fireplace, fireworks, penguin cannon, toy train, star wand, Santa's bell, moon lasso, snow globe](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/weapons.webp)
+
+*A new weapon comes every three or four minutes. Drag any of them onto any key.*
+
+![All 13 pets: ghost, scissor swarm, snowman, gnome, polar bear, broom, elf, yeti, gingerbread man, dragon, fairy, robot, snow owl](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/pets.webp)
+
+*They rip while you rest, but you do most of the work.*
+
+![All 6 bosses: Old Snowbeard, The Tangle, Fire Golem, King Krampus, Mad Christmas Tree, Iron Nutcracker](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/bosses.webp)
+
+*They want your money. Beat one, and you keep his power.*
+
+Play alone, or with up to 4 friends on one present with a room code.
 
 ## How to play
 
@@ -38,10 +49,6 @@ Free, no account, on a computer or a phone. A full run takes about 45 minutes an
 | T, M, Esc | Trophies, sound, settings |
 
 On a phone, the left thumb walks, and the right thumb looks and rips. You can swap the sides in the settings.
-
-## The weapons
-
-Hands, scissors, a chainsaw, a candy cane, bauble bombs, a reindeer, a snow cannon, a fireplace, fireworks, a penguin cannon, a toy train, a star wand, Santa, a lasso for the moon, and a snow globe. There are 15, and a new one comes every three or four minutes.
 
 ## The bosses
 

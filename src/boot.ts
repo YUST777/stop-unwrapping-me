@@ -27,8 +27,9 @@ play.onclick = async () => {
   $("#menu").inert = true;
   await sideways();
   if (fresh) await tell(loud());
+  // The paper has to move first. Then the heavy work may start.
+  const wrapped = game ? undefined : await wrapping();
   open();
-  const wrapped = game ? undefined : wrapping();
   try { (await loading).begin(fresh); } catch { $("#menu").inert = false; }
   wrapped?.();
 };
@@ -41,7 +42,5 @@ function early(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLElement>("button");
   if (game || !b || b === play || b.id === "howto") return;
   e.stopPropagation();
-  open();
-  const wrapped = wrapping();
-  loading.then(() => b.click(), () => {}).then(wrapped);
+  wrapping().then((wrapped) => { open(); loading.then(() => b.click(), () => {}).then(wrapped); });
 }

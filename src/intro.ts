@@ -1,6 +1,6 @@
 import "./intro.css";
 import { ALONE } from "./keys";
-import { ICONS, PICTURES } from "./pictures";
+import { ICONS, PAPERS, PICTURES } from "./pictures";
 import { bell, boom, puff } from "./sound";
 import voice from "./voice/start.mp3?url";
 
@@ -57,18 +57,32 @@ export function tell(loud: number) {
   });
 }
 
-/** Shows a present that wraps itself while the game is built. Everything moves without the main thread, which is busy. Returns what ends it. */
-export function wrapping() {
+const SHEETS = [1, 2, 4, 7, 12, 0], EVERY = 550;
+const paper = (n: number) => `background-image:url(${PAPERS[n]})`;
+/** Sheet after sheet of wrapping paper covers the screen while the game is built. Resolves when everything moves, so that the heavy work cannot stop it, with what rips it open. */
+export async function wrapping() {
   const el = document.createElement("div");
   el.id = "wrapping";
   el.setAttribute("role", "status");
-  el.innerHTML = `<div class="box"><img src="${PICTURES["gift-happy"]}" alt="">${many(6, (i) => `<i style="--i:${i}"></i>`)}</div><h2>Wrapping a million layers…</h2><div class="bar"><i></i></div>`;
+  el.setAttribute("style", paper(0));
+  el.innerHTML = `${SHEETS.map((n, i) => `<i class="sheet ${["left", "top", "right", "low"][i % 4]}" style="--i:${i};${paper(n)}"></i>`).join("")}
+    <div class="hang"><div class="card">${["happy", "sad", "shut"].map((f, i) => `<img src="${PAPERS[`face-${f}`]}" alt="" style="--i:${i}">`).join("")}<b>Wrapping a million layers</b></div></div>`;
+  // Pictures that are not ready yet would leave the first sheets empty.
+  await Promise.all([...SHEETS.map((n) => PAPERS[n]), ...["happy", "sad", "shut"].map((f) => PAPERS[`face-${f}`])].map((src) => { const p = new Image(); p.src = src; return p.decode().catch(() => {}); }));
   document.body.append(el);
-  return () => {
-    // The first frames of the game are drawn under it, then it fades.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      el.classList.add("done");
-      setTimeout(() => el.remove(), 600);
-    }));
+  const born = performance.now();
+  await Promise.race([Promise.all(el.getAnimations({ subtree: true }).map((a) => a.ready)), new Promise((r) => setTimeout(r, 400))]);
+  await new Promise((r) => setTimeout(r, 120));
+  return async () => {
+    // Less than three sheets would only be a flash.
+    await new Promise((r) => setTimeout(r, Math.max(0, born + EVERY * 3.4 - performance.now())));
+    const top = SHEETS[Math.max(0, Math.floor((performance.now() - born - 200) / EVERY)) % SHEETS.length];
+    const edge = Array.from({ length: 23 }, (_, i) => [50 + (i % 2 ? 1 : -1) * (0.5 + Math.random() * 1.6) + Math.sin(i) * 1.5, (i / 22) * 100]);
+    const side = (k: number, far: number) => `clip-path:polygon(${[...edge.map(([x, y]) => `${(x + far).toFixed(2)}% ${y.toFixed(1)}%`), `${k}% 100%`, `${k}% 0`].join()})`;
+    el.innerHTML = `${[0, 100].map((k) => `<div class="half" style="--to:${k ? 1 : -1}"><i style="${side(k, k ? -0.9 : 0.9)}"></i><i style="${side(k, 0)};${paper(top)}"></i></div>`).join("")}${el.querySelector(".hang")!.outerHTML}`;
+    el.className = "open";
+    el.removeAttribute("style");
+    puff(2600, 0.5, 0.5, 500, 0.4);
+    setTimeout(() => el.remove(), 900);
   };
 }
