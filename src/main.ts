@@ -10,7 +10,7 @@ import { ICONS, PICTURES } from "./pictures";
 import { weld } from "./weld";
 import { Lobby } from "./lobby";
 import { BACK, type Life, remark } from "./remarks";
-import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, NAP, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, toyTrain } from "./tools";
@@ -206,6 +206,8 @@ const ribbons: Ribbon[] = [];
 const ROLL = `#include <beginnormal_vertex>
   float along = position.x * uSide + 0.5, front = uRoll * 1.02, turn = 0.0, thick = 0.075;
   if (uRoll > 0.0 && along < front) { thick *= 1.0 - 0.25 * (front - along); turn = (front - along) / thick; objectNormal = vec3(sin(turn) * uSide, 0.0, cos(turn)); }`;
+/** Seconds a peel needs to cross one face. */
+const ROLLS = 0.42;
 class Sheet {
   mask = document.createElement("canvas");
   tex: THREE.CanvasTexture;
@@ -229,10 +231,12 @@ class Sheet {
     scene.add(this.mesh);
   }
   way = 0;
+  ends = true;
   /** `way` is the side to which a sheet in one piece is pulled off. 0 is a sheet full of holes, which only falls. */
-  drop(w: Wall, s: number, way = 0) {
+  drop(w: Wall, s: number, way = 0, ends = true) {
     const g = this.mask.getContext("2d")!;
     this.way = way;
+    this.ends = ends;
     this.side.value = way || 1;
     this.roll.value = way ? 0.01 : 0;
     if (way) g.fillRect(0, 0, 256, 256); else g.drawImage(w.mask, 0, 0, 256, 256);
@@ -250,8 +254,10 @@ class Sheet {
     this.t += dt;
     if (this.way) {
       // It rolls up along the swipe. Then the roll jumps off and falls down.
-      const off = Math.max(0, this.t - 0.42);
-      this.roll.value = Math.min(1, 0.12 + ease(this.t / 0.42));
+      const off = Math.max(0, this.t - ROLLS);
+      // At the corner the roll goes on over the next face.
+      if (off && !this.ends) return void ((this.t = 9), (this.mesh.visible = false));
+      this.roll.value = Math.min(1, 0.12 + this.t / ROLLS);
       this.mesh.position.addScaledVector(this.out, off ? dt * 6 : 0);
       this.mesh.position.y = 0.05 + off * 5 - off * off * 11;
       this.mesh.rotation.z = -this.way * off * 0.9;
@@ -461,7 +467,7 @@ let pull: { wall: Wall; x: number; y: number; run: number; dir: THREE.Vector2; r
 /** How the present looks at a tool, once the first shock is over. */
 const FEAR: Partial<Record<(typeof TOOLS)[number]["id"], Mood>> = { scissors: "grin", saw: "scared", cane: "grin", bauble: "beg", deer: "beg", snow: "grin", fire: "scared", rocket: "scared", penguin: "beg", train: "scared", wand: "beg", sleigh: "beg", moon: "scared", globe: "scared" };
 let held = 0, dread = 0, hurt: Mood = "ouch", hurtAt = 0;
-let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, ripped = false, kick = 0;
+let speed = 0, shake = 0, squash = 0, pain = 0, pop = 0, idle = 0, /** Seconds since you last worked. */ lazy = 0, ripped = false, kick = 0;
 let hop: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null;
 const size = () => sizeAt(left);
 walls.forEach((w) => w.fresh(BIG));
@@ -627,24 +633,32 @@ function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
   }
 }
 /** One swipe from edge to edge takes the whole sheet off. */
-const PEEL = 0.8;
-function peel(w: Wall) {
+const PEEL = 0.6;
+function peel(w: Wall, way = Math.sign(pull?.run ?? 1)) {
   counts.peels++;
   share([w.i, 0, 0.5, 1, 0.5, 3]);
   // You get as much of the bonus as you have really torn, so a peel looks great but pays the same.
-  finishSide(w, using(), w.side.part);
+  finishSide(w, using(), w.side.part, way);
+  // The roll goes on around the corner and takes the next face with it, in one piece.
+  setTimeout(() => {
+    const o = walls[(w.i + (way > 0 ? 1 : 3)) % 4];
+    if (phase !== "play" || hop) return;
+    share([o.i, 0, 0.5, 1, 0.5, 3]);
+    finishSide(o, using(), o.side.part, way, true);
+  }, ROLLS * 1000);
 }
-function finishSide(w: Wall, t = using(), part = 1) {
+function finishSide(w: Wall, t = using(), part = 1, way = 0, second = false) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
-  const whole = part === 1, prize = Math.random() < part, money = earn(sideBonus(t) * part, w.top.pays);
+  const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part, w.top.pays);
   if (phase !== "play") return;
   gained(money, whole ? "SIDE DONE" : "ONE PIECE!");
+  if (way && !second && counts.peels === 1) toast("ONE PIECE!", "The whole sheet, and around the corner");
   if (whole && !counts.peels && counts.sides === 1) toast("Try one long swipe", "From edge to edge, the whole sheet comes off in one piece");
-  counts.sides++;
+  if (!second) counts.sides++;
   if (w.top.name && prize) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
-  sheets.sort((a, b) => b.t - a.t)[0].drop(w, s, whole ? 0 : Math.sign(pull?.run ?? 1));
+  sheets.sort((a, b) => b.t - a.t)[0].drop(w, s, way, second || whole);
   const done = w.top.fx;
   w.depth++;
   w.fresh(s);
@@ -676,9 +690,11 @@ function rip(dt: number) {
   if (!p) return;
   if (!reaches(p.wall)) return letGo();
   const last = phase === "last", t = using(), w = p.wall, s = size(), n = normalOf(w), width = last ? 0.3 : boosts.frenzy > 0 ? s * 3 : t.width;
-  aim();
+  // Your aim is already on the next face: the tear runs to the corner and then around it, still in one piece.
+  const over = look(), beside = over?.object.userData.wall as Wall | undefined, turnTo = !last && beside && beside !== w ? (beside.i === (w.i + 1) % 4 ? 1 : beside.i === (w.i + 3) % 4 ? -1 : 0) : 0;
+  if (turnTo && reaches(beside!) && (turnTo > 0 ? p.x > 0.97 : p.x < 0.03)) return void ((p.wall = beside!), (p.x = turnTo > 0 ? 0 : 1));
   plane.setFromNormalAndCoplanarPoint(n, onWall(w, 0.5, 0.5));
-  const to = ray.ray.intersectPlane(plane, V());
+  const to = turnTo ? onWall(w, turnTo > 0 ? 1 : 0, over!.uv!.y) : ray.ray.intersectPlane(plane, V());
   if (to) {
     const l = w.mesh.worldToLocal(to), x = clamp(l.x + 0.5, 0, 1), y = clamp(l.y + 0.5, 0, 1);
     // The tear follows your aim with a small delay, like stiff paper.
@@ -696,7 +712,7 @@ function rip(dt: number) {
       p.y += dy;
       p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
       speed = metres / dt;
-      idle = 0;
+      idle = lazy = 0;
       by = `by_${t.id}`;
       earn(layersFor(fresh, t), w.top.pays);
       if (!ripped) (ripped = true, hint(), say("first", true), tell("first"));
@@ -755,7 +771,7 @@ function fire() {
   if (!foe && (!hit || !reaches(hit.object.userData.wall))) return;
   wait = t.wait;
   counts.shots++;
-  idle = 0;
+  idle = lazy = 0;
   kick = 1;
   blastAge = 0;
   swaySpeed = 9;
@@ -1005,15 +1021,22 @@ let lidAway = 0;
 // ---------------------------------------------------------------- screen
 const buttons = TOOLS.map((t, i) => {
   const b = document.createElement("button");
-  b.onclick = () => { choose(i); back(); };
+  b.onclick = () => { if (i === tool && i === late && !small()) swap(); else choose(i); back(); };
   b.innerHTML = `<img src="${ICONS[t.id]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd><i></i>`;
   $("#tools").append(b);
   return b;
 });
-/** The bar shows a window of nine tools, or three on a phone. It follows the tool in your hand, and the number keys count from its left end. */
-const small = () => wide < 700 || high < 480, spots = () => (small() ? 3 : 9);
-/** A small screen keeps your tool in the middle, so you can always tap to the one before it. */
-const firstSpot = () => Math.max(0, Math.min(small() ? tool - 1 : tool, owned - spots()));
+const small = () => wide < 700 || high < 480;
+/** Keys 1 to 8 always keep their tool. All later tools share key 9, and R changes which one it holds. A phone shows the tool in your hand and its neighbours. */
+const FIXED = 8;
+let late = FIXED;
+const phoneSpot = () => Math.max(0, Math.min(tool - 1, owned - 3));
+const inBar = (i: number) => i < owned && (small() ? i >= phoneSpot() && i < phoneSpot() + 3 : i < FIXED || i === late);
+/** Takes the shared tool, or the next one when it is already in your hand. */
+function swap() {
+  if (owned <= FIXED) return;
+  choose(tool === late ? FIXED + ((late - FIXED + 1) % (owned - FIXED)) : late);
+}
 /** Every message goes through this one line at the top. Only two may wait, so it never talks for long. */
 const lines: { text: string; small: string }[] = [];
 let lineLeft = 0, shownLine = "", onLine: (typeof lines)[number] | undefined;
@@ -1182,19 +1205,40 @@ function addHelper(k: number) {
   const e = hire(HELPERS[k].id, team[k].length);
   // They come in from the sides, never in front of your eyes.
   e.mesh.position.set(present.position.x + (team[k].length % 2 ? 15 : -15), 0, present.position.z + rand(2, 8));
-  // On a phone the crowd has no shadows, and you see two of each kind. The others work, too.
-  if (touch) (e.mesh.traverse((o) => (o.castShadow = false)), (e.mesh.visible = team[k].length < 2));
+  // You see only the first ones of each kind. The others work, too.
+  e.mesh.traverse((o) => (o.castShadow = false));
+  e.mesh.visible = team[k].length < (touch ? 2 : 3);
   if (e.mesh.visible) lighten(e.mesh);
   scene.add(e.mesh);
   if (e instanceof SnowWorker) scene.add(e.shot);
   team[k].push(e);
+}
+/** A soft round shadow under every helper and the boss. It costs almost nothing. */
+const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), contact.material, 48), under = new THREE.Object3D();
+blobs.frustumCulled = false;
+scene.add(blobs);
+function shade() {
+  let n = 0;
+  const put = (o: THREE.Object3D, wide: number) => {
+    if (!o.visible || n >= 48) return;
+    const p = o.position;
+    under.position.set(p.x, 0.05 + n * 0.0006, p.z);
+    under.scale.setScalar(wide / (1 + Math.max(0, p.y) * 0.25));
+    under.updateMatrix();
+    blobs.setMatrixAt(n++, under.matrix);
+  };
+  team.forEach((list, k) => list.forEach((e) => put(e.mesh, HELPERS[k].id === "bear" || HELPERS[k].id === "yeti" ? 3.4 : 1.7)));
+  if (boss) put(boss.is.mesh, 5);
+  friends?.all.forEach((f) => put(f.mesh, 1.7));
+  blobs.count = n;
+  blobs.instanceMatrix.needsUpdate = true;
 }
 function helpersWork(dt: number) {
   const busy = live && phase === "play" && !hop && !soon, top = using(owned - 1), s = size();
   team.forEach((list, k) => list.forEach((e, i) => {
     // The first helpers start on the front, the next ones go around the present.
     const { id } = HELPERS[k], w = walls[WALLS[id]?.[i] ?? (k * 3 + i * 2 + (i & 2 ? 1 : 0)) % 4], power = top.power * trained(own, k), t = { ...top, power, each: each(power, HELPERS[k].turn, HELPERS[k].area(s), s) }, n = normalOf(w), c = w.top.colors;
-    for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * (has("nut") ? 2.5 : 1) * gifted(gifts, 1), s * WALL, w.mesh, busy, clock)) {
+    for (const [x0, y0, x1, y1, width] of e.step(dt * (boosts.rush > 0 ? BOOST : 1) * (has("nut") ? 2.5 : 1) * gifted(gifts, 1) * (lazy < NAP.after ? 1 : NAP.speed), s * WALL, w.mesh, busy, clock)) {
       if (phase !== "play") return;
       by = `by_${HELPERS[k].id}`;
       const fresh = w.tear(x0, y0, x1, y1, Math.min(1.2, width / s)), at = onWall(w, x1, y1);
@@ -2108,7 +2152,7 @@ let bubbleText: string | null = null, bubbleSize = [0, 0];
 function placeBubble(b: HTMLElement, x: number, y: number, face: number): [number, number] {
   if (clock < busyAt - 1 || clock > busyAt) {
     busyAt = clock + 0.25;
-    busyBoxes = [...document.querySelectorAll<HTMLElement>("#top, #mid > *, #tools, #tip, #shop, #panel:not([inert]), #trophies, #gear, #attack")].filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+    busyBoxes = [...document.querySelectorAll<HTMLElement>("#top, #mid > *, #tools, #stick, #tip, #shop, #panel:not([inert]), #trophies, #gear, #attack")].filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   }
   if (b.textContent !== bubbleText || busyAt === clock + 0.25) (bubbleText = b.textContent, bubbleSize = [b.offsetWidth, b.offsetHeight]);
   const [w, h] = bubbleSize, places = [[x + face, y - h / 2], [x - face - w, y - h / 2], [x - w / 2, y + face], [x - w / 2, y - face - h], [wide * 0.62, high * 0.3], [wide * 0.38 - w, high * 0.42]];
@@ -2135,7 +2179,8 @@ function screen(dt: number) {
   const upgrade = cash >= levelPrice(tool, levels[tool]), next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / toolPrice(own, owned)) * 50) / 50 : 0;
-  const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped} ${levels} ${firstSpot()} ${spots()} ${needed()} ${own.friend}`;
+  if (tool >= FIXED) late = tool; else if (late >= owned && owned > FIXED) late = owned - 1;
+  const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped} ${levels} ${late} ${small()} ${needed()} ${own.friend}`;
   if (key !== shownKey) {
     shownKey = key;
     $("#tools").style.display = phase === "play" ? "" : "none";
@@ -2144,13 +2189,15 @@ function screen(dt: number) {
     $("#shop").classList.toggle("first", many > 0 && !counts.shopped);
     $("#shop i").textContent = many ? String(many) : "";
     $<HTMLImageElement>("#attack img").src = ICONS[TOOLS[tool].id];
-    const first = firstSpot(), need = needed();
+    const need = needed();
     buttons.forEach((b, i) => {
       const can = i === owned && saved >= 1;
       b.className = i === tool ? "on" : i === need ? "need" : i < owned ? "" : can ? "can" : "locked";
       // The tool that hurts the boss always has a place.
-      b.hidden = i > owned || ((i < first || i >= first + spots()) && i !== owned && i !== need);
-      b.querySelector("kbd")!.textContent = i >= first && i < first + 9 ? String(i - first + 1) : i === need ? "F" : "";
+      b.hidden = !inBar(i) && i !== owned && i !== need;
+      // The next one to buy is always the last, on key 0.
+      b.style.order = i === owned ? "1" : "0";
+      b.querySelector("kbd")!.textContent = i === owned ? "0" : inBar(i) ? (i < FIXED ? String(i + 1) : owned > FIXED + 1 ? "9 · R" : "9") : i === need ? "F" : "";
       b.querySelector("small")!.textContent = i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : dollars(toolPrice(own, i));
       b.querySelector("i")!.textContent = i < owned && levels[i] ? `Lv ${levels[i]}` : "";
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
@@ -2218,6 +2265,7 @@ function step(dt: number) {
   if (live) {
     if (dt && (nightIn -= dt) < 0) (nightIn = rand(9, 22), NIGHT[Math.floor(Math.random() * NIGHT.length)]());
     if (phase === "play" || phase === "last") played += dt;
+    steer(dt);
     const on = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
     const f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - stick.y, r = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft") + stick.x, gap = Math.hypot(me.x - home.x, me.z - home.z);
     const walk = V(-Math.sin(yaw) * f + Math.cos(yaw) * r, 0, -Math.cos(yaw) * f - Math.sin(yaw) * r);
@@ -2260,6 +2308,7 @@ function step(dt: number) {
     const before = left;
     helpersWork(dt);
     helped += before - left;
+    shade();
     cookies(dt);
     thief(dt);
     fight(dt);
@@ -2277,6 +2326,7 @@ function step(dt: number) {
     ending(dt);
     talk(dt);
     idle += dt;
+    lazy += dt;
     if (idle > 30 && ripped && phase === "play") (idle = 0, say("idle"));
     if (phase === "play" && ripped && !hop && !boss && (surprise -= dt) < 0) {
       const kind = (["hop", "sneeze", "bribe"] as Trick[])[tricks++ % 3];
@@ -2369,8 +2419,8 @@ function step(dt: number) {
   starGlow.set(clock, tall, star.visible ? 1 : 0, star.scale.x);
   if ((shadowAt -= dt) < 0) {
     shadowAt = hop ? 0 : touch ? 0.4 : 0.2;
-    // Drawing the shadows costs as much as half a picture, so a phone does it only when the present has changed.
-    const key = touch && live ? `${s.toFixed(1)} ${home.x.toFixed(1)} ${home.y.toFixed(1)} ${home.z.toFixed(1)} ${phase} ${lidAway.toFixed(1)}` : "";
+    // Drawing the shadows costs as much as half a picture, so it happens only when the present has changed.
+    const key = live ? `${s.toFixed(1)} ${home.x.toFixed(1)} ${home.y.toFixed(1)} ${home.z.toFixed(1)} ${phase} ${lidAway.toFixed(1)}` : "";
     if (!key || key !== shadowKey) (shadowKey = key, renderer.shadowMap.needsUpdate = true);
   }
   if ((tidyAt -= dt) < 0) (tidyAt = 0.5, tidy(2));
@@ -2384,8 +2434,8 @@ function tidy(most: number) {
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    // On a phone only the garden and the present throw shadows. Their shadows can stay as they are.
-    if (touch && live && m.castShadow && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !within(m, present)) m.castShadow = false;
+    // Only the garden and the present throw real shadows. Those can stay as they are.
+    if (live && m.castShadow && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !within(m, present)) m.castShadow = false;
     if (most > 0 && !tidied.has(m.geometry)) (tidied.add(m.geometry), weld(m.geometry) && most--);
   });
 }
@@ -2402,13 +2452,38 @@ const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1,
 let sensitivity = 1, lastMove = 0;
 /** The finger that rips, and a second one that looks around. Both remember where they were. */
 let finger = -1, looker = -1;
-/** The thumb on the attack button. Holding it aims for you, and dragging it turns the view. */
-let thumb = -1;
+/** The thumb on the attack stick. Holding it attacks, and pushing it to one side turns you that way. */
+let thumb = -1, walker = -1, homing = false;
+/** On a phone you play with two sticks, or you touch the paper itself. The attack can be under either hand. */
+const hold = { rub: false, lefty: false };
+/** How far each stick is pushed, from -1 to 1. */
+const stick = { x: 0, y: 0 }, tug = { x: 0, y: 0 };
 function aimThumb() {
   const seen = (at: THREE.Vector3) => { const p = at.project(camera); return p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.95 ? p : undefined; };
-  const foe = (boss && !boss.away && seen(bossMiddle())) || (imp.visible && !impAway && phase === "play" && seen(impMiddle()));
+  const thief = imp.visible && !impAway && phase === "play", foe = (boss && !boss.away && seen(bossMiddle())) || (thief && seen(impMiddle()));
   // It rubs over the paper in front of you, so a thumb that keeps still also rips.
-  if (foe) pointer.set(foe.x, foe.y); else pointer.set((Math.sin(clock * 4.3) * 0.5) / Math.max(1, camera.aspect), Math.sin(clock * 1.1) * 0.5);
+  if (foe) pointer.set(foe.x, foe.y);
+  // While you push to a side, the tear goes straight there. So a long push peels the paper off.
+  else if (tug.x) pointer.set(0, pointer.y * 0.9);
+  else pointer.set((Math.sin(clock * 4.3) * 0.5) / Math.max(1, camera.aspect), Math.sin(clock * 1.1) * 0.5);
+  if (foe) homing = false; else if ((boss && !boss.away) || thief || !look()) homing = true;
+}
+/** Turns you while you push the attack stick. When you only hold it and there is nothing in front of you, it finds the target by itself. */
+function steer(dt: number) {
+  if (thumb < 0) return;
+  if (tug.x || tug.y) {
+    homing = false;
+    // The view follows the thumb by itself. At the edge of the ring it goes on turning, so you never run out of screen.
+    const edge = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.7) / 0.3;
+    yaw -= edge(tug.x) * 2.2 * sensitivity * dt;
+    pitch = clamp(pitch - edge(tug.y) * 1.2 * sensitivity * dt, -1.2, 1.35);
+  } else if (homing) {
+    const to = boss && !boss.away ? bossMiddle() : imp.visible && !impAway && phase === "play" ? impMiddle() : present.position.clone().setY(size() * 0.4), x = me.x - to.x, z = me.z - to.z, k = Math.min(1, dt * 7);
+    const off = Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw)), up = clamp(Math.atan2(to.y - me.y, Math.hypot(x, z)), -0.6, 0.8) - pitch;
+    yaw += off * k;
+    pitch += up * k;
+    if (Math.abs(off) + Math.abs(up) < 0.06) homing = false;
+  }
 }
 const was = new Map<number, [number, number]>();
 const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
@@ -2430,6 +2505,7 @@ window.addEventListener("wheel", (e) => { if (panel.open && (e.target as Element
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); if (locked && panel.open) panel.toggle(false); if (!locked && live && !panel.open && document.hasFocus() && (phase === "play" || phase === "last")) openSettings(); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
+  if (touch && !panel.open && !sitting && (phase === "play" || phase === "last")) return touched(e);
   if (touch && finger >= 0 && finger !== e.pointerId) return void ((looker = e.pointerId), was.set(looker, [e.clientX, e.clientY]));
   finger = e.pointerId;
   was.set(finger, [e.clientX, e.clientY]);
@@ -2449,26 +2525,56 @@ function press() {
   if (!turning && !sitting && !TOOLS[tool].wait) grab();
   if (phase === "play" && !sitting && !aimBoss()) { const hit = look(); if (!hit) counts.air++; else if (!reaches(hit.object.userData.wall)) counts.far++; }
 }
-$("#attack").onpointerdown = (e) => {
-  if (!live || panel.open || thumb >= 0) return;
-  $("#attack").setPointerCapture(e.pointerId);
-  // A finger that was ripping goes on as the one that looks around.
-  if (finger >= 0) (looker = finger, letGo());
-  finger = thumb = e.pointerId;
-  was.set(thumb, [e.clientX, e.clientY]);
-  aimThumb();
-  press();
-  turning = false;
-};
+/** Where the middle of each held stick is. */
+const base = new Map<number, [number, number]>();
+const pad = $("#stick"), gun = $("#attack");
+/** A stick jumps under the thumb wherever it lands, so you never have to look for it. */
+function plant(el: HTMLElement, e: PointerEvent) {
+  el.style.translate = "";
+  const r = el.getBoundingClientRect(), half = r.width / 2, x = clamp(e.clientX, half * 0.8, innerWidth - half * 0.8), y = clamp(e.clientY, half * 0.8, innerHeight - half * 0.8);
+  el.style.translate = `${x - r.left - half}px ${y - r.top - half}px`;
+  el.classList.add("held");
+  was.set(e.pointerId, [e.clientX, e.clientY]);
+  base.set(e.pointerId, [x, y]);
+}
+function pushed(el: HTMLElement, to: { x: number; y: number }, e: PointerEvent) {
+  const [x0, y0] = base.get(e.pointerId)!, far = 52, x = (e.clientX - x0) / far, y = (e.clientY - y0) / far, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
+  // A small dead spot in the middle, so a resting thumb does nothing.
+  Object.assign(to, l < 0.18 ? { x: 0, y: 0 } : { x: x * k, y: y * k });
+  (el.firstElementChild as HTMLElement).style.translate = `${x * k * far * 0.7}px ${y * k * far * 0.7}px`;
+}
+function lift(el: HTMLElement, to: { x: number; y: number }) {
+  to.x = to.y = 0;
+  el.style.translate = (el.firstElementChild as HTMLElement).style.translate = "";
+  el.classList.remove("held");
+}
+/** One half of the screen is for walking or looking, the other half for the attack. */
+function touched(e: PointerEvent) {
+  const id = e.pointerId, attack = e.clientX > innerWidth / 2 !== hold.lefty;
+  if (finger < 0) {
+    point(e);
+    // Things that fly past are caught with a tap, in both halves.
+    if (hitThief() || catchCookie() || openDrop(true)) return;
+    if ((attack && hold.rub) || (!tool && seesKitten())) return void ((finger = id), was.set(id, [e.clientX, e.clientY]), press());
+  }
+  if (attack && !hold.rub && thumb < 0 && finger < 0) {
+    finger = thumb = id;
+    plant(gun, e);
+    aimThumb();
+    press();
+    turning = false;
+  } else if (!attack && hold.rub && looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY]));
+  else if (!attack && !hold.rub && walker < 0) (walker = id, plant(pad, e));
+}
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
   if (locked) return void mouseLook(e.movementX, e.movementY);
+  if (e.pointerId === walker) return pushed(pad, stick, e);
   // Not every phone tells how far a finger moved, so the game counts it.
   const [x, y] = was.get(e.pointerId) ?? [e.clientX, e.clientY];
   if (was.has(e.pointerId)) was.set(e.pointerId, [e.clientX, e.clientY]);
-  if (e.pointerId === looker) return void turn(x - e.clientX, y - e.clientY, 0.006);
-  // The button is a small joystick: drag it left to aim left.
-  if (e.pointerId === thumb) return void turn(e.clientX - x, e.clientY - y, 0.006);
+  if (e.pointerId === looker) return void (hold.rub && !sitting ? turn(e.clientX - x, e.clientY - y, 0.007) : turn(x - e.clientX, y - e.clientY, 0.006));
+  if (e.pointerId === thumb) return void (turn(e.clientX - x, e.clientY - y, 0.0055), pushed(gun, tug, e));
   if (touch && e.pointerId !== finger) return;
   point(e);
   if (down && turning) turn(x - e.clientX, y - e.clientY, touch ? 0.006 : 0.005);
@@ -2477,6 +2583,8 @@ for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEvent
   const id = (e as PointerEvent).pointerId;
   was.delete(id);
   if (id === looker) return void (looker = -1);
+  if (id === walker || n === "blur") (walker = -1, lift(pad, stick));
+  if (id === thumb || n === "blur") lift(gun, tug);
   // Lifting the finger from the stick or a button does not stop the ripping.
   if (n !== "blur" && touch && id !== finger) return;
   finger = thumb = -1;
@@ -2484,20 +2592,7 @@ for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEvent
   letGo();
   if (n === "blur") (keys.clear(), looker = -1, was.clear());
 });
-/** The walking stick for the left thumb. */
-const stick = { x: 0, y: 0 }, pad = $("#stick");
 let roams = false;
-{
-  const knob = pad.firstElementChild as HTMLElement, aim = (e: PointerEvent) => {
-    const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
-    // A small dead spot in the middle, so a resting thumb does not walk.
-    Object.assign(stick, l < 0.16 ? { x: 0, y: 0 } : { x: x * k, y: y * k });
-    knob.style.translate = `${x * k * 50}% ${y * k * 50}%`;
-  }, rest = () => { stick.x = stick.y = 0; knob.style.translate = ""; };
-  pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); aim(e); };
-  pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) aim(e); };
-  pad.onpointerup = pad.onpointercancel = rest;
-}
 /** On a phone the tips are buttons. They do what the key does. */
 $("#tip").onclick = (e) => {
   const key = (e.target as HTMLElement).dataset.key;
@@ -2517,12 +2612,12 @@ window.addEventListener("keydown", (e) => {
   if (live && (e.code === "Tab" || e.code === "KeyP")) return openShop();
   if (panel.open && e.code === "Escape") return closeShop();
   const n = Number(e.code.replace("Digit", ""));
-  if (live && e.code.startsWith("Digit") && n >= 1 && firstSpot() + n <= owned + 1) choose(firstSpot() + n - 1);
+  if (live && e.code.startsWith("Digit")) { if (n === 9 && owned > FIXED) swap(); else if (n && n <= owned) choose(n - 1); else if (!n && owned < TOOLS.length) choose(owned); }
   if (live && e.code === "KeyF") needed() >= 0 ? choose(needed()) : sit();
   if (live && e.code === "KeyE" && !e.repeat) { const c = coach(), it = c?.buy ?? best()?.id; if (it) buy(it); }
   if (live && e.code === "KeyT") return board.open ? board.close() : openBoard();
   if (live && paused()) return;
-  if (live && e.code === "KeyR") feed();
+  if (live && e.code === "KeyR") nearSanta() && !boss ? feed() : swap();
   if (live && e.code === "KeyC") cocoa();
   if (live && e.code === "KeyQ") { if (sitting) chill.phoneOut = !chill.phoneOut; else if (!e.repeat) buy(`tool${tool}`); }
   if (e.code === "KeyM") quiet();
@@ -2541,7 +2636,23 @@ const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
-if (touch) $("#how").textContent = "Rub the paper to rip, or hold the red button. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself.";
+/** Two choices in the settings of a phone: how you attack, and with which hand. */
+function choice(name: keyof typeof hold) {
+  const key = `${ALONE}-${name}`, all = [...document.querySelectorAll<HTMLInputElement>(`#${name} input`)];
+  const use = (on: boolean) => {
+    hold[name] = on;
+    all[+on].checked = true;
+    document.body.classList.toggle(name, on);
+    roams = false;
+    if (touch) $("#how").textContent = hold.rub ? `Rub the paper on the ${hold.lefty ? "left" : "right"} half of the screen to rip it. Drag the other half to look around. You walk by yourself. It saves by itself.` : `Hold your ${hold.lefty ? "left" : "right"} thumb anywhere to rip, and push it to turn. Your ${hold.lefty ? "right" : "left"} thumb walks. It saves by itself.`;
+  };
+  all.forEach((b, i) => (b.onchange = () => { use(!!i); try { localStorage.setItem(key, String(i)); } catch { /* Private windows cannot save. */ } }));
+  let saved = "0";
+  try { saved = localStorage.getItem(key) ?? "0"; } catch { /* Keep the normal value. */ }
+  use(saved === "1");
+}
+choice("rub");
+choice("lefty");
 hint();
 if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = (e) => {
@@ -2565,7 +2676,7 @@ export function begin(told = false) {
   $("#menu").hidden = true;
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
-  hint(touch ? "Rub the paper, or hold the red button" : "Hold the mouse on the paper and drag to rip");
+  hint(touch ? (hold.rub ? "Rub the paper" : `Hold your ${hold.lefty ? "left" : "right"} thumb down to rip`) : "Hold the mouse on the paper and drag to rip");
   if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }
@@ -2587,7 +2698,7 @@ function frame(now: number) {
   if (now - last < 200) (frames++, spent += now - last);
   if (frames === 40) {
     // Every new size stops the game for a moment: one big step is better than many small ones.
-    const ms = spent / frames, was = renderer.getPixelRatio(), soft = Math.max(touch ? 0.7 : 0.9, was * clamp(Math.sqrt(17 / ms), 0.6, 0.9));
+    const ms = spent / frames, was = renderer.getPixelRatio(), soft = Math.max(touch ? 0.7 : 0.75, was * clamp(Math.sqrt(17 / ms), 0.6, 0.9));
     if (ms > 20 && soft < was - 0.01) renderer.setPixelRatio(soft);
     frames = spent = 0;
   }

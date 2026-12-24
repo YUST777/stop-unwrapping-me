@@ -59,9 +59,9 @@ test("an old save from the middle of the game goes on well", () => {
   const left = 562_000, { minutes, wait, buys } = play(0.5, { mine: { ...moveTools(["hands", "scissors", "saw", "cane", "deer", "snow", "rocket", "train", "sleigh"], 7, 6, [5, 0, 5, 0, 3, 0, 3, 0, 0])!, team: HELPERS.map((h) => ({ elf: 5, snowman: 3, bear: 1 })[h.id as string] ?? 0), cat: true }, left, cash: backPay(TOTAL - left) });
   console.log("old save:", minutes.toFixed(1), "minutes to go,", buys.length, "buys");
   expect(minutes).toBeGreaterThan(12);
-  // More money hardly changes this: 34 to 38 minutes, whatever the back pay is.
-  expect(minutes).toBeLessThan(40);
-  expect(wait).toBeLessThan(60);
+  // Helpers do less now, so an old save takes longer than it did.
+  expect(minutes).toBeLessThan(50);
+  expect(wait).toBeLessThan(160);
 });
 test("the shop never sells out", () => {
   const m = { ...fresh(), ripped: TOTAL, won: 200 };
@@ -180,4 +180,8 @@ test("every shape of a hole is worth the same as a round hole", () => {
     }
     expect(`${t.id} ${shape / round > 0.8 && shape / round < 1.3 ? "fits" : (shape / round).toFixed(2)}`).toBe(`${t.id} fits`);
   }
+});
+test("you do the work: helpers do less than a third of it", () => {
+  expect(play(0.5).helped).toBeLessThan(0.33);
+  expect(play(0.75).minutes).toBeGreaterThan(42);
 });

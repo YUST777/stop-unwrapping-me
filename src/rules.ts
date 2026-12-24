@@ -17,20 +17,20 @@ export const TOOLS: Tool[] = [
   { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 200, power: 36, width: 1.8, speed: 14, range: 9 },
   { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 1300, power: 95, width: 2.6, speed: 17, range: 10 },
   { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 13e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 180e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 1.6e6, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 9e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 60e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 240e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 1.4e9, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
+  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 200e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 1.1e6, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5.5e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 22e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 150e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 1.1e9, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
   { id: "train", name: "Toy train", about: "Drives through three sides", price: 8.5e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 52e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 380e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
-  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 2.6e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
-  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 17e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
+  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 70e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 540e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 4e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
+  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 27e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 2.1], [30000, 23], [100000, 140], [200000, 1500], [350000, 19000], [500000, 290000], [650000, 2000000], [800000, 14000000], [900000, 28000000], [1000000, 50000000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 2.1], [30000, 9.4], [100000, 22], [200000, 210], [350000, 4300], [500000, 200000], [650000, 2200000], [800000, 22000000], [900000, 28000000], [1000000, 52000000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
@@ -75,22 +75,24 @@ export function upgraded(t: Tool, level: number, s: number) {
 export type Sharp = Pick<ReturnType<typeof upgraded>, "power" | "each">;
 export const levelPrice = (i: number, level: number) => Math.round(Math.max(30, TOOLS[i].price * 0.12) * 1.45 ** level);
 
-/** Helpers work by themselves. Power is a part of your best tool, turn is seconds per job, area is square metres per job, grow is how fast the price climbs. */
+/** Helpers follow you: they are fast while you work, and doze off when you stop for this many seconds. So the game never plays itself. */
+export const NAP = { after: 6, speed: 0.1 };
+/** Power is a part of your best tool, turn is seconds per job, area is square metres per job, grow is how fast the price climbs. */
 export type Helper = { id: "elf" | "flyer" | "snowman" | "ginger" | "broom" | "bear" | "owl" | "robot" | "ghost" | "fairy" | "gnome" | "dragon" | "yeti"; name: string; max: number; price: number; grow: number; power: number; turn: number; about: string; /** Square metres of paper in one job, on a present of this size. */ area: (s: number) => number };
 export const HELPERS: Helper[] = [
-  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3.6, power: 0.06, turn: 1.9, about: "Slides down the paper", area: (s) => 0.7 * s * 1.1 },
-  { id: "flyer", name: "Scissor swarm", max: 3, price: 900, grow: 4.5, power: 0.03, turn: 2.6, about: "Sixteen tiny flying scissors", area: () => 4.6 },
-  { id: "snowman", name: "Snowman", max: 4, price: 9000, grow: 4.5, power: 0.05, turn: 2.2, about: "Throws snowballs", area: () => Math.PI * 1.5 ** 2 },
-  { id: "ginger", name: "Gingerbread man", max: 3, price: 70e3, grow: 4.5, power: 0.03, turn: 2.4, about: "Runs up the wall", area: () => 6 },
-  { id: "broom", name: "Broom patrol", max: 2, price: 500e3, grow: 6, power: 0.035, turn: 2.8, about: "Tiny brooms in a row", area: () => 11 },
-  { id: "bear", name: "Polar bear", max: 2, price: 3e6, grow: 8, power: 0.08, turn: 2.8, about: "Five metres of claws", area: () => 3 * 0.9 * 4.5 },
-  { id: "owl", name: "Snow owl", max: 2, price: 22e6, grow: 7, power: 0.035, turn: 2.6, about: "Dives past the paper", area: () => 9 },
-  { id: "robot", name: "Tin robot", max: 2, price: 160e6, grow: 7, power: 0.04, turn: 3, about: "Drills a straight road", area: () => 9 },
-  { id: "ghost", name: "Christmas ghost", max: 2, price: 1.3e9, grow: 7, power: 0.04, turn: 3, about: "Spins round holes", area: () => 14 },
-  { id: "fairy", name: "Sugar fairies", max: 2, price: 10e9, grow: 7, power: 0.04, turn: 3, about: "A cloud of them draws stars", area: () => 8.5 },
-  { id: "gnome", name: "Gnome wizard", max: 2, price: 80e9, grow: 7, power: 0.045, turn: 2.8, about: "Throws lightning", area: () => 10 },
-  { id: "dragon", name: "Baby dragon", max: 1, price: 600e9, grow: 7, power: 0.07, turn: 3, about: "Only a small fire", area: () => 7 },
-  { id: "yeti", name: "Yeti", max: 1, price: 4e12, grow: 7, power: 0.08, turn: 2.6, about: "Two fists, two holes", area: () => 13 },
+  { id: "elf", name: "Elf", max: 6, price: 60, grow: 3.6, power: 0.009, turn: 1.9, about: "Slides down the paper", area: (s) => 0.7 * s * 1.1 },
+  { id: "flyer", name: "Scissor swarm", max: 3, price: 900, grow: 4.5, power: 0.0045, turn: 2.6, about: "Sixteen tiny flying scissors", area: () => 4.6 },
+  { id: "snowman", name: "Snowman", max: 4, price: 9000, grow: 4.5, power: 0.0075, turn: 2.2, about: "Throws snowballs", area: () => Math.PI * 1.5 ** 2 },
+  { id: "ginger", name: "Gingerbread man", max: 3, price: 70e3, grow: 4.5, power: 0.0045, turn: 2.4, about: "Runs up the wall", area: () => 6 },
+  { id: "broom", name: "Broom patrol", max: 2, price: 500e3, grow: 6, power: 0.0053, turn: 2.8, about: "Tiny brooms in a row", area: () => 11 },
+  { id: "bear", name: "Polar bear", max: 2, price: 3e6, grow: 8, power: 0.012, turn: 2.8, about: "Five metres of claws", area: () => 3 * 0.9 * 4.5 },
+  { id: "owl", name: "Snow owl", max: 2, price: 22e6, grow: 7, power: 0.0053, turn: 2.6, about: "Dives past the paper", area: () => 9 },
+  { id: "robot", name: "Tin robot", max: 2, price: 160e6, grow: 7, power: 0.006, turn: 3, about: "Drills a straight road", area: () => 9 },
+  { id: "ghost", name: "Christmas ghost", max: 2, price: 1.3e9, grow: 7, power: 0.006, turn: 3, about: "Spins round holes", area: () => 14 },
+  { id: "fairy", name: "Sugar fairies", max: 2, price: 10e9, grow: 7, power: 0.006, turn: 3, about: "A cloud of them draws stars", area: () => 8.5 },
+  { id: "gnome", name: "Gnome wizard", max: 2, price: 80e9, grow: 7, power: 0.0067, turn: 2.8, about: "Throws lightning", area: () => 10 },
+  { id: "dragon", name: "Baby dragon", max: 1, price: 600e9, grow: 7, power: 0.0105, turn: 3, about: "Only a small fire", area: () => 7 },
+  { id: "yeti", name: "Yeti", max: 1, price: 4e12, grow: 7, power: 0.012, turn: 2.6, about: "Two fists, two holes", area: () => 13 },
 ];
 export const hirePrice = (h: Helper, hired: number) => Math.round((h.price * h.grow ** hired) / 10) * 10;
 

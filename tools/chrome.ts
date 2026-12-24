@@ -2,8 +2,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 export async function chrome(work: (page: { size(w: number, h: number, phone?: boolean): Promise<void>; open(url: string): Promise<void>; ask<T>(code: string): Promise<T>; until(code: string, seconds?: number): Promise<void>; touch(type: "Start" | "Move" | "End", x?: number, y?: number): Promise<void>; photo(quality: number, format?: "webp" | "jpeg"): Promise<Buffer> }) => Promise<void>) {
-  const dir = await mkdtemp(`${tmpdir()}/bake-`), port = 9900 + Math.floor(Math.random() * 90);
+  const dir = await mkdtemp(`${tmpdir()}/bake-`), port = 10000 + Math.floor(Math.random() * 40000);
   const p = Bun.spawn([process.env.CHROME ?? "google-chrome", "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--ignore-gpu-blocklist", "--use-angle=gl", "about:blank"], { stdout: "ignore", stderr: "ignore" });
+  // A stopped script must not leave a hidden browser behind.
+  const stop = () => { p.kill(); process.exit(1); };
+  process.on("SIGTERM", stop).on("SIGINT", stop);
   try {
     let tab: { webSocketDebuggerUrl: string } | undefined;
     for (let i = 0; i < 50 && !tab; i++) { await Bun.sleep(200); tab = await fetch(`http://localhost:${port}/json`).then(async (r) => ((await r.json()) as any[]).find((t) => t.type === "page")).catch(() => undefined); }
