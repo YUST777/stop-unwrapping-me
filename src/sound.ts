@@ -138,38 +138,53 @@ const SONG = (HALLS + HALLS + TURN + LAST + BELLS + "e2 d2 d2 e2 d4 g4 " + BELLS
 const CHORDS = "CCGC CCGC GCGG CCFC CCCC FCGG CCCC FCGC".replaceAll(" ", "");
 const STEP: Record<string, number> = { b: -1, c: 0, d: 2, e: 4, f: 5, F: 6, g: 7, A: 9, B: 11, C: 12 };
 const hz = (n: number) => 523.25 * 2 ** (n / 12);
-let song: HTMLAudioElement | undefined, songGain: GainNode | undefined, recorded = false;
+let song: HTMLAudioElement | undefined, songGain: GainNode, recorded = false, ending = false, backAt = 0;
 let note = 0, noteAt = 0, beat = 0, beatAt = 0, level = 0;
-/** 0 is silence. The game plays the song made with VARCO. The ending plays the old carols, and there a higher number is faster and has more instruments. */
-export function setMusic(n: number, carol = false) {
-  if (!ctx) return void (level = 0);
-  recorded = !!n && !carol;
-  if (recorded && !song) {
+function playSong() {
+  if (!song) {
     song = new Audio(songUrl);
-    song.loop = true;
-    songGain = ctx.createGain();
+    songGain = ctx!.createGain();
     songGain.gain.value = 0;
-    ctx.createMediaElementSource(song).connect(songGain).connect(out);
+    ctx!.createMediaElementSource(song).connect(songGain).connect(out);
+    song.onended = () => { recorded = false; carols(0.8); };
   }
-  // No song, no silence: then the carols play here too.
-  if (recorded) song!.play().catch(() => (recorded = false));
-  else setTimeout(() => recorded || song?.pause(), 1500);
-  songGain?.gain.setTargetAtTime(recorded ? 0.28 : 0, ctx.currentTime, 0.4);
-  if (!level) (note = beat = 0, noteAt = beatAt = ctx.currentTime + 0.1);
+  recorded = true;
+  // No song, no silence: then the carols play.
+  song.play().catch(() => { if (recorded) (recorded = false, carols(0.1)); });
+  songGain.gain.setTargetAtTime(0.28, ctx!.currentTime, 0.4);
+}
+function hushSong() {
+  recorded = false;
+  songGain?.gain.setTargetAtTime(0, ctx!.currentTime, 0.4);
+  setTimeout(() => recorded || song?.pause(), 1500);
+}
+const carols = (wait: number) => { note = beat = backAt = 0; noteAt = beatAt = ctx!.currentTime + wait; };
+/** 0 is silence. The game has two themes that take turns: the song made with VARCO, and the old carols, where a higher number is faster and has more instruments. The ending plays only the carols. */
+export function setMusic(n: number, last = false) {
+  if (!ctx) return void (level = 0);
+  const changed = !level !== !n || last !== ending;
   level = n;
+  ending = last;
+  if (!changed) return;
+  carols(0.1);
+  if (n && !last) playSong();
+  else hushSong();
 }
 function music() {
   if (!ctx || !level || recorded) return;
+  // The carols are over, so it is the turn of the song.
+  if (backAt && ctx.currentTime > backAt) return playSong();
   const eighth = 0.27 - level * 0.018, soon = ctx.currentTime + 0.2;
   if (beatAt < ctx.currentTime - 1) (noteAt += ctx.currentTime - beatAt, beatAt = ctx.currentTime);
-  while (noteAt < soon) {
+  while (noteAt < soon && !backAt) {
     const [k, ...n] = SONG[note], f = hz(STEP[k]);
     bell(f, 0.055, noteAt);
     if (level > 3) tone(f / 2, f / 2, eighth * 1.6, 0.035, "triangle", 0.3, noteAt);
     noteAt += eighth * Number(n.join(""));
     note = (note + 1) % SONG.length;
+    if (!note && !ending) backAt = noteAt;
   }
-  while (beatAt < soon) {
+  while (beatAt < soon && !(backAt && beatAt >= backAt)) {
     const root = { C: 0, F: 5, G: 7 }[CHORDS[Math.floor(beat / 8) % CHORDS.length]]!, in8 = beat % 8;
     if (in8 % 4 === 0) tone(hz(root - 24), hz(root - 24), eighth * 3, 0.1, "triangle", 0.2, beatAt);
     if (in8 % 2 === 0) for (const third of [4, 7]) tone(hz(root + third - 12), hz(root + third - 12), eighth * 1.7, 0.016 + level * 0.002, "triangle", 0.5, beatAt);

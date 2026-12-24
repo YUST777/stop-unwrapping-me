@@ -11,6 +11,7 @@ This page helps you to understand, run and check the game quickly. Every claim n
 | **Kind** | 3D first-person clicker, alone or with up to 4 players |
 | **Length** | About 45 minutes, with a real ending. It saves by itself |
 | **Made with** | three.js, TypeScript, Vite, Bun, Verse8's game server (`@agent8/gameserver`) |
+| **Sound** | Sound effects, ambience and theme song made with [VARCO Sound](https://sound.varco.ai) through Verse8 MCP |
 
 ## The idea in one minute
 
@@ -83,7 +84,12 @@ You cannot skip this with bare hands: 18 minutes of nonstop ripping without buyi
 
 - **Paper that really tears.** Each side is a 24 x 24 grid for the rules and a mask for the picture. Rubbing an old hole pays nothing (`Side` in `src/rules.ts`).
 - **Models come from code.** There are no downloaded 3D models, so the first load is small.
-- **Sounds:** `src/varco/takes.mp3` holds about 80 takes made with VARCO Sound, and `takes.json` says where each one starts. `src/sfx.ts` says when they play. Until the file has loaded, a sound made in code plays instead.
+- **Sound effects and ambience are made with VARCO Sound for this game.**
+  - `src/varco/takes.mp3` holds all takes, and `src/varco/takes.json` says where each one starts: 12 weapon hits, 6 boss roars, a hit for every boss body, ripping, scissors, chainsaw, footsteps, shop, wind and campfire.
+  - `src/sfx.ts` says which sound belongs to what (`HIT`, `ROAR`, `SMACK`). `take` in `src/sound.ts` picks a different take each time and changes its pitch a little.
+  - `loop` in `src/sound.ts` plays wind, ripping, chainsaw and campfire without a gap. The campfire follows your distance to it.
+  - Until the file has loaded, a sound made in code plays instead.
+- **Two themes take turns.** `src/varco/music.mp3` is the song made with VARCO. The other theme is two old carols that the code plays note by note, faster and with more instruments with your first six weapons (`setMusic` in `src/sound.ts`). The ending plays only the carols.
 - **Slow shapes are baked.** `tools/bake.ts` stores sculpted shapes, and a test fails if a stored shape no longer matches its code.
 - **One best thing to buy.** The E key picks what pays for itself first, by the same function that the simulated player uses (`pick` in `src/shop.ts`).
 - **Rooms do not trust messages.** The server cuts everything a player sends to sensible numbers (`server/src/tame.ts`), and a test feeds it bad data.
@@ -108,7 +114,7 @@ On the dev server only, `window.G` drives the game from a script: `G.stats()` fo
 ## Honest limits
 
 - The balance is measured with bots. How fast a person rips differs, so 45 minutes is a middle, not a promise.
-- In a room, the server believes how many layers a player says they ripped. There are no scores to win, so there is nothing to cheat for.
+- In a room, the server believes how many layers a player says they ripped. The leaderboard refuses times under 15 minutes, but a skilled cheater can still send a false one.
 - The narrator's voice was made with ElevenLabs on the free plan, for non-commercial use. Claude Code helped with the code, and ChatGPT with sketches of some models. All credits are in [CREDITS.md](CREDITS.md).
 
 ## What is inside (spoiler)

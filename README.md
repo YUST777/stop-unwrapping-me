@@ -38,6 +38,21 @@ They come for your money. Find what hurts them, and their power is yours for a w
 
 </details>
 
+## The sound: made with VARCO
+
+The sound effects, the ambience and the theme song were made for this game with [VARCO Sound](https://sound.varco.ai), through Verse8 MCP.
+
+| | What you hear |
+|---|---|
+| **12 weapons** | Each has its own hit, from a cracking candy cane to the falling moon |
+| **By hand** | Paper that tears, scissors that snip, a chainsaw that runs |
+| **6 bosses** | Each has its own roar, and sounds like fur, wood, cable, stone, snow or iron when you hit him |
+| **The garden** | Wind, footsteps in the snow, and a campfire that gets louder when you walk up to it |
+
+Most hits and all footsteps have several takes, so they do not repeat at once.
+
+Two themes take turns: the new song from VARCO, and the old carols "Deck the Halls" and "Jingle Bells", played by the game's own code. The carols get faster and richer with your first six weapons.
+
 ## How to play
 
 1. **Rip.** Hold the mouse on the paper and drag. The yellow circle fills as the paper tears. When it is full, that side loses a layer.
@@ -70,7 +85,7 @@ On a phone, the left thumb walks. Hold the red button to rip, and drag anywhere 
 
 Made for the **Verse8 x VARCO Christmas Game Jam 2026** with [three.js](https://threejs.org/), TypeScript, [Vite](https://vite.dev/) and [Bun](https://bun.sh/). A tour of the code and the balance is in [index.md](index.md). Rooms run on [Verse8](https://verse8.io/)'s game server, or on a small [Cloudflare Worker](https://workers.cloudflare.com/).
 
-Every model and texture is made in code. Weapons, bosses, footsteps, wind, the campfire and the main song sound the way they do thanks to [VARCO Sound](https://sound.varco.ai), and the small sounds between them are made in code. The paper is real: each side has a mask that your weapon tears into, so a side is done when the paper is gone, not when a timer says so.
+Every model and texture is made in code. The small sounds between the VARCO ones are made in code too. The paper is real: each side has a mask that your weapon tears into, so a side is done when the paper is gone, not when a timer says so.
 
 <details>
 <summary><b>Run it yourself</b></summary>
@@ -128,4 +143,4 @@ Outside Verse8 the game can use the Worker in `cloud/`, when `VITE_ROOMS` holds 
 
 ## Credits
 
-The narrator's voice was made with [ElevenLabs](https://elevenlabs.io) on the free plan (non-commercial terms). The songs are two old carols, "Deck the Halls" and "Jingle Bells". Claude Code helped with the code, and ChatGPT with sketches of some models. The game is free, with no ads or purchases. See [CREDITS.md](CREDITS.md).
+The narrator's voice was made with [ElevenLabs](https://elevenlabs.io) on the free plan (non-commercial terms). Sound effects, ambience and the new theme song were made with [VARCO Sound](https://sound.varco.ai) (non-commercial use). The other theme is two old carols, "Deck the Halls" and "Jingle Bells". Claude Code helped with the code, and ChatGPT with sketches of some models. The game is free, with no ads or purchases. See [CREDITS.md](CREDITS.md).
