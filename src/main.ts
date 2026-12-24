@@ -2298,9 +2298,9 @@ function screen(dt: number) {
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
     });
   }
-  const dot = $("#dot"), wall = pull?.wall ?? (locked && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
+  const dot = $("#dot"), wall = pull?.wall ?? ((locked || (touch && !hold.rub)) && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
   dot.classList.toggle("far", far);
-  dot.style.display = (locked || pull) && !panel.open && !sitting ? "" : "none";
+  dot.style.display = (locked || pull || (touch && !hold.rub && live && (phase === "play" || phase === "last"))) && !panel.open && !sitting ? "" : "none";
   dot.style.setProperty("--p", `${Math.min(100, circle(wall) * 100)}%`);
   dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * wide}px`;
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * high}px`;
@@ -2397,7 +2397,7 @@ function step(dt: number) {
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (thumb >= 0) aimThumb();
+    if (thumb >= 0) aimThumb(); else if (touch && !hold.rub && !sitting && finger < 0) pointer.set(0, 0);
     if (down && !turning && !sitting && !petting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
@@ -2547,41 +2547,35 @@ const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1,
 let sensitivity = 1, lastMove = 0;
 /** The finger that rips, and a second one that looks around. Both remember where they were. */
 let finger = -1, looker = -1;
-/** The thumb on the attack stick. Holding it attacks, and pushing it to one side turns you that way. */
+/** The thumb on the attack button. The button stays in its place: holding it attacks, and dragging from it turns the view, like dragging anywhere else. */
 let thumb = -1, walker = -1, homing = false;
-/** On a phone you play with two sticks, or you touch the paper itself. The attack can be under either hand. */
+/** When you last turned the view yourself, and whether you did it since you pressed the button. */
+let turnedAt = -9, aimed = false;
+/** On a phone you play with a stick and a button, or you touch the paper itself. The attack can be under either hand. */
 const hold = { rub: false, lefty: false };
-/** How far each stick is pushed, from -1 to 1. */
-const stick = { x: 0, y: 0 }, tug = { x: 0, y: 0 };
+/** How far the stick is pushed, from -1 to 1. */
+const stick = { x: 0, y: 0 };
 function aimThumb() {
   const seen = (at: THREE.Vector3) => { const p = at.project(camera); return p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.95 ? p : undefined; };
   const thief = imp.visible && !impAway && phase === "play", foe = (boss && !boss.away && seen(bossMiddle())) || (thief && seen(impMiddle()));
-  // It rubs over the paper in front of you, so a thumb that keeps still also rips.
-  if (foe) pointer.set(foe.x, foe.y);
-  // While you push to a side, the tear goes straight there. So a long push peels the paper off.
-  else if (tug.x) pointer.set(0, pointer.y * 0.9);
-  else pointer.set((Math.sin(clock * 4.3) * 0.5) / Math.max(1, camera.aspect), Math.sin(clock * 1.1) * 0.5);
-  if (foe) homing = false; else if ((boss && !boss.away) || thief || !look()) homing = true;
+  // The aim stays in the middle of the screen. Only when you hold the button and do nothing else, it rubs over the paper by itself.
+  const still = clock - turnedAt > 0.6 && !stick.x && !stick.y, x = foe ? foe.x : still ? (Math.sin(clock * 4.3) * 0.5) / Math.max(1, camera.aspect) : 0, y = foe ? foe.y : still ? Math.sin(clock * 1.1) * 0.5 : 0;
+  pointer.set(pointer.x + (x - pointer.x) * 0.35, pointer.y + (y - pointer.y) * 0.35);
+  if (foe || aimed) homing = false; else if ((boss && !boss.away) || thief || !look()) homing = true;
 }
-/** Turns you while you push the attack stick. When you only hold it and there is nothing in front of you, it finds the target by itself. */
+/** When you only hold the button and there is nothing in front of you, the view finds the target by itself. */
 function steer(dt: number) {
-  if (thumb < 0) return;
-  if (tug.x || tug.y) {
-    homing = false;
-    // The view follows the thumb by itself. At the edge of the ring it goes on turning, so you never run out of screen.
-    const edge = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.7) / 0.3;
-    yaw -= edge(tug.x) * 2.2 * sensitivity * dt;
-    pitch = clamp(pitch - edge(tug.y) * 1.2 * sensitivity * dt, -1.2, 1.35);
-  } else if (homing) {
-    const to = boss && !boss.away ? bossMiddle() : imp.visible && !impAway && phase === "play" ? impMiddle() : present.position.clone().setY(size() * 0.4), x = me.x - to.x, z = me.z - to.z, k = Math.min(1, dt * 7);
-    const off = Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw)), up = clamp(Math.atan2(to.y - me.y, Math.hypot(x, z)), -0.6, 0.8) - pitch;
-    yaw += off * k;
-    pitch += up * k;
-    if (Math.abs(off) + Math.abs(up) < 0.06) homing = false;
-  }
+  if (thumb < 0 || !homing) return;
+  const to = boss && !boss.away ? bossMiddle() : imp.visible && !impAway && phase === "play" ? impMiddle() : present.position.clone().setY(size() * 0.4), x = me.x - to.x, z = me.z - to.z, k = Math.min(1, dt * 7);
+  const off = Math.atan2(Math.sin(Math.atan2(x, z) - yaw), Math.cos(Math.atan2(x, z) - yaw)), up = clamp(Math.atan2(to.y - me.y, Math.hypot(x, z)), -0.6, 0.8) - pitch;
+  yaw += off * k;
+  pitch += up * k;
+  if (Math.abs(off) + Math.abs(up) < 0.06) homing = false;
 }
 const was = new Map<number, [number, number]>();
 const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
+/** A finger turns the view the way it moves: right looks right, up looks up. */
+const drag = (dx: number, dy: number) => { if (dx || dy) (turn(dx, dy, 0.007), turnedAt = clock, aimed = true); };
 /** Browsers sometimes report one huge jump out of nowhere. A real fast move speeds up first. */
 function mouseLook(dx: number, dy: number) {
   const move = Math.hypot(dx, dy), jump = move > 500 && lastMove < 100;
@@ -2621,30 +2615,32 @@ function press() {
   if (!turning && !sitting && !TOOLS[tool].wait) grab();
   if (phase === "play" && !sitting && !aimBoss()) { const hit = look(); if (!hit) counts.air++; else if (!reaches(hit.object.userData.wall)) counts.far++; }
 }
-/** Where the middle of each held stick is. */
+/** Where the middle of the held stick is. */
 const base = new Map<number, [number, number]>();
 const pad = $("#stick"), gun = $("#attack");
-/** A stick jumps under the thumb wherever it lands, so you never have to look for it. */
-function plant(el: HTMLElement, e: PointerEvent) {
-  el.style.translate = "";
-  const r = el.getBoundingClientRect(), half = r.width / 2, x = clamp(e.clientX, half * 0.8, innerWidth - half * 0.8), y = clamp(e.clientY, half * 0.8, innerHeight - half * 0.8);
-  el.style.translate = `${x - r.left - half}px ${y - r.top - half}px`;
-  el.classList.add("held");
+/** The stick jumps under the thumb wherever it lands, so you never have to look for it. */
+function plant(e: PointerEvent) {
+  pad.style.translate = "";
+  const r = pad.getBoundingClientRect(), half = r.width / 2, x = clamp(e.clientX, half * 0.8, innerWidth - half * 0.8), y = clamp(e.clientY, half * 0.8, innerHeight - half * 0.8);
+  pad.style.translate = `${x - r.left - half}px ${y - r.top - half}px`;
+  pad.classList.add("held");
   was.set(e.pointerId, [e.clientX, e.clientY]);
   base.set(e.pointerId, [x, y]);
 }
-function pushed(el: HTMLElement, to: { x: number; y: number }, e: PointerEvent) {
+function pushed(e: PointerEvent) {
   const [x0, y0] = base.get(e.pointerId)!, far = 52, x = (e.clientX - x0) / far, y = (e.clientY - y0) / far, l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1;
   // A small dead spot in the middle, so a resting thumb does nothing.
-  Object.assign(to, l < 0.18 ? { x: 0, y: 0 } : { x: x * k, y: y * k });
-  (el.firstElementChild as HTMLElement).style.translate = `${x * k * far * 0.7}px ${y * k * far * 0.7}px`;
+  Object.assign(stick, l < 0.18 ? { x: 0, y: 0 } : { x: x * k, y: y * k });
+  (pad.firstElementChild as HTMLElement).style.translate = `${x * k * far * 0.7}px ${y * k * far * 0.7}px`;
 }
-function lift(el: HTMLElement, to: { x: number; y: number }) {
-  to.x = to.y = 0;
-  el.style.translate = (el.firstElementChild as HTMLElement).style.translate = "";
-  el.classList.remove("held");
+function lift() {
+  stick.x = stick.y = 0;
+  pad.style.translate = (pad.firstElementChild as HTMLElement).style.translate = "";
+  pad.classList.remove("held");
 }
-/** One half of the screen is for walking or looking, the other half for the attack. */
+/** Whether a finger is on the attack button. A bit next to it counts, too. */
+const onGun = (e: PointerEvent) => { const r = gun.getBoundingClientRect(); return r.width > 0 && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width * 0.62; };
+/** One half of the screen walks. On the other half the button attacks, and everything around it turns the view. */
 function touched(e: PointerEvent) {
   const id = e.pointerId, attack = e.clientX > innerWidth / 2 !== hold.lefty;
   if (finger < 0) {
@@ -2653,34 +2649,36 @@ function touched(e: PointerEvent) {
     if (hitThief() || catchCookie() || openDrop(true)) return;
     if ((attack && hold.rub) || (!tool && seesKitten())) return void ((finger = id), was.set(id, [e.clientX, e.clientY]), press());
   }
-  if (attack && !hold.rub && thumb < 0 && finger < 0) {
+  if (!hold.rub && thumb < 0 && finger < 0 && onGun(e)) {
     finger = thumb = id;
-    plant(gun, e);
+    was.set(id, [e.clientX, e.clientY]);
+    gun.classList.add("held");
+    pointer.set(0, 0);
+    aimed = false;
     aimThumb();
     press();
     turning = false;
-  } else if (!attack && hold.rub && looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY]));
-  else if (!attack && !hold.rub && walker < 0) (walker = id, plant(pad, e));
+  } else if (attack !== hold.rub) { if (looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY])); }
+  else if (!attack && walker < 0) (walker = id, plant(e));
 }
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
   if (locked) return void mouseLook(e.movementX, e.movementY);
-  if (e.pointerId === walker) return pushed(pad, stick, e);
+  if (e.pointerId === walker) return pushed(e);
   // Not every phone tells how far a finger moved, so the game counts it.
   const [x, y] = was.get(e.pointerId) ?? [e.clientX, e.clientY];
   if (was.has(e.pointerId)) was.set(e.pointerId, [e.clientX, e.clientY]);
-  if (e.pointerId === looker) return void (hold.rub && !sitting ? turn(e.clientX - x, e.clientY - y, 0.007) : turn(x - e.clientX, y - e.clientY, 0.006));
-  if (e.pointerId === thumb) return void (turn(e.clientX - x, e.clientY - y, 0.0055), pushed(gun, tug, e));
+  if (e.pointerId === looker || e.pointerId === thumb) return drag(e.clientX - x, e.clientY - y);
   if (touch && e.pointerId !== finger) return;
   point(e);
-  if (down && turning) turn(x - e.clientX, y - e.clientY, touch ? 0.006 : 0.005);
+  if (down && turning) touch ? drag(e.clientX - x, e.clientY - y) : turn(x - e.clientX, y - e.clientY, 0.005);
 });
 for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEventListener(n, (e) => {
   const id = (e as PointerEvent).pointerId;
   was.delete(id);
   if (id === looker) return void (looker = -1);
-  if (id === walker || n === "blur") (walker = -1, lift(pad, stick));
-  if (id === thumb || n === "blur") lift(gun, tug);
+  if (id === walker || n === "blur") (walker = -1, lift());
+  if (id === thumb || n === "blur") gun.classList.remove("held");
   // Lifting the finger from the stick or a button does not stop the ripping.
   if (n !== "blur" && touch && id !== finger) return;
   finger = thumb = -1;
@@ -2742,7 +2740,7 @@ function choice(name: keyof typeof hold) {
     all[+on].checked = true;
     document.body.classList.toggle(name, on);
     roams = false;
-    if (touch) $("#how").textContent = hold.rub ? `Rub the paper on the ${hold.lefty ? "left" : "right"} half of the screen to rip it. Drag the other half to look around. You walk by yourself. It saves by itself.` : `Hold your ${hold.lefty ? "left" : "right"} thumb anywhere to rip, and push it to turn. Your ${hold.lefty ? "right" : "left"} thumb walks. It saves by itself.`;
+    if (touch) $("#how").textContent = hold.rub ? `Rub the paper on the ${hold.lefty ? "left" : "right"} half of the screen to rip it. Drag the other half to look around. You walk by yourself. It saves by itself.` : `Hold the red button to rip, and drag to aim. Drag anywhere around it to look. Your ${hold.lefty ? "right" : "left"} thumb walks. It saves by itself.`;
   };
   all.forEach((b, i) => (b.onchange = () => { use(!!i); try { localStorage.setItem(key, String(i)); } catch { /* Private windows cannot save. */ } }));
   let saved = "0";
@@ -2774,7 +2772,7 @@ export function begin(told = false) {
   $("#menu").hidden = true;
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
-  hint(touch ? (hold.rub ? "Rub the paper" : `Hold your ${hold.lefty ? "left" : "right"} thumb down to rip`) : "Hold the mouse on the paper and drag to rip");
+  hint(touch ? (hold.rub ? "Rub the paper" : "Hold the red button and drag to rip") : "Hold the mouse on the paper and drag to rip");
   if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }

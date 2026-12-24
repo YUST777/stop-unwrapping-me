@@ -45,7 +45,7 @@ They come for your money. Find what hurts them, and their power is yours for a w
 3. **Grow.** Hire pets, upgrade your weapons, beat the bosses.
 4. **Reach the last layer.** What is inside stays a secret here.
 
-On a phone, the left thumb walks, and the right thumb looks and rips.
+On a phone, the left thumb walks. Hold the red button to rip, and drag anywhere around it to look.
 
 **With friends:** press **Play together**, and share the room code. Up to four of you rip the same present.
 

@@ -33,7 +33,7 @@ What makes it different:
 There are 248 trophies, golden cookies, special papers (gold pays triple, crackers explode, ice shatters) and Santa's sleigh, which drops presents.
 
 **Controls on a computer:** mouse to look and rip, WASD to walk, 1 to 9 for weapons, P for the shop, E to buy the best thing you can pay, Esc for settings.
-**On a phone:** left thumb walks, right thumb looks and rips.
+**On a phone:** left thumb walks, hold the red button to rip, drag anywhere around it to look. The settings also have a mode where you rub the paper itself, and one for left-handed players.
 **With friends:** Play together, open a room, share its code of six letters and digits.
 
 ## The balance, and how to check it
