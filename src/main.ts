@@ -1775,7 +1775,9 @@ function playTogether(dt: number) {
   if (!friends) {
     knownLeft = left;
     friends = { all: new Map(), link: new Link(room.code, {
-      hi: (n, done, who) => {
+      hi: (n, done, who, id) => {
+        // Everybody starts at the same place. Without a step to the side you stand in the head of a friend.
+        if (me.x === 0) me.x = [0, 2, -2, 4][id] ?? 0;
         [...friends!.all.keys()].forEach(part);
         who.forEach(meet);
         settle();
@@ -1791,7 +1793,7 @@ function playTogether(dt: number) {
   }
   settle();
   friends.link.send(performance.now(), { x: me.x - present.position.x, z: me.z - present.position.z, yaw, hold: down && !turning && !sitting, tool, lv: levels[tool], owned }, fightNow());
-  friends.all.forEach((f) => f.step(dt, clock, present.position));
+  friends.all.forEach((f) => { f.step(dt, clock, present.position); if (Math.hypot(f.mesh.position.x - me.x, f.mesh.position.z - me.z) < 0.8) f.mesh.visible = false; });
 }
 {
   const say = (text: string) => { $("#roomnote").textContent = text; }, code = $<HTMLInputElement>("#roomcode");
