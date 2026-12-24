@@ -82,7 +82,8 @@ You cannot skip this with bare hands: 18 minutes of nonstop ripping without buyi
 ## Things worth a closer look
 
 - **Paper that really tears.** Each side is a 24 x 24 grid for the rules and a mask for the picture. Rubbing an old hole pays nothing (`Side` in `src/rules.ts`).
-- **Models and sound effects come from code.** There are no downloaded 3D models and no sound files except the narrator's voice. The first load is small because of it.
+- **Models come from code.** There are no downloaded 3D models, so the first load is small.
+- **Sounds:** `src/varco/takes.mp3` holds about 80 takes made with VARCO Sound, and `takes.json` says where each one starts. `src/sfx.ts` says when they play. Until the file has loaded, a sound made in code plays instead.
 - **Slow shapes are baked.** `tools/bake.ts` stores sculpted shapes, and a test fails if a stored shape no longer matches its code.
 - **One best thing to buy.** The E key picks what pays for itself first, by the same function that the simulated player uses (`pick` in `src/shop.ts`).
 - **Rooms do not trust messages.** The server cuts everything a player sends to sensible numbers (`server/src/tame.ts`), and a test feeds it bad data.

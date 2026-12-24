@@ -70,7 +70,7 @@ On a phone, the left thumb walks. Hold the red button to rip, and drag anywhere 
 
 Made for the **Verse8 x VARCO Christmas Game Jam 2026** with [three.js](https://threejs.org/), TypeScript, [Vite](https://vite.dev/) and [Bun](https://bun.sh/). A tour of the code and the balance is in [index.md](index.md). Rooms run on [Verse8](https://verse8.io/)'s game server, or on a small [Cloudflare Worker](https://workers.cloudflare.com/).
 
-Every model, texture, sound and song is made in code. Only the narrator is recorded. The paper is real: each side has a mask that your weapon tears into, so a side is done when the paper is gone, not when a timer says so.
+Every model and texture is made in code. Weapons, bosses, footsteps, wind, the campfire and the main song sound the way they do thanks to [VARCO Sound](https://sound.varco.ai), and the small sounds between them are made in code. The paper is real: each side has a mask that your weapon tears into, so a side is done when the paper is gone, not when a timer says so.
 
 <details>
 <summary><b>Run it yourself</b></summary>

@@ -1,6 +1,7 @@
 STOP UNWRAPPING ME! uses these free works of others. Their licences:
 
 Narrator voice: made with elevenlabs.io (https://elevenlabs.io), free plan, non-commercial use.
+Sound effects, ambience and main music: made with VARCO Sound (https://sound.varco.ai) through Verse8 MCP, non-commercial use.
 
 
 ======================================================================

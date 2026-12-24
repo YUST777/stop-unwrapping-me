@@ -120,9 +120,9 @@ test("a red cookie never costs money", () => {
 test("the game uses no names of others, no gambling words, and credits the recorded voice", async () => {
   const all = await Promise.all([...new Bun.Glob("**/*").scanSync("src")].map(async (f) => [f, /\.(ts|css)$/.test(f) && !f.endsWith(".test.ts") ? await Bun.file(`src/${f}`).text() : ""]));
   const lines = [...Object.keys(STORY), ...BACK.map((_, i) => `back${i}`), ...Object.entries(EVENTS).flatMap(([id, l]) => l!.map((_, i) => `${id}${i}`)), ...THOUGHTS.map((_, i) => `t${i}`)];
-  // Each recording belongs to a line, there is no other sound file, and the credits name who made the voice.
-  expect(all.filter(([f]) => /\.(mp3|wav|ogg|m4a)$/.test(f)).map(([f]) => f).filter((f) => !lines.some((id) => f === `voice/${id}.mp3`))).toEqual([]);
-  for (const f of ["CREDITS.md", "public/licenses.txt"]) expect(await Bun.file(f).text()).toContain("elevenlabs.io");
+  // Each recording belongs to a line or was made with VARCO, and the credits name both.
+  expect(all.filter(([f]) => /\.(mp3|wav|ogg|m4a)$/.test(f)).map(([f]) => f).filter((f) => !f.startsWith("varco/") && !lines.some((id) => f === `voice/${id}.mp3`))).toEqual([]);
+  for (const f of ["CREDITS.md", "public/licenses.txt"]) for (const maker of ["elevenlabs.io", "sound.varco.ai"]) expect(await Bun.file(f).text()).toContain(maker);
   for (const [f, text] of [...all, ["index.html", await Bun.file("index.html").text()], ["texts.json", await Bun.file("submission/texts.json").text()]]) expect([f, text.match(/big frosty|rudolph|tiktok|gifttok|monopoly|polar express|cookie monster|toy story|\bjackpot\b|casino|roulette|pages\.dev/i)?.[0]]).toEqual([f, undefined]);
 });
 test("every throwing tool can beat a boss in time", () => {

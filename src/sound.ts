@@ -1,3 +1,7 @@
+import songUrl from "./varco/music.mp3?url";
+import takesUrl from "./varco/takes.mp3?url";
+import table from "./varco/takes.json";
+
 let ctx: AudioContext | undefined, out: GainNode, hall: GainNode, noise: AudioBuffer, loud = 0.6;
 export function startSound() {
   if (ctx) return void ctx.resume();
@@ -26,6 +30,39 @@ export function startSound() {
   sway.frequency.value = 0.09; deep.gain.value = 190; sway.connect(deep).connect(low.frequency); sway.start();
   wind.connect(low).connect(vol).connect(out); wind.start();
   setInterval(music, 60);
+  // A phone would go on playing the song in your pocket.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) (ctx!.suspend(), song?.pause()); else (ctx!.resume(), recorded && song?.play().catch(() => {})); });
+  // Until the recorded sounds are here, and if they never come, the sounds made in code play.
+  fetch(takesUrl).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => { takes = b; vol.gain.value = 0.012; loop("wind", 0.1); }).catch(() => {});
+}
+export type Take = keyof typeof table;
+let takes: AudioBuffer | undefined;
+const last: Partial<Record<Take, number>> = {}, loops: Partial<Record<Take, GainNode>> = {};
+/** Plays a sound made with VARCO, never the same take twice in a row. False means that it is not loaded. */
+export function take(name: Take, volume = 1, wet = 0.15) {
+  if (!ctx || !takes) return false;
+  const all = table[name], i = (last[name] = all.length > 1 ? ((last[name] ?? 0) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length : 0);
+  const s = ctx.createBufferSource(), g = ctx.createGain(), rate = 0.95 + Math.random() * 0.1;
+  s.buffer = takes; s.playbackRate.value = rate; g.gain.value = volume;
+  s.connect(g).connect(out);
+  if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(hall); }
+  s.start(0, all[i][0], all[i][1]);
+  return true;
+}
+/** An endless sound. Call it as often as you like with how loud it is now. */
+export function loop(name: Take, volume: number, rate = 1) {
+  if (!ctx || !takes) return false;
+  let g = loops[name];
+  if (!g) {
+    if (!volume) return true;
+    const s = ctx.createBufferSource(), [at, long] = table[name][0];
+    g = loops[name] = ctx.createGain();
+    g.gain.value = 0;
+    s.buffer = takes; s.loop = true; s.loopStart = at; s.loopEnd = at + long; s.playbackRate.value = rate;
+    s.connect(g).connect(out); s.start(0, at);
+  }
+  g.gain.setTargetAtTime(volume, ctx.currentTime, 0.04);
+  return true;
 }
 /** 0 is silent, 1 is full. */
 export const setVolume = (v: number) => { loud = v; if (ctx) out.gain.setTargetAtTime(v ** 2 * 0.7, ctx.currentTime, 0.03); };
@@ -87,7 +124,9 @@ export function ripping(level: number, pitch: number) {
     ripSource.connect(ripFilter).connect(ripGain).connect(out);
     ripSource.start();
   }
-  ripGain.gain.setTargetAtTime(level * 0.2, ctx.currentTime, 0.02);
+  // The recorded tear carries the sound, and the crackle on top follows your speed.
+  const real = loop("rip", level * 0.3);
+  ripGain.gain.setTargetAtTime(level * (real ? 0.09 : 0.2), ctx.currentTime, 0.02);
   ripFilter.frequency.setTargetAtTime(pitch * (0.7 + level * 0.35), ctx.currentTime, 0.03);
   ripSource.playbackRate.setTargetAtTime(0.55 + level * 0.4, ctx.currentTime, 0.03);
 }
@@ -99,11 +138,28 @@ const SONG = (HALLS + HALLS + TURN + LAST + BELLS + "e2 d2 d2 e2 d4 g4 " + BELLS
 const CHORDS = "CCGC CCGC GCGG CCFC CCCC FCGG CCCC FCGC".replaceAll(" ", "");
 const STEP: Record<string, number> = { b: -1, c: 0, d: 2, e: 4, f: 5, F: 6, g: 7, A: 9, B: 11, C: 12 };
 const hz = (n: number) => 523.25 * 2 ** (n / 12);
+let song: HTMLAudioElement | undefined, songGain: GainNode | undefined, recorded = false;
 let note = 0, noteAt = 0, beat = 0, beatAt = 0, level = 0;
-/** 0 is silence. A higher number plays faster and with more instruments. */
-export const setMusic = (n: number) => { if (n === level) return; if (!level && ctx) (note = beat = 0, noteAt = beatAt = ctx.currentTime + 0.1); level = n; };
+/** 0 is silence. The game plays the song made with VARCO. The ending plays the old carols, and there a higher number is faster and has more instruments. */
+export function setMusic(n: number, carol = false) {
+  if (!ctx) return void (level = 0);
+  recorded = !!n && !carol;
+  if (recorded && !song) {
+    song = new Audio(songUrl);
+    song.loop = true;
+    songGain = ctx.createGain();
+    songGain.gain.value = 0;
+    ctx.createMediaElementSource(song).connect(songGain).connect(out);
+  }
+  // No song, no silence: then the carols play here too.
+  if (recorded) song!.play().catch(() => (recorded = false));
+  else setTimeout(() => recorded || song?.pause(), 1500);
+  songGain?.gain.setTargetAtTime(recorded ? 0.28 : 0, ctx.currentTime, 0.4);
+  if (!level) (note = beat = 0, noteAt = beatAt = ctx.currentTime + 0.1);
+  level = n;
+}
 function music() {
-  if (!ctx || !level) return;
+  if (!ctx || !level || recorded) return;
   const eighth = 0.27 - level * 0.018, soon = ctx.currentTime + 0.2;
   if (beatAt < ctx.currentTime - 1) (noteAt += ctx.currentTime - beatAt, beatAt = ctx.currentTime);
   while (noteAt < soon) {

@@ -12,7 +12,7 @@ import { weld } from "./weld";
 import { Lobby } from "./lobby";
 import { BACK, type Life, remark } from "./remarks";
 import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, NAP, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
-import { bell, boom, jingle, laugh, puff, ripping, setMusic, setVolume, startSound, tone } from "./sound";
+import { bell, boom, jingle, laugh, loop, puff, ripping, setMusic, setVolume, startSound, take as sample, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, toyTrain } from "./tools";
 import { blackHole, fallingMoon, fallingStar, fireball, flyingBauble, flyingPenguin } from "./arsenal";
@@ -620,7 +620,7 @@ function trick(kind: Trick) {
   }
 }
 const seen = new Set<string>();
-let showAt = 0;
+let showAt = 0, sheetAt = 0;
 /** What a special paper does when its side is finished. */
 function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
   // At the end many sides finish every second, so the show is not allowed to pile up.
@@ -670,6 +670,7 @@ function finishSide(w: Wall, t = using(), part = 1, way = 0) {
   pain = 1;
   pop = 1;
   puff(800, 0.35, 0.3, 260, 0.4);
+  if (clock > sheetAt) (sheetAt = clock + 0.3, sample("sheet", 0.5));
   tone(120, 45, 0.3, 0.3);
   [660, 880, 1320].forEach((f, i) => setTimeout(() => bell(f, 0.09), i * 60));
   // The name of a paper shows the first time only.
@@ -940,6 +941,7 @@ function toLast() {
   boom(0.7);
 }
 function toOpen() {
+  sample("open", 0.9, 0.5);
   if (friends) friends.link.done = true;
   go("open");
   letGo();
@@ -984,7 +986,7 @@ function ending(dt: number) {
       go("lit");
       announce(ENDING.lit);
       boom(0.7);
-      setMusic(4);
+      setMusic(4, true);
       [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => setTimeout(() => bell(f, 0.14), i * 90));
       for (let i = 0; i < 150; i++) sparks.add(STAR_SPOT, V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 14)), FIRE[i % 6], rand(0.6, 1.5), rand(1.2, 2.6));
     }
@@ -2466,7 +2468,7 @@ function step(dt: number) {
     // Santa and the boss are solid too.
     for (const [p, r] of [[SANTA_SPOT, 0.9 + clausSize * 0.8], [boss && !boss.away ? boss.is.mesh.position : null, 2.2]] as [THREE.Vector3 | null, number][]) if (p) { const x = me.x - p.x, z = me.z - p.z, d = Math.hypot(x, z) || 1; if (d < r) (me.x = p.x + (x / d) * r, me.z = p.z + (z / d) * r); }
     // It crackles, louder when you are close.
-    if (heat < 11 && Math.random() < dt * 9) puff(rand(900, 3400), rand(0.015, 0.05), (1 - heat / 11) ** 2 * rand(0.05, 0.3));
+    if (!loop("camp", 0.5 * clamp(1 - heat / 15, 0, 1) ** 2) && heat < 11 && Math.random() < dt * 9) puff(rand(900, 3400), rand(0.015, 0.05), (1 - heat / 11) ** 2 * rand(0.05, 0.3));
     const flat = Math.hypot(me.x, me.z);
     if (flat > YARD) (me.x *= YARD / flat, me.z *= YARD / flat);
     me.y = EYE + (walk.lengthSq() ? Math.abs(Math.sin(clock * 8.8)) * 0.07 : 0) - kneel * 0.5;
@@ -2521,7 +2523,8 @@ function step(dt: number) {
     }
   } else lobby.step(dt, clock, s, camera, gift.card);
   ripping(clamp(speed / 9, 0, 1), TOOLS[tool].id === "saw" ? 600 : pull?.wall.top.kind === "bubble" ? 900 : 1500);
-  if (TOOLS[tool].id === "saw" && live && phase === "play" && Math.floor(clock * 22) !== Math.floor((clock - dt) * 22)) tone(pull ? 96 + speed * 3 : 58, pull ? 80 : 48, 0.06, pull ? 0.06 : 0.025, "sawtooth");
+  const sawing = TOOLS[tool].id === "saw" && live && phase === "play";
+  if (!loop("saw", sawing ? (pull ? 0.32 : 0.07) : 0) && sawing && Math.floor(clock * 22) !== Math.floor((clock - dt) * 22)) tone(pull ? 96 + speed * 3 : 58, pull ? 80 : 48, 0.06, pull ? 0.06 : 0.025, "sawtooth");
 
   // The present: breathing, flinching, and a tag that swings on its string.
   squash = Math.max(0, squash - dt * 2.4);
@@ -2576,6 +2579,7 @@ function step(dt: number) {
     bare.rotation.set(0.2 + tug * 0.12, 0.3, 0.34);
   }
   const snip = tool === 1 && (speed || biting) ? Math.abs(Math.sin(clock * 16)) * 0.42 : 0.16;
+  if (tool === 1 && (speed || biting) && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) sample("scissors", 0.25);
   blades.forEach((b, i) => (b.rotation.y = (i ? -1 : 1) * snip));
   if (models[tool].visible) moveFingers(dt, snip);
   if (tool === 1 && speed && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) puff(3200, 0.035, 0.1);
