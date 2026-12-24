@@ -9,6 +9,14 @@ import { ALONE, glance, link } from "./keys";
 import { setVolume, startSound } from "./sound";
 import { sideways } from "./turn";
 
+/** How big the menu, the numbers and the buttons are. Touch screens and narrow windows have their own sizes in the page. */
+const scale = () => {
+  const w = innerWidth, h = innerHeight, k = matchMedia("(pointer: coarse)").matches || w <= 700 ? 1 : Math.min(1.6, Math.max(0.7, Math.min(w / 1150, h / 640, 1), Math.min(w / 1920, h / 1080)));
+  document.documentElement.style.setProperty("--ui", k.toFixed(3));
+};
+addEventListener("resize", scale);
+scale();
+
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const loud = () => { try { return Number(localStorage.getItem(`${ALONE}-volume`) ?? 0.6); } catch { return 0.6; } };
 const play = $("#play"), card = $<HTMLDialogElement>("#card"), old = glance();

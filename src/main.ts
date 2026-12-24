@@ -55,12 +55,9 @@ camera.rotation.order = "YXZ";
 scene.add(camera);
 /** The size of the page. Asking the browser for it in every frame makes it measure everything again. */
 let wide = innerWidth, high = innerHeight;
-/** How big the numbers and buttons are. Touch screens and narrow windows have their own sizes in the page. */
-const scaleOf = (w: number, h: number) => (touch || w <= 700 ? 1 : clamp(Math.max(Math.min(w / 1150, h / 640, 1), Math.min(w / 1920, h / 1080)), 0.7, 1.6));
 const resize = () => {
   wide = innerWidth;
   high = innerHeight;
-  document.documentElement.style.setProperty("--ui", scaleOf(wide, high).toFixed(3));
   renderer.setSize(wide, high);
   camera.aspect = wide / high;
   camera.fov = camera.aspect < 0.8 ? 84 : 70;
@@ -446,7 +443,11 @@ const using = (i = tool) => {
 /** The power you took from the last boss, and how long it stays. */
 const aura = { id: "", t: 0 }, has = (id: string) => aura.t > 0 && aura.id === id;
 /** Under the power of Old Snowbeard the paper cracks, so a side falls off much sooner. */
-const bare1 = (w: Wall) => w.side.part >= (has("frosty") ? 0.55 : 1);
+const bared = (w: Wall) => w.side.part / (has("frosty") ? 0.55 : 1), bare1 = (w: Wall) => bared(w) >= 1;
+/** The circle stays full for a moment on the side that just came off. */
+let offWall: Wall | null = null, offTill = 0;
+/** How far the circle is: the torn paper, or the long swipe that takes the whole sheet, whichever is closer. */
+const circle = (w?: Wall) => (!w ? 0 : w === offWall && clock < offTill ? 1 : Math.max(bared(w), pull?.wall === w && phase === "play" ? Math.abs(pull.run) / PEEL : 0));
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
 /** Money per second on the screen: like income, but it follows the last seconds. */
@@ -661,6 +662,7 @@ function finishSide(w: Wall, t = using(), part = 1, way = 0, second = false, got
   if (way && !second && counts.peels === 1) toast("ONE PIECE!", "The whole sheet, and around the corner");
   if (whole && !counts.peels && counts.sides === 1) toast("Try one long swipe", "From edge to edge, the whole sheet comes off in one piece");
   if (!second) counts.sides++;
+  (offWall = w, offTill = clock + 0.25);
   if (w.top.name && prize) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
@@ -698,7 +700,7 @@ function rip(dt: number) {
   const last = phase === "last", t = using(), w = p.wall, s = size(), n = normalOf(w), width = last ? 0.3 : boosts.frenzy > 0 ? s * 3 : t.width;
   // Your aim is already on the next face: the tear runs to the corner and then around it, still in one piece.
   const over = look(), beside = over?.object.userData.wall as Wall | undefined, turnTo = !last && beside && beside !== w ? (beside.i === (w.i + 1) % 4 ? 1 : beside.i === (w.i + 3) % 4 ? -1 : 0) : 0;
-  if (turnTo && reaches(beside!) && (turnTo > 0 ? p.x > 0.97 : p.x < 0.03)) return void ((p.wall = beside!), (p.x = turnTo > 0 ? 0 : 1));
+  if (turnTo && reaches(beside!) && (turnTo > 0 ? p.x > 0.97 : p.x < 0.03)) return void ((p.wall = beside!), (p.x = turnTo > 0 ? 0 : 1), (p.run = 0));
   plane.setFromNormalAndCoplanarPoint(n, onWall(w, 0.5, 0.5));
   const to = turnTo ? onWall(w, turnTo > 0 ? 1 : 0, over!.uv!.y) : ray.ray.intersectPlane(plane, V());
   if (to) {
@@ -2313,7 +2315,7 @@ function screen(dt: number) {
   const dot = $("#dot"), wall = pull?.wall ?? (locked && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
   dot.classList.toggle("far", far);
   dot.style.display = (locked || pull) && !panel.open && !sitting ? "" : "none";
-  dot.style.setProperty("--p", `${Math.min(100, (wall?.side.part ?? 0) * 100)}%`);
+  dot.style.setProperty("--p", `${Math.min(100, circle(wall) * 100)}%`);
   dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * wide}px`;
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * high}px`;
   // The next thing you can buy, with its key. The mouse can stay in the game.
