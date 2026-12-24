@@ -17,3 +17,14 @@ export function visit(r: any) {
   const id = (v: any) => typeof v === "string" && /^[a-z0-9]{12}$/.test(v), text = (v: any, most: number) => typeof v === "string" && v.length <= most;
   return r && id(r.who) && id(r.s) && Number.isInteger(r.n) && r.n >= 0 && r.n < 10_000 && text(r.text, 40_000) && text(r.sum, 12_000) ? (r as { who: string; s: string; n: number; text: string; sum: string }) : null;
 }
+/** shortcut: only the clearest English words, add more when somebody finds a way around them. */
+const RUDE = /fuck|fuk|shit|bitch|cunt|nigg|fagg|dick|cock(?!tail)|pussy|penis|vagina|whore|slut|rape|nazi|hitler|porn|retard|kys/;
+/** A name for the leaderboard: up to 14 letters, digits and spaces of any language, or null. */
+export function nick(v: unknown) {
+  if (typeof v !== "string" || v.length > 60) return null;
+  const name = v.normalize("NFKC").replace(/[^\p{L}\p{M}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
+  const plain = name.toLowerCase().replace(/[013457]/g, (d) => ({ 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" })[d]!).replace(/[^\p{L}]/gu, "").replace(/(.)\1+/gu, "$1$1");
+  return /[\p{L}\p{N}]/u.test(name) && !RUDE.test(plain) ? name : null;
+}
+/** shortcut: the server believes any time that a very fast player could reach, check it against the play stats when there are prizes. */
+export const bestTime = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 15 * 60 && v < 1e7 ? Math.floor(v) : null);

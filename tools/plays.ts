@@ -13,8 +13,8 @@ const done = (s: Sum) => (s.left ?? 1e6) <= 1;
 export function clue({ stage, ...s }: Sum) {
   if (done({ stage, ...s })) return "finished the game";
   if (stage === "opened") return s.error ? "error while loading" : "left while the game was loading";
-  if (stage === "loaded") return "never pressed play";
-  if (stage === "pressed play") return "left in the intro";
+  // Nothing is saved before the player presses play, and the loading may end after that.
+  if (stage === "loaded" || stage === "pressed play") return "left in the intro";
   if (s.error) return "after an error";
   if ((s.fps ?? 60) < 22) return "slow picture";
   if (s.still > 60) return "walked away from the game";

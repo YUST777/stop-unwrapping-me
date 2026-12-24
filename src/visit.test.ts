@@ -3,8 +3,11 @@ import { Diary } from "./visit";
 
 test("a lost row is sent again with the same number, and the summary knows how it ended", async () => {
   let ok = false, t = 0;
-  const got: any[] = [], d = new Diary("w", "s", async (r) => { if (!ok) throw new Error("offline"); got.push(r); }, () => t);
+  const got: any[] = [], d = new Diary(() => "w", "s", async (r) => { if (!ok) throw new Error("offline"); got.push(r); }, () => t);
   d.write({ stage: "playing" });
+  ok = true; await d.send(); ok = false;
+  expect(got.length).toBe(0);
+  d.agreed = true;
   d.write({ t: 0, left: 1_000_000, cash: 0, start: { boss: "" } });
   d.write({ t: 60, left: 800_000, cash: 5, what: "buy", to: "tool1" });
   d.write({ t: 90, left: 740_000, cash: 5, what: "boss", to: "Krampus" });

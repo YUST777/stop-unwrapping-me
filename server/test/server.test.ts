@@ -65,6 +65,23 @@ describe("rooms", () => {
       expect(refused).toBe(true);
     }
   });
+  test("leaderboard: best time stays, bad names and times do not get in", async (server) => {
+    as(server, "ann");
+    await server.saveRank("Ann", 3000, false);
+    as(server, "bob");
+    const both = await server.saveRank("  B0b   <b>", 2000, false);
+    expect(both.rows).toEqual([{ place: 1, name: "B0b b", secs: 2000, me: true }, { place: 2, name: "Ann", secs: 3000, me: false }]);
+    const slower = await server.saveRank("Bobby", 5000, false);
+    expect(slower.rows[0]).toEqual({ place: 1, name: "Bobby", secs: 2000, me: true });
+    expect((await server.ranks(true)).rows).toEqual([]);
+    for (const [name, secs] of [["Sh1t", 2000], ["", 2000], ["<>", 2000], [5, 2000], ["Eve", 60], ["Eve", NaN], ["Eve", "2000"]]) {
+      let refused = false;
+      try { await server.saveRank(name, secs, false); } catch { refused = true; }
+      expect(refused).toBe(true);
+    }
+    as(server, "ali");
+    expect((await server.saveRank("\u064a\u0648\u0633\u0641", 2500, false)).rows[1].name).toBe("\u064a\u0648\u0633\u0641");
+  });
   test("a code nobody opened is no room", async (server) => {
     expect((await come(server, "BBBBBB", "ann")).why).toBe("gone");
     expect(await server.kitOf("BBBBBB")).toBe(null);

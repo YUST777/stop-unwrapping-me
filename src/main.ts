@@ -20,6 +20,7 @@ import { bolt, coatClock, coatOf, wear } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
 import { diary } from "./diary";
+import { finished } from "./ranks";
 import { Recorder } from "./record";
 import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
@@ -1023,6 +1024,7 @@ function ending(dt: number) {
     document.exitPointerLock?.();
     $("#time").textContent = `${Math.floor(played / 60)}:${String(Math.floor(played % 60)).padStart(2, "0")}`;
     $("#end").hidden = false;
+    finished(played, !!room.code);
   }
   star.rotation.y = Math.sin(clock * 1.3) * 0.5;
   starGlow.points.position.copy(star.position);
@@ -2797,7 +2799,7 @@ $("#tip").onclick = (e) => {
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 window.addEventListener("keydown", (e) => {
   // You type a room code there.
-  if (together.open) return;
+  if (together.open || (e.target as HTMLElement).id === "myname") return;
   keys.add(e.code);
   if (live && e.code === "Tab") e.preventDefault();
   if (e.repeat) return;

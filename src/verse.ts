@@ -1,6 +1,7 @@
 /** The rooms on Verse8's game server (server/src/server.ts). Only a Verse8 build loads this. */
 // The package's front door also loads React, which this game does not have.
 import { GameServer } from "@agent8/gameserver/dist/src/server/GameServer.js";
+import type { Ranks } from "./ranks";
 
 const id = import.meta.env.VITE_AGENT8_VERSE!;
 /** The preview has its own server, so tests never touch the real rooms. */
@@ -21,6 +22,10 @@ export const openRoom = (kit: string): Promise<string> => soon(server().then((s)
 export const kitOf = (code: string): Promise<string | null> => soon(server().then((s) => s.remoteFunction("kitOf", [code])));
 /** Anonymous play stats. */
 export const diary = async (row: object) => { if (ended) throw new Error("ended"); return soon(server().then((s) => s.remoteFunction("diary", [row]))); };
+
+/** The fastest full unwraps, alone or together. */
+export const ranks = (team: boolean): Promise<Ranks> => soon(server().then((s) => s.remoteFunction("ranks", [team])));
+export const saveRank = (name: string, secs: number, team: boolean): Promise<Ranks> => soon(server().then((s) => s.remoteFunction("saveRank", [name, secs, team])));
 
 /** Joins a room and returns how to talk to it. `closed` is called once: 4001 full, 4004 gone, 4400 do not try again. */
 export async function join(code: string, news: (m: object) => void, closed: (code?: number) => void) {

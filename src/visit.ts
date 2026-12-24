@@ -14,7 +14,9 @@ export class Diary {
   private place = "";
   private since = 0;
   sum: Sum = { secs: 0, stage: "opened", facts: {}, first: {}, buys: 0, marks: {}, last: [], still: 0, hidden: 0 };
-  constructor(private who: string, private s: string, private post: (row: Row) => Promise<unknown>, private clock: () => number, public on = true) {}
+  /** Nothing leaves the page before the player presses play, which accepts the terms. */
+  agreed = false;
+  constructor(private who: () => string, private s: string, private post: (row: Row) => Promise<unknown>, private clock: () => number, public on = true) {}
 
   /** One thing that happened, or one sample. */
   write(line: Record<string, any>) {
@@ -47,13 +49,13 @@ export class Diary {
   }
   /** A row keeps its number until the server has it, so sending it twice does no harm. */
   async send() {
-    if (!this.on || this.busy || !this.changed || this.fails > 4) return;
+    if (!this.on || !this.agreed || this.busy || !this.changed || this.fails > 4) return;
     this.busy = true;
     this.changed = false;
     const part = this.lines.splice(0, 250);
     // A row stays small. The rest goes with the next one.
     while (part.length > 1 && part.join("\n").length > 30_000) this.lines.unshift(part.pop()!);
-    try { await this.post({ who: this.who, s: this.s, n: this.n, text: part.join("\n"), sum: JSON.stringify(this.sum) }); this.n++; this.fails = 0; }
+    try { await this.post({ who: this.who(), s: this.s, n: this.n, text: part.join("\n"), sum: JSON.stringify(this.sum) }); this.n++; this.fails = 0; }
     catch { this.lines.unshift(...part); this.fails++; this.changed = true; }
     this.busy = false;
   }

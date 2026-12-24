@@ -1,4 +1,4 @@
-import { TOTAL, num, tame, visit } from "./tame";
+import { TOTAL, bestTime, nick, num, tame, visit } from "./tame";
 
 /**
  * The rooms for playing together, on Verse8's own game server.
@@ -27,6 +27,18 @@ const goodbye = (code: string, account: string) =>
     await tell(s, account, { t: "leave", id });
     await keep(code, s);
   });
+
+/** Friends are faster together, so they have their own list. */
+const listOf = (team: boolean) => (team ? "fastest-together" : "fastest-alone");
+/** The best 50, and you below them when you are slower. `mine` is new, so a query may not know it yet. */
+const fastest = async (team: boolean, mine?: any) => {
+  const list = listOf(team), me = $sender.account, found: any[] = await $global.getCollectionItems(list, { orderBy: [{ field: "secs", direction: "asc" }], limit: 50 });
+  mine ??= found.find((r) => r.account === me) ?? (await $global.getCollectionItems(list, { filters: [{ field: "account", operator: "==", value: me }] }))[0];
+  const rows = [...found.filter((r) => r.account !== me), ...(mine ? [mine] : [])].sort((a, b) => a.secs - b.secs);
+  const last = mine && rows.length > 50 && rows[50].account === me ? 1 + (await $global.countCollectionItems(list, { filters: [{ field: "secs", operator: "<", value: mine.secs }] })) : 0;
+  // Names are checked again here, so a new word on the list also hides old names.
+  return rows.slice(0, last ? 51 : 50).map((r, i) => ({ place: i === 50 ? last : i + 1, name: nick(r.name) ?? "Secret Elf", secs: r.secs, me: r.account === me }));
+};
 
 export class Server {
   /** Opens a room with a copy of your save, and gives you its code. Your oldest rooms make space for new ones. */
@@ -86,6 +98,19 @@ export class Server {
       });
     }
     await tell(s, me, { t: "at", id, ...clean, done: !!s.done });
+  }
+  /** The fastest full unwraps. Accounts stay on the server. */
+  async ranks(team: boolean): Promise<object> { return { rows: await fastest(team === true) }; }
+  /** Saves your time under a name. A slower run keeps your best time and only changes the name. */
+  async saveRank(name: unknown, secs: unknown, team: unknown): Promise<object> {
+    const called = nick(name), time = bestTime(secs), list = listOf(team === true), account = $sender.account;
+    if (!called || !time) throw new Error("not possible");
+    return $lock(`rank:${account}`, async () => {
+      const [old] = await $global.getCollectionItems(list, { filters: [{ field: "account", operator: "==", value: account }] });
+      const mine = { account, name: called, secs: Math.min(time, (old?.secs as number) ?? time), at: Date.now() };
+      await $global.addCollectionItem(list, mine, { id: account });
+      return { rows: await fastest(team === true, mine) };
+    });
   }
   /** Anonymous play stats: one row with details, and one row that sums up the visit. The account is never written next to them. */
   async diary(row: unknown): Promise<boolean> {

@@ -9,16 +9,26 @@ const allowed = () => { try { return (localStorage.getItem(OFF) ?? ((navigator a
 
 /** The visit of this player. Without Verse8 there is nobody to tell, so nothing is kept. */
 export const diary = import.meta.env?.VITE_AGENT8_VERSE
-  ? new Diary(allowed() ? keep(`${ALONE}-who`, id) : "", id(), async (row) => (await import("./verse")).diary(row), () => performance.now() / 1000, allowed())
+  ? new Diary(() => keep(`${ALONE}-who`, id), id(), async (row) => (await import("./verse")).diary(row), () => performance.now() / 1000, allowed())
   : undefined;
 
 const hasSave = () => { try { return !!localStorage.getItem(ALONE); } catch { return false; } };
-/** Starts with the page, because many people leave before the game has loaded. */
+/** Pressing play accepts the terms. From then on the visit is saved, with what happened before it. */
+export function agree() {
+  if (!diary || diary.agreed) return;
+  diary.agreed = true;
+  diary.send();
+  for (const ms of [5000, 10_000]) setTimeout(() => diary.send(), ms);
+}
+/** Starts with the page, to know how long the loading took. */
 export function watch() {
   const box = document.querySelector<HTMLElement>("#stats");
   if (!diary || !box) return;
   const d = diary, input = box.querySelector("input")!;
   box.hidden = false;
+  const terms = document.querySelector<HTMLDialogElement>("#terms")!;
+  document.querySelector<HTMLElement>("#agree")!.hidden = false;
+  document.querySelector<HTMLElement>("#toterms")!.onclick = () => terms.showModal();
   input.checked = d.on;
   input.onchange = () => {
     try { localStorage.setItem(OFF, input.checked ? "1" : "0"); if (!input.checked) localStorage.removeItem(`${ALONE}-who`); } catch { /* Private windows cannot save. */ }
@@ -31,8 +41,5 @@ export function watch() {
   // A phone gives no other sign that the player leaves.
   document.addEventListener("visibilitychange", () => { d.write(document.hidden ? { hidden: true } : { shown: true }); if (document.hidden) d.send(); });
   addEventListener("pagehide", () => { d.write({ closed: true }); d.send(); });
-  // Connecting takes about 3 seconds, so it starts at once: many people look at the menu and go.
-  d.send();
-  for (const ms of [2500, 5000, 8000, 11_000]) setTimeout(() => d.send(), ms);
   setInterval(() => d.send(), 15_000);
 }

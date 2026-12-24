@@ -3,11 +3,12 @@ import "@fontsource/fredoka/400.css";
 import "@fontsource/fredoka/600.css";
 import { fetchShapes } from "./baked";
 import shapes from "./baked/shapes.bin?url";
-import { diary, watch } from "./diary";
+import { agree, diary, watch } from "./diary";
 import { open } from "./gate";
 import { seen, tell, wrapping } from "./intro";
 import { ALONE, glance, link } from "./keys";
 import { setVolume, startSound } from "./sound";
+import "./ranks";
 import { sideways } from "./turn";
 
 /** How big the menu, the numbers and the buttons are. Touch screens and narrow windows have their own sizes in the page. */
@@ -32,6 +33,7 @@ loading.then((g) => { game = g; document.body.classList.add("ready"); diary?.wri
 
 play.onclick = async () => {
   diary?.write({ stage: "pressed play" });
+  agree();
   startSound();
   setVolume(loud());
   const fresh = !old && !seen();
@@ -51,7 +53,7 @@ $("#menu").addEventListener("click", early, true);
 $("#gear").addEventListener("click", early, true);
 function early(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLElement>("button");
-  if (game || !b || b === play || b.id === "howto") return;
+  if (game || !b || b === play || b.id === "howto" || b.id === "toranks" || b.id === "toterms") return;
   e.stopPropagation();
   wrapping().then((wrapped) => { open(); loading.then(() => b.click(), () => {}).then(wrapped); });
 }
