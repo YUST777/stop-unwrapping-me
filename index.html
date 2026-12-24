@@ -50,7 +50,7 @@
       #tools .locked img { filter: brightness(0.6) saturate(0.4); }
       #tools .locked::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--gold); transform: scaleX(var(--full)); transform-origin: 0 0; }
       #tools .can { background: #2f8a45; } #tools .need { box-shadow: 0 0 0 3px var(--gold); animation: need 0.7s ease-in-out infinite alternate; } @keyframes need { to { background: #8a6a1e; } }
-      #tools #edit { order: -1; width: 44px; } #edit svg { width: 24px; height: 24px; margin-top: 12px; }
+      #tools #edit { order: -1; } #edit svg { width: 46%; height: auto; margin-bottom: 8px; } #edit small { font-size: 13px; }
       #trophies { position: fixed; right: 18px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 16px 0 10px; font-size: 16px; color: var(--cream); background: #1d1230b8; transition: background 0.3s, color 0.3s; }
       #trophies svg { width: 20px; height: 20px; fill: var(--gold); } #trophies.new { background: var(--gold); color: var(--ink); } #trophies.new svg { fill: var(--ink); }
       body.chill #trophies { opacity: 0; pointer-events: none; }
@@ -235,7 +235,7 @@
             <li><b>T</b>for trophies</li>
             <li><b>Esc</b>for settings, <b style="width:auto">M</b>for sound</li>
           </ul>
-          <p id="how">Mouse to look, hold to rip, WASD to walk. 1 to 9 take a weapon, R changes the one on 9, 0 buys the next, and I lets you drag weapons to other slots. It saves by itself.</p>
+          <p id="how">Mouse to look, hold to rip, WASD to walk. Each weapon has a number: press it to buy the weapon, then to use it. R changes the one on 9, and I lets you drag weapons to other slots. It saves by itself.</p>
           <p id="credit">Narrator voice: <a href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a></p>
           <form method="dialog" class="row"><button type="button" id="watch">Watch the intro</button><button id="close">Close</button></form>
         </div>

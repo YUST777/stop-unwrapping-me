@@ -56,3 +56,19 @@ export function tell(loud: number) {
     next();
   });
 }
+
+/** Shows a present that wraps itself while the game is built. Everything moves without the main thread, which is busy. Returns what ends it. */
+export function wrapping() {
+  const el = document.createElement("div");
+  el.id = "wrapping";
+  el.setAttribute("role", "status");
+  el.innerHTML = `<div class="box"><img src="${PICTURES["gift-happy"]}" alt="">${many(6, (i) => `<i style="--i:${i}"></i>`)}</div><h2>Wrapping a million layers…</h2><div class="bar"><i></i></div>`;
+  document.body.append(el);
+  return () => {
+    // The first frames of the game are drawn under it, then it fades.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.classList.add("done");
+      setTimeout(() => el.remove(), 600);
+    }));
+  };
+}

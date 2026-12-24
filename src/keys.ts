@@ -1,4 +1,4 @@
-const link = new URLSearchParams(location.search);
+export const link = new URLSearchParams(location.search);
 /** Tests open the page with ?test, so they never touch a real save. */
 export const ALONE = `stop-unwrapping-me${import.meta.env.DEV && link.has("test") ? "-test" : ""}`;
 /** Every room has its own save, so your own present stays as it was. */

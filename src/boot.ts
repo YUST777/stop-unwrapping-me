@@ -3,8 +3,9 @@ import "@fontsource/fredoka/400.css";
 import "@fontsource/fredoka/600.css";
 import { fetchShapes } from "./baked";
 import shapes from "./baked/shapes.bin?url";
-import { seen, tell } from "./intro";
-import { ALONE, glance } from "./keys";
+import { open } from "./gate";
+import { seen, tell, wrapping } from "./intro";
+import { ALONE, glance, link } from "./keys";
 import { setVolume, startSound } from "./sound";
 import { sideways } from "./turn";
 
@@ -14,6 +15,8 @@ const play = $("#play"), card = $<HTMLDialogElement>("#card"), old = glance();
 if (old) (play.textContent = "Keep ripping", $("#progress").textContent = `${Math.ceil(old.left).toLocaleString("en")} layers to go`);
 
 const loading = Promise.all([import("./main"), fetchShapes(shapes)]).then(([game]) => game.prepare());
+// Whoever has played before gets the living garden behind the menu. A friend with a room link needs the game at once.
+if (old || seen() || link.has("room")) open();
 let game: Awaited<typeof loading> | undefined;
 loading.then((g) => { game = g; document.body.classList.add("ready"); }, (e) => { console.error(e); $("#progress").textContent = "The game could not load. Reload the page to try again."; });
 
@@ -24,8 +27,10 @@ play.onclick = async () => {
   $("#menu").inert = true;
   await sideways();
   if (fresh) await tell(loud());
-  if (!game) (play.textContent = "Wrapping it…", play.classList.add("busy"));
-  (await loading).begin(fresh);
+  open();
+  const wrapped = game ? undefined : wrapping();
+  try { (await loading).begin(fresh); } catch { $("#menu").inert = false; }
+  wrapped?.();
 };
 $("#howto").onclick = () => card.showModal();
 $("#watch").onclick = () => { card.close(); startSound(); tell(loud()); };
@@ -36,5 +41,7 @@ function early(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLElement>("button");
   if (game || !b || b === play || b.id === "howto") return;
   e.stopPropagation();
-  loading.then(() => b.click());
+  open();
+  const wrapped = wrapping();
+  loading.then(() => b.click(), () => {}).then(wrapped);
 }

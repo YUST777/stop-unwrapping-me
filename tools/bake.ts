@@ -45,6 +45,10 @@ if (wants("photos")) await chrome(async (page) => {
   for (const [name, w, h] of [["wide", 1600, 900], ["tall", 780, 1690]] as const) {
     await page.size(w, h);
     await page.open(`${site}/?test`);
+    // A new player gets the game only after the intro, and this browser is always new.
+    await page.until("document.querySelector('#play')?.onclick");
+    await page.ask("localStorage.setItem('stop-unwrapping-me-test-intro', '1'), localStorage.setItem('stop-unwrapping-me-intro', '1'), location.reload()");
+    await Bun.sleep(1000);
     await page.until("document.body.classList.contains('ready')");
     await page.ask(`document.head.insertAdjacentHTML("beforeend", "<style>body > :not(#view, #lens) { visibility: hidden !important; }</style>"), new Promise((r) => setTimeout(r, 900))`);
     await Bun.write(`${import.meta.dir}/../src/baked/${name}.webp`, await page.photo(72));

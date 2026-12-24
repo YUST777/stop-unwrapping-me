@@ -5,6 +5,7 @@ import { BearWorker, ElfWorker, SnowWorker, type Worker, hire } from "./helpers"
 import { MagicWorker } from "./magic";
 import { Panel } from "./panel";
 import { type Item, type Mine, STANDS, dollars, fresh, longer, perSecond, perTrophy, pick, richer, sooner, stock, stronger, bulk, take, toolPrice, trained } from "./shop";
+import { opened } from "./gate";
 import { ALONE, saveOf } from "./keys";
 import { ICONS, PICTURES } from "./pictures";
 import { weld } from "./weld";
@@ -37,6 +38,7 @@ const EYE = 1.7, YARD = 23.5;
 const FIRE = ["#ffd76b", "#ff9a3d", "#ff5a3d", "#7dffa0", "#6fc4ff", "#ff8be0"];
 
 const touch = matchMedia("(pointer: coarse)").matches;
+await opened;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 1.5));
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -463,7 +465,7 @@ const angry = () => phase === "play" && left <= ANGRY.from && calm <= 0;
 /** How many times a dollar counts right now. */
 const richness = () => (boosts.gold > 0 ? BOOST : 1) * (has("king") ? 2 : 1) * (boosts.clot > 0 ? 0.5 : 1) * (angry() ? ANGRY.pays : 1) * gifted(gifts, 0) * richer(own);
 /** `run` is how far this swipe has gone to one side. It starts again when you turn back. */
-let pull: { wall: Wall; x: number; y: number; run: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
+let pull: { wall: Wall; x: number; y: number; run: number; /** Paper torn in this swipe. */ got: number; dir: THREE.Vector2; ribbon?: Ribbon; point: THREE.Vector3 } | null = null;
 /** How the present looks at a tool, once the first shock is over. */
 const FEAR: Partial<Record<(typeof TOOLS)[number]["id"], Mood>> = { scissors: "grin", saw: "scared", cane: "grin", bauble: "beg", deer: "beg", snow: "grin", fire: "scared", rocket: "scared", penguin: "beg", train: "scared", wand: "beg", sleigh: "beg", moon: "scared", globe: "scared" };
 let held = 0, dread = 0, hurt: Mood = "ouch", hurtAt = 0;
@@ -541,7 +543,7 @@ function grab() {
   if (hop || (phase !== "play" && phase !== "last") || TOOLS[tool].wait) return false;
   const hit = look();
   if (!hit || !reaches(hit.object.userData.wall)) return false;
-  pull = { wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, run: 0, dir: new THREE.Vector2(), point: hit.point.clone() };
+  pull = { wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, run: 0, got: 0, dir: new THREE.Vector2(), point: hit.point.clone() };
   puff(1500, 0.05, 0.1);
   return true;
 }
@@ -637,19 +639,20 @@ const PEEL = 0.6;
 function peel(w: Wall, way = Math.sign(pull?.run ?? 1)) {
   counts.peels++;
   share([w.i, 0, 0.5, 1, 0.5, 3]);
-  // You get as much of the bonus as you have really torn, so a peel looks great but pays the same.
-  finishSide(w, using(), w.side.part, way);
+  // Each of the two sheets counts as much again as this swipe has torn. A full sheet would make the hands better than every later tool.
+  const got = pull?.got ?? 0;
+  finishSide(w, using(), w.side.part, way, false, got);
   // The roll goes on around the corner and takes the next face with it, in one piece.
   setTimeout(() => {
     const o = walls[(w.i + (way > 0 ? 1 : 3)) % 4];
     if (phase !== "play" || hop) return;
     share([o.i, 0, 0.5, 1, 0.5, 3]);
-    finishSide(o, using(), o.side.part, way, true);
+    finishSide(o, using(), o.side.part, way, true, got);
   }, ROLLS * 1000);
 }
-function finishSide(w: Wall, t = using(), part = 1, way = 0, second = false) {
+function finishSide(w: Wall, t = using(), part = 1, way = 0, second = false, got = 0) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
-  const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part, w.top.pays);
+  const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part + layersFor(got, t), w.top.pays);
   if (phase !== "play") return;
   gained(money, whole ? "SIDE DONE" : "ONE PIECE!");
   if (way && !second && counts.peels === 1) toast("ONE PIECE!", "The whole sheet, and around the corner");
@@ -714,6 +717,7 @@ function rip(dt: number) {
       speed = metres / dt;
       idle = lazy = 0;
       by = `by_${t.id}`;
+      p.got += fresh;
       earn(layersFor(fresh, t), w.top.pays);
       if (!ripped) (ripped = true, hint(), say("first", true), tell("first"));
       if (fresh) pain = Math.max(pain, 0.7);
@@ -729,7 +733,7 @@ function rip(dt: number) {
         }
         if (fresh) p.ribbon.length += metres * 1.6;
         if (Math.random() < 0.3) scrap(onWall(w, p.x, p.y), n.clone().multiplyScalar(rand(1, 3)).add(V(rand(-1, 1), rand(0, 2), 0)), rand(0.05, 0.14), c[0]);
-        if (p.ribbon.length > 14) { const { x, y, run } = p; letGo(); pull = { wall: w, x, y, run, dir: new THREE.Vector2(dx, dy).normalize(), point: V() }; }
+        if (p.ribbon.length > 14) { const { x, y, run, got } = p; letGo(); pull = { wall: w, x, y, run, got, dir: new THREE.Vector2(dx, dy).normalize(), point: V() }; }
       }
       if (w.top.fx === "ice") { if (Math.random() < 0.35) tone(rand(2200, 4200), rand(1500, 2400), 0.06, 0.05, "triangle", 0.5); }
       else if (w.top.fx === "glitter" || w.top.fx === "rainbow") { if (Math.random() < 0.5) sparks.add(onWall(w, p.x, p.y).addScaledVector(n, 0.1), n.clone().multiplyScalar(rand(0.5, 2)).add(V(rand(-1, 1), rand(-1, 1.5), 0)), c[1 + Math.floor(Math.random() * (c.length - 1))], rand(0.12, 0.35), 0.9); }
@@ -1030,7 +1034,7 @@ const buttons = TOOLS.map((t, i) => {
   const b = document.createElement("button");
   b.id = "edit";
   b.setAttribute("aria-label", "Change the slots");
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg><kbd>I</kbd>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg><small>Swap</small><kbd>I</kbd>`;
   b.onclick = () => edit(!editing);
   $("#tools").prepend(b);
 }
@@ -1049,6 +1053,8 @@ const shared = () => order.slice(FIXED).filter((i) => i < owned);
 /** A phone shows the tool in your hand and its neighbours. */
 const near3 = () => { const all = order.filter((i) => i < owned), a = Math.max(0, Math.min(all.indexOf(tool) - 1, all.length - 3)); return all.slice(a, a + 3); };
 const inBar = (i: number) => i < owned && (small() ? near3().includes(i) : place(i) < FIXED || i === late);
+/** The number of the next tool buys it. From the tenth on that is always 0, because 9 is shared. */
+const buyKey = () => Math.min(owned + 1, 10);
 /** Takes the shared tool, or the next one when it is already in your hand. */
 function swap() {
   const all = shared();
@@ -1071,6 +1077,11 @@ function edit(on: boolean) {
 let picked = -1;
 /** When you dropped a tool. The click that follows a drag is not a tap. */
 let dropped = -1e4;
+/** Your tools always fill the first places. A new game can start with an order that has tools you do not own yet. */
+function ownFirst() {
+  if (!order.slice(0, owned).some((i) => i >= owned)) return;
+  order.splice(0, order.length, ...order.filter((i) => i < owned), ...TOOLS.map((_, i) => i).filter((i) => i >= owned));
+}
 /** Key 9 never holds a tool that is not yours or that has another key. */
 const keepLate = () => { const all = shared(); if (all.includes(tool) && !editing) late = tool; else if (!all.includes(late)) late = all.at(-1) ?? -1; };
 function trade(a: number, b: number) {
@@ -2268,6 +2279,7 @@ function screen(dt: number) {
   const upgrade = cash >= levelPrice(tool, levels[tool]), next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / toolPrice(own, owned)) * 50) / 50 : 0;
+  ownFirst();
   keepLate();
   const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped} ${levels} ${late} ${small()} ${needed()} ${own.friend}`;
   if (key !== shownKey) {
@@ -2285,9 +2297,9 @@ function screen(dt: number) {
       b.className = editing ? (i === picked ? "picked" : "") : i === tool ? "on" : i === need ? "need" : i < owned ? "" : can ? "can" : "locked";
       // The tool that hurts the boss always has a place.
       b.hidden = editing ? i >= owned : !inBar(i) && i !== owned && i !== need;
-      // The next one to buy is always the last, on key 0.
+      // The next one to buy is always the last. Its own number buys it.
       b.style.order = String(i === owned ? 99 : i === late ? FIXED : place(i) + (place(i) < FIXED ? 0 : 1));
-      b.querySelector("kbd")!.textContent = i === owned ? "0" : editing && place(i) >= FIXED ? (i === late ? "9" : "R") : inBar(i) || editing ? (place(i) < FIXED ? String(place(i) + 1) : shared().length > 1 ? "9 · R" : "9") : i === need ? "F" : "";
+      b.querySelector("kbd")!.textContent = i === owned ? String(buyKey() % 10) : editing && place(i) >= FIXED ? (i === late ? "9" : "R") : inBar(i) || editing ? (place(i) < FIXED ? String(place(i) + 1) : shared().length > 1 ? "9 · R" : "9") : i === need ? "F" : "";
       b.querySelector("small")!.textContent = editing ? "" : i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : dollars(toolPrice(own, i));
       b.querySelector("i")!.textContent = i < owned && levels[i] ? `Lv ${levels[i]}` : "";
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
@@ -2703,7 +2715,7 @@ window.addEventListener("keydown", (e) => {
   if (live && (e.code === "Tab" || e.code === "KeyP")) return openShop();
   if (panel.open && e.code === "Escape") return closeShop();
   const n = Number(e.code.replace("Digit", ""));
-  if (live && e.code.startsWith("Digit")) { if (n === 9) swap(); else if (n && order[n - 1] < owned) choose(order[n - 1]); else if (!n && owned < TOOLS.length) choose(owned); }
+  if (live && e.code.startsWith("Digit")) { if ((n || 10) === buyKey()) { if (owned < TOOLS.length) choose(owned); } else if (n === 9) swap(); else if (n && order[n - 1] < owned) choose(order[n - 1]); }
   if (live && e.code === "KeyF") needed() >= 0 ? choose(needed()) : sit();
   if (live && e.code === "KeyE" && !e.repeat) { const c = coach(), it = c?.buy ?? best()?.id; if (it) buy(it); }
   if (live && e.code === "KeyI") return edit(!editing);
