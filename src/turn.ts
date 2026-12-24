@@ -7,13 +7,13 @@ const show = () => { if (started && !upright && tall.matches && !box.open) box.s
 /** Must run inside a tap: the browser allows full screen only then. */
 async function lock() {
   const s = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-  try {
-    if (!s?.lock) throw new Error("This browser cannot turn the screen");
+  if (!s?.lock) return void (now.hidden = true);
+  (async () => {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-    await s.lock("landscape");
-    // The lock answers a moment before the page has its new shape.
-    for (let i = 0; i < 20 && tall.matches; i++) await new Promise((r) => setTimeout(r, 50));
-  } catch { now.hidden = true; }
+    await s.lock!("landscape");
+  })().catch(() => (now.hidden = true));
+  // Some phones turn but never answer, so the game looks at its own shape and never waits for them.
+  for (let i = 0; i < 30 && tall.matches && !now.hidden; i++) await new Promise((r) => setTimeout(r, 50));
 }
 tall.addEventListener("change", () => (tall.matches ? show() : box.close()));
 now.onclick = lock;
@@ -27,5 +27,5 @@ export async function sideways() {
   await lock();
   if (!tall.matches) return;
   show();
-  await new Promise<void>((r) => (go = r));
+  if (box.open) await new Promise<void>((r) => (go = r));
 }
