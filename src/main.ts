@@ -2531,6 +2531,8 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
+  /** A friend without a room, to film playing together. */
+  ally: (id: number) => { const f = new Friend(id, spare4, world.shine); f.seen = true; scene.add(f.mesh); return f; }, allyShot: friendShot, allyCut: (tool: number, side: number, x: number, y: number) => { const w = walls[side]; impact(TOOLS[tool].id, x, y, 0.3, Math.random()).forEach((cut) => w.tear(...cut)); },
   aura, beatBoss, team, gift, scene, camera, lobby, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
