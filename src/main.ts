@@ -2057,7 +2057,7 @@ let spot = 0;
 function placeBubble(b: HTMLElement, x: number, y: number, face: number): [number, number] {
   if (clock < busyAt - 1 || clock > busyAt) {
     busyAt = clock + 0.25;
-    busyBoxes = [...document.querySelectorAll<HTMLElement>("#top, #mid > *, #tools, #tip, #shop, #panel:not([inert]), #trophies, #gear")].filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+    busyBoxes = [...document.querySelectorAll<HTMLElement>("#top, #mid > *, #tools, #tip, #shop, #panel:not([inert]), #trophies, #gear, #attack")].filter((e) => e.offsetWidth && getComputedStyle(e).opacity !== "0" && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
   }
   const w = b.offsetWidth, h = b.offsetHeight, places = [[x + face, y - h / 2], [x - face - w, y - h / 2], [x - w / 2, y + face], [x - w / 2, y - face - h], [innerWidth * 0.62, innerHeight * 0.3], [innerWidth * 0.38 - w, innerHeight * 0.42]];
   const fit = places.map(([px, py]): [number, number] => [clamp(px, 10, innerWidth - w - 10), clamp(py, 10, innerHeight - h - 10)]);
@@ -2091,6 +2091,7 @@ function screen(dt: number) {
     $("#shop").classList.toggle("can", many > 0);
     $("#shop").classList.toggle("first", many > 0 && !counts.shopped);
     $("#shop i").textContent = many ? String(many) : "";
+    $<HTMLImageElement>("#attack img").src = ICONS[TOOLS[tool].id];
     const first = firstSpot(), need = needed();
     buttons.forEach((b, i) => {
       const can = i === owned && saved >= 1;
@@ -2201,6 +2202,7 @@ function step(dt: number) {
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
+    if (thumb >= 0) aimThumb();
     if (down && !turning && !sitting && !petting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
@@ -2328,6 +2330,14 @@ const point = (e: PointerEvent) => pointer.set((e.clientX / innerWidth) * 2 - 1,
 let sensitivity = 1, lastMove = 0;
 /** The finger that rips, and a second one that looks around. Both remember where they were. */
 let finger = -1, looker = -1;
+/** The thumb on the attack button. Holding it aims for you, and dragging it turns the view. */
+let thumb = -1;
+function aimThumb() {
+  const seen = (at: THREE.Vector3) => { const p = at.project(camera); return p.z < 1 && Math.abs(p.x) < 0.95 && Math.abs(p.y) < 0.95 ? p : undefined; };
+  const foe = (boss && !boss.away && seen(bossMiddle())) || (imp.visible && !impAway && phase === "play" && seen(impMiddle()));
+  // It rubs over the paper in front of you, so a thumb that keeps still also rips.
+  if (foe) pointer.set(foe.x, foe.y); else pointer.set((Math.sin(clock * 4.3) * 0.5) / Math.max(1, camera.aspect), Math.sin(clock * 1.1) * 0.5);
+}
 const was = new Map<number, [number, number]>();
 const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
 /** Browsers sometimes report one huge jump out of nowhere. A real fast move speeds up first. */
@@ -2356,6 +2366,9 @@ canvas.addEventListener("pointerdown", (e) => {
   if (panel.open) return closeShop();
   if (!locked) point(e);
   if (!locked && !touch) lock();
+  press();
+});
+function press() {
   if (hitThief() || catchCookie() || openDrop(true)) return;
   down = true;
   if (!tool && seesKitten()) return void (petting = true, turning = false, joy = 0);
@@ -2363,7 +2376,18 @@ canvas.addEventListener("pointerdown", (e) => {
   turning = !locked && phase !== "wrap" && !sitting && !look();
   if (!turning && !sitting && !TOOLS[tool].wait) grab();
   if (phase === "play" && !sitting && !aimBoss()) { const hit = look(); if (!hit) counts.air++; else if (!reaches(hit.object.userData.wall)) counts.far++; }
-});
+}
+$("#attack").onpointerdown = (e) => {
+  if (!live || panel.open || thumb >= 0) return;
+  $("#attack").setPointerCapture(e.pointerId);
+  // A finger that was ripping goes on as the one that looks around.
+  if (finger >= 0) (looker = finger, letGo());
+  finger = thumb = e.pointerId;
+  was.set(thumb, [e.clientX, e.clientY]);
+  aimThumb();
+  press();
+  turning = false;
+};
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
   if (locked) return void mouseLook(e.movementX, e.movementY);
@@ -2371,6 +2395,8 @@ window.addEventListener("pointermove", (e) => {
   const [x, y] = was.get(e.pointerId) ?? [e.clientX, e.clientY];
   if (was.has(e.pointerId)) was.set(e.pointerId, [e.clientX, e.clientY]);
   if (e.pointerId === looker) return void turn(x - e.clientX, y - e.clientY, 0.006);
+  // The button is a small joystick: drag it left to aim left.
+  if (e.pointerId === thumb) return void turn(e.clientX - x, e.clientY - y, 0.006);
   if (touch && e.pointerId !== finger) return;
   point(e);
   if (down && turning) turn(x - e.clientX, y - e.clientY, touch ? 0.006 : 0.005);
@@ -2381,7 +2407,7 @@ for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEvent
   if (id === looker) return void (looker = -1);
   // Lifting the finger from the stick or a button does not stop the ripping.
   if (n !== "blur" && touch && id !== finger) return;
-  finger = -1;
+  finger = thumb = -1;
   down = turning = false;
   letGo();
   if (n === "blur") (keys.clear(), looker = -1, was.clear());
@@ -2443,7 +2469,7 @@ const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
-if (touch) $("#how").textContent = "Rub the paper to rip. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself.";
+if (touch) $("#how").textContent = "Rub the paper to rip, or hold the red button. Drag the sky or the snow to look around. Walk with the stick on the left. It saves by itself.";
 hint();
 if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = (e) => {
@@ -2468,7 +2494,7 @@ export function begin(told = false) {
   setTimeout(makeNext, 1500, 0);
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
-  hint(touch ? "Rub the paper to rip it" : "Hold the mouse on the paper and drag to rip");
+  hint(touch ? "Rub the paper, or hold the red button" : "Hold the mouse on the paper and drag to rip");
   if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }

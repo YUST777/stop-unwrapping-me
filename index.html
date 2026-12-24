@@ -123,6 +123,8 @@
       #play.busy { animation: need2 0.7s ease-in-out infinite alternate; } @keyframes need2 { to { filter: brightness(1.12); } }
       #stick { display: none; } @media (pointer: coarse) { body.live:not(.shopping, .finale) #stick { display: block; } }
       #stick { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 118px); width: 116px; height: 116px; border-radius: 50%; background: #1d123066; border: 3px solid #fff3df59; touch-action: none; } #stick i { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: #fff3dfd9; pointer-events: none; }
+      #attack { display: none; position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); width: 100px; height: 100px; border-radius: 50%; place-items: center; background: radial-gradient(circle at 50% 35%, #ef4a3ce6, #a81811e6); border: 4px solid var(--gold); box-shadow: 0 5px 0 #6d0f0bcc; touch-action: none; } #attack img { width: 66px; height: 60px; object-fit: contain; pointer-events: none; -webkit-user-drag: none; } #attack:active { translate: 0 4px; box-shadow: 0 1px 0 #6d0f0bcc; }
+      @media (pointer: coarse) { body.live:not(.shopping, .finale, .chill) #attack { display: grid; } }
       #tip button { pointer-events: auto; min-height: 46px; padding: 8px 16px; background: var(--cream); } #tip button.no { opacity: 0.55; } #tip:has(button) { padding: 0; background: none; gap: 8px; }
       h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       #logo { width: min(500px, 100%, 62vh); margin-bottom: 6px; overflow: visible; font: 600 100px Fredoka, sans-serif; text-anchor: middle; stroke-linejoin: round; flex: none; }
@@ -161,7 +163,7 @@
         #top { left: 10px; top: 10px; } #left { font-size: 38px; } #cash { font-size: 27px; } #pace { font-size: 18px; } 
         #gear { right: 12px; top: 12px; } #gear span { display: none; } #gear { padding: 0 10px; }
         #tools { gap: 4px; max-width: 98vw; } #tools button { width: 40px; height: 48px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 86px; height: 66px; } #tools .on small { font-size: 13px; } #tools .on img { width: 46px; height: 42px; } #tools :is(.locked, .can) { width: 60px; } #tools kbd { display: none; } #tip { font-size: 15px; bottom: 92px; } #coach { position: fixed; left: 50%; bottom: 264px; translate: -50% 0; margin: 0; min-width: 280px; } #coach b { font-size: 18px; } #coach.can kbd { display: none; }
-        #trophies { right: 12px; bottom: 136px; font-size: 14px; } #trophies kbd { display: none; }
+        #trophies { right: 12px; bottom: 136px; font-size: 14px; } @media (pointer: coarse) { #trophies { top: 66px; bottom: auto; } } #trophies kbd { display: none; }
       }
       /* A tall screen: the name on top, the present in the middle, the buttons under your thumb. */
       @media (max-aspect-ratio: 4/5) { #menu { width: 100%; grid-template-rows: auto 1fr; align-content: stretch; gap: 11px; padding: max(18px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom)); } #menu::before { background: linear-gradient(#150a2899, transparent 34%, transparent 62%, #150a28e8 86%); } #logo { width: min(66vw, 30dvh); margin: 0; } #play { grid-row: 3; } #progress { margin: 0; grid-row: 4; font-size: 17px; } #menu .together { grid-row: 5; } #menu .row { grid-row: 6; } #plea { font-size: 18px; } }
@@ -171,7 +173,7 @@
         #mid, body.shopping #mid { top: 8px; width: min(360px, 42vw); } #line { padding: 4px 11px 5px; } #line span { font-size: 14px; } #line b { font-size: 16px; } #boss { padding: 4px 10px 6px 8px; } #boss img { width: 38px; height: 38px; } #boss p { font-size: 16px; } #boss em { font-size: 13px; } #boss div div { margin-top: 3px; height: 8px; }
         #gear { top: 10px; right: max(12px, env(safe-area-inset-right)); height: 40px; padding: 0 9px; } #gear span { display: none; } #trophies { top: 58px; bottom: auto; right: max(12px, env(safe-area-inset-right)); height: 34px; font-size: 13px; } #trophies kbd { display: none; } #shop { top: 58%; }
         #tools { bottom: 8px; gap: 5px; } #tools button { width: 44px; height: 46px; } #tools img { width: 34px; height: 34px; } #tools .on { width: 88px; height: 60px; } #tools .on img { width: 44px; height: 38px; margin-bottom: 13px; } #tools .on small { font-size: 13px; bottom: 3px; } #tools :is(.locked, .can) { width: 62px; } #tools kbd { display: none; } #tip { bottom: 76px; font-size: 15px; }
-        #coach { margin-top: 7px; min-width: 0; gap: 8px; padding: 4px 12px 6px 6px; } #coach img { width: 32px; height: 32px; } #coach b { font-size: 16px; } #coach em { display: none; } #coach.can kbd { display: none; } #stick { bottom: 10px; width: 104px; height: 104px; }
+        #coach { margin-top: 7px; min-width: 0; gap: 8px; padding: 4px 12px 6px 6px; } #coach img { width: 32px; height: 32px; } #coach b { font-size: 16px; } #coach em { display: none; } #coach.can kbd { display: none; } #stick { bottom: 10px; width: 104px; height: 104px; } #attack { bottom: 14px; width: 92px; height: 92px; }
         #dock { --wide: min(740px, 88vw); padding: 6px 6px 6px 0; } #panel header h2 { font-size: 20px; } #panel header button { height: 32px; } #panel { gap: 5px; padding: 7px 10px; } #best { padding-block: 2px; } #best img { height: 38px; } #best b { font-size: 17px; } #best strong { padding: 5px 14px 6px; font-size: 17px; } #panel nav { margin: 0; } #panel nav button { padding: 5px 0; } #many button { padding: 3px 0; font-size: 14px; }
         #cards, #cards:is([data-tab="1"], [data-tab="2"]) { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 5px; } #cards[data-tab] em { display: none; } #cards[data-tab] b { font-size: 12px; padding-right: 14px; } #cards[data-tab] img { width: 28px; height: 26px; } #cards[data-tab] button { grid-template-columns: 30px 1fr; padding: 2px 5px 4px; } #cards strong { padding: 1px 7px 2px; font-size: 12px; } }
       /* No keyboard, no key names. */
@@ -259,6 +261,7 @@
     </div>
     <dialog id="story" aria-label="Intro"></dialog>
     <div id="stick"><i></i></div>
+    <button id="attack" aria-label="Attack"><img alt="" /></button>
     <div id="end" hidden>
       <div class="tag">
         <svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
