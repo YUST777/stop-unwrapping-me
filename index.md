@@ -73,6 +73,7 @@ You cannot skip this with bare hands: 18 minutes of nonstop ripping without buyi
 | `src/hand.ts`, `src/tools.ts`, `src/arsenal.ts`, `src/parts.ts` | The rigged hand, the 15 weapons, and the parts that upgrades bolt on |
 | `src/helpers.ts`, `src/magic.ts` | The 13 helpers |
 | `src/monsters.ts`, `src/creatures.ts` | The 6 bosses, Krampus and the kitten |
+| `src/rig.ts` | The bones of the bosses: spine, elbows, wrists and knees on springs, so a hit runs through the body |
 | `src/sfx.ts`, `src/sound.ts` | All sound effects and the music, made by code |
 | `src/narrator.ts`, `src/remarks.ts` | The narrator, who knows what you did and never repeats a remark |
 | `src/room.ts`, `src/verse.ts`, `server/src/` | Playing together on Verse8's game server |

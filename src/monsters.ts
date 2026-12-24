@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { type Parts, Rig } from "./rig";
 import { type At, GOLD, type Joint, QUARTER, at, blendTo, bone, both, bright, bulb, cable, candle, chain, crown, edge, egg, eggAt, fiveStar, flame, front, fuse, grin, leaf, many, mirror, outline, rock, sculpt, solid, sticker, taper } from "./clay";
 import { type P, melt } from "./hand";
 import { BOSSES } from "./rules";
@@ -7,7 +8,16 @@ import { cone, join, part, seeded, soft, turned, woolly } from "./world";
 // The six bosses, built after their ChatGPT sheets. All look toward +z, stand on the ground and are 5 to 6 metres tall.
 export type Mood = "walk" | "steal" | "hurt";
 /** `life` goes from 1 to 0, so you can see how badly he is hurt. `swing` goes from 1 to 0 after he threw or hit something. */
-export type Boss = { name: string; mesh: THREE.Group; tall: number; move: (clock: number, mood: Mood, life: number, swing?: number) => void };
+export type Boss = { name: string; mesh: THREE.Group; tall: number; /** His bones: hits run through them. */ rig: Rig; /** `down` goes from 0 to 1 when he falls over. */ move: (clock: number, mood: Mood, life: number, swing?: number, down?: number) => void };
+type Raw = Omit<Boss, "rig"> & { parts: Parts };
+/** Gives a finished figure its bones. They move after his own moves. */
+const rigged = ({ parts, ...b }: Raw): Boss => {
+  const rig = new Rig(b.mesh, parts, b.tall);
+  let last = 0;
+  // He turns first and falls afterwards, so he always falls on his back.
+  b.mesh.rotation.order = "YXZ";
+  return { ...b, rig, move: (clock, mood, life, swing = 0, down = 0) => { const dt = Math.min(0.05, Math.max(0, clock - last)); last = clock; b.move(clock, mood, life, swing); rig.pose(clock, dt, swing, down); } };
+};
 const name = (id: string) => BOSSES.find((b) => b.id === id)!.name;
 const LAMPS = ["#ff3b30", "#ffd23c", "#38a3ff", "#3ddc6a", "#ff8a1c"];
 const WOOD = "#8a5430", BARK = "#6e4022";
@@ -17,9 +27,9 @@ function act(parts: { body: THREE.Object3D; high: number; legs: THREE.Object3D[]
   const { body, legs, arms, head, wide, pace, high } = parts, w = clock * (mood === "walk" ? pace : pace * 0.45), s = Math.sin(w), hurt = mood === "hurt", walk = mood === "walk", hit = Math.sin(Math.min(1, swing) * Math.PI);
   legs.forEach((l, i) => (l.rotation.x = walk ? s * (i ? -0.65 : 0.65) : 0));
   body.position.y = high + (walk ? Math.abs(s) * 0.16 : Math.sin(w * 2) * 0.04);
-  body.rotation.set(hurt ? -0.24 : (walk ? 0.12 : 0.04) + hit * 0.3, walk ? s * 0.12 : 0, hurt ? Math.sin(clock * 40) * 0.09 : s * (walk ? 0.07 : 0.03));
+  body.rotation.set(hurt ? -0.05 : (walk ? 0.12 : 0.04) + hit * 0.3, walk ? s * 0.12 : 0, hurt ? Math.sin(clock * 40) * 0.03 : s * (walk ? 0.07 : 0.03));
   if (head) head.rotation.set(hurt ? -0.2 : Math.sin(w * 2) * 0.04, Math.sin(w * 0.5) * 0.1, hurt ? Math.sin(clock * 34) * 0.12 : 0);
-  arms.forEach((a, i) => { const e = i ? 1 : -1; a.rotation.set(hurt ? -1.1 : walk ? s * 0.55 * e : -0.18 + Math.sin(w + i) * 0.1 - (i ? hit * 2.3 : 0), 0, e * (wide + (hurt ? 0.7 : Math.sin(w * 2) * 0.05))); });
+  arms.forEach((a, i) => { const e = i ? 1 : -1; a.rotation.set(hurt ? -0.35 : walk ? s * 0.55 * e : -0.18 + Math.sin(w + i) * 0.1 - (i ? hit * 2.3 : 0), 0, e * (wide + (hurt ? 0.2 : Math.sin(w * 2) * 0.05))); });
 }
 
 /** Long grooves, like in old bark. */
@@ -48,7 +58,7 @@ const GREENS = ["#237a3b", "#2b8a45", "#1c6832", "#34994e"];
 /** One storey of branches. Three rows of tufts lie over each other, and the lowest one stands out most. */
 const storey = (y: number, r: number, n: number, long: number, wide: number) => [[0.3, 0.46, 0.4, 0.8], [0.13, 0.66, 0.55, 0.92], [0, 0.8, 0.72, 1]].flatMap(([up, near, lean, k], j) => many(Math.round(n * (0.72 + j * 0.14)), (i) => { const q = Math.sin(i * 12.9 + y * 7 + j * 3.1), a = ((i + j * 0.5) / Math.round(n * (0.72 + j * 0.14))) * 6.283 + q * 0.06; if (y > 2.2 && y < 4 && Math.cos(a) > (y < 3 ? 0.62 : 0.72)) return []; return [part(NEEDLES, GREENS[(i * 3 + j) % 4], [0, 0, 0], [wide, long * k * (1 + q * 0.13), wide], [-lean - q * 0.07, 0, q * 0.12], -0.55).translate(0, 0, r * near).rotateY(a).translate(0, y + up * long + q * 0.03, 0)]; }).flat());
 
-function madTree(): Boss {
+function madTree(): Raw {
   const g = new THREE.Group();
   // The face is carved into one block of wood and leaves: a thick brow, cheeks, lips, and holes with a fire behind them.
   const deep = (x: number, y: number) => 0.62 + 0.9 * Math.sqrt(Math.max(0.03, 1 - (x / 1.08) ** 2 - ((y - 3.02) / 1.2) ** 2)) + (3.02 - y) * 0.3;
@@ -81,7 +91,7 @@ function madTree(): Boss {
   const roots = sculpt((p) => Math.max(-0.02 - p[1], fuse(p, FOOT, 0.1) + bark(p)), [-0.95, -0.05, -0.75], [1.05, 1.5, 1.15], 0.055, barkColor), arms = both((s) => [at(s * 1.05, 2.75, 0.15, arm(s, 0.98))]), legs = both((s) => [at(s * 0.6, 1.25, 0, solid(0.85, (s < 0 ? mirror(roots) : roots).clone().translate(0, -1.25, 0)))]);
   const top = at(0, 1, 0, at(0, -1, 0, body, caps, glow, ...lamps, star, ...arms));
   g.add(top, ...legs);
-  return { name: name("tree"), mesh: g, tall: 6, move: (clock, mood, life, swing = 0) => {
+  return { name: name("tree"), parts: { body: top, trunk: top.children[0], arms, legs }, mesh: g, tall: 6, move: (clock, mood, life, swing = 0) => {
     act({ body: top, high: 1, legs, arms, wide: 0, pace: 9 }, clock, mood, swing);
     star.rotation.z = (1 - life) * 0.9 + Math.sin(clock * 9) * 0.05;
     lamps.forEach((l, i) => (l.visible = Math.sin(clock * 3 + i * 1.3) > -0.75));
@@ -93,7 +103,7 @@ function madTree(): Boss {
 const FOOT = [...chain([-0.05, 1.45, 0, 0.36], [0, 0.95, 0, 0.27], [0.02, 0.5, 0.02, 0.3]), ...([[-0.6, 0.55, 0.62], [-0.02, 0.85, 0.72], [0.52, 0.6, 0.66], [0.72, -0.08, 0.6], [0.1, -0.5, 0.5], [-0.5, -0.15, 0.5]] as const).flatMap(([x, z, k]) => chain([0.02, 0.5, 0.02, 0.24], [x * 0.55, 0.28, z * 0.55, 0.19], [x * 0.95, 0.12, z * 0.95, 0.13 * k + 0.05], [x * 1.25, 0.02, z * 1.25, 0.03]))];
 
 /** A big ball of cables with one eye. */
-function tangle(): Boss {
+function tangle(): Raw {
   const g = new THREE.Group(), roll = seeded(11), GREENS = ["#1d5a34", "#24683c", "#184a2b", "#2b7545"], R = 1.62;
   const wind = (n: number, r: number, thick: number) => many(n, (i) => {
     const tilt = (roll() - 0.5) * 1.5, turn = roll() * 6.28, wave = 0.1 + roll() * 0.12, k = 2 + Math.floor(roll() * 3), shift = (roll() - 0.5) * 1.1;
@@ -120,7 +130,7 @@ function tangle(): Boss {
   const legs = both((s) => [at(s * 0.72, 0.95, 0, solid(0.55, ...many(5, (i) => part(new THREE.TorusGeometry(0.33 + (i % 2) * 0.05, 0.12, 7, 18), GREENS[i % 4], [0, -i * 0.15, 0], 1, [QUARTER + (i % 2 ? 0.12 : -0.1), 0, 0])), egg("#1d2024", [0, -0.75, 0.08], [0.46, 0.22, 0.5]), ...[-0.24, 0, 0.24].map((x) => egg("#2b2e34", [x, -0.76, 0.42], [0.16, 0.18, 0.2]))))]);
   const top = at(0, 0, 0, body, teeth, ...lamps, ...arms);
   g.add(top, ...legs);
-  return { name: name("tangle"), mesh: g, tall: 4.6, move: (clock, mood, life, swing = 0) => {
+  return { name: name("tangle"), parts: { body: top, trunk: top, arms, legs }, mesh: g, tall: 4.6, move: (clock, mood, life, swing = 0) => {
     act({ body: top, high: 0, legs, arms, wide: 0.1, pace: 10 }, clock, mood, swing);
     // The lights go out one colour after the other.
     lamps.forEach((l, i) => (l.visible = i / 5 < life && (mood !== "hurt" || Math.sin(clock * 40 + i) > 0)));
@@ -128,7 +138,7 @@ function tangle(): Boss {
 }
 
 /** Fireplace stones with a fire inside. */
-function golem(): Boss {
+function golem(): Raw {
   const g = new THREE.Group(), COAL = ["#54434a", "#483a42", "#5f4d53", "#3f333b"], HOT = "#ff6a14", BRICK = ["#a5482c", "#8f3b25", "#b8573a"], roll = seeded(5);
   let n = 0;
   const r = (where: At, size: At, rot: At = [0, 0, 0]) => rock(COAL[n % 4], where, size, [rot[0] + (roll() - 0.5) * 0.16, rot[1] + (roll() - 0.5) * 0.2, rot[2] + (roll() - 0.5) * 0.16], n++);
@@ -150,7 +160,7 @@ function golem(): Boss {
   const legs = both((s) => [at(s * 0.52, 1.05, 0, solid(0.9, r([0, -0.12, 0], [0.62, 0.5, 0.65]), r([s * 0.05, -0.52, 0.06], [0.58, 0.36, 0.62]), r([s * 0.05, -0.86, 0.14], [0.78, 0.36, 0.95])), bright(...bone(HOT, [0, 0, 0, 0.25], [s * 0.05, -0.8, 0.08, 0.27])))]);
   const top = at(0, 0, 0, stone, inside, fire, hair, smoke, ...arms);
   g.add(top, ...legs);
-  return { name: name("golem"), mesh: g, tall: 5, move: (clock, mood, life, swing = 0) => {
+  return { name: name("golem"), parts: { body: top, trunk: top, arms, legs, loose: [fire, smoke] }, mesh: g, tall: 5, move: (clock, mood, life, swing = 0) => {
     act({ body: top, high: 0, legs, arms, wide: 0.06, pace: 7 }, clock, mood, swing);
     // Snow puts him out: his fire gets small and his stones go dark.
     const big = 0.3 + life * 0.7;
@@ -165,7 +175,7 @@ function golem(): Boss {
 }
 
 /** A wooden king with a jaw that can crack anything. */
-function nutcracker(): Boss {
+function nutcracker(): Raw {
   const g = new THREE.Group(), RED = "#cf2a22", SKIN = "#eab784", SNOW = "#f7efdf", BLACK = "#26222a";
   const coat = solid(0.6, part(new THREE.CylinderGeometry(0.82, 0.74, 1.35, 28), RED, [0, 2.1, 0], [1.12, 1, 0.82], [0, 0, 0], 0.3), part(new THREE.CylinderGeometry(0.76, 1.08, 0.72, 28), RED, [0, 1.12, 0], [1.1, 1, 0.86], [0, 0, 0], 0.35), part(new THREE.CylinderGeometry(1.09, 1.11, 0.1, 28), "#a51f19", [0, 0.79, 0], [1.1, 1, 0.86]), part(new THREE.CylinderGeometry(0.8, 0.82, 0.26, 28), BLACK, [0, 1.5, 0], [1.13, 1, 0.86]),
     part(soft(0.56, 0.42, 0.14, 0.05), GOLD, [0, 1.5, 0.7]), part(soft(0.34, 0.22, 0.16, 0.03), BLACK, [0, 1.5, 0.71]), ...both((s) => [part(soft(0.05, 0.6, 0.05, 0.02), GOLD, [s * 0.12, 1.08, 0.86], 1, [-0.3, 0, 0]), ...[2.55, 2.2, 1.85].map((y) => egg(GOLD, [s * 0.52, y, 0.6], [0.11, 0.11, 0.08]))]),
@@ -185,7 +195,7 @@ function nutcracker(): Boss {
   const legs = both((s) => [at(s * 0.46, 0.95, 0, solid(0.5, ...bone("#2f3340", [0, 0, 0, 0.3], [0, -0.35, 0, 0.27]), part(new THREE.CylinderGeometry(0.35, 0.35, 0.14, 20), GOLD, [0, -0.36, 0]), part(new THREE.CylinderGeometry(0.32, 0.34, 0.42, 20), BLACK, [0, -0.62, 0]), egg(BLACK, [0, -0.78, 0.18], [0.37, 0.2, 0.5]), part(soft(0.74, 0.1, 1.0, 0.04), "#17141a", [0, -0.9, 0.14])))]);
   const top = at(0, 0, 0, coat, head, jaw, ...arms);
   g.add(top, ...legs);
-  return { name: name("nut"), mesh: g, tall: 5.8, move: (clock, mood, life, swing = 0) => {
+  return { name: name("nut"), parts: { body: top, trunk: top, arms, legs }, mesh: g, tall: 5.8, move: (clock, mood, life, swing = 0) => {
     act({ body: top, high: 0, legs, arms, wide: 0.05, pace: 8 }, clock, mood, swing);
     // He snaps his teeth at you all the time.
     const open = mood === "hurt" ? 0.34 : Math.max(0, Math.sin(clock * 7)) ** 3 * 0.24;
@@ -200,7 +210,7 @@ const fur = (p: P) => { const a = Math.atan2(p[0], p[2]); return 0.02 * Math.sin
 const locks = (...all: [from: At, to: At, r: number][]) => all.flatMap(([a, b, r]) => chain([...a, r], [(a[0] + b[0]) / 2 + (b[0] - a[0]) * 0.08, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + 0.02, r * 0.72], [...b, 0.015]));
 
 /** Big, furry and rich. */
-function krampusKing(): Boss {
+function krampusKing(): Raw {
   const g = new THREE.Group(), BROWN = "#7a4a30", DARK = "#5c3522", LIGHT = "#96603e", CLAW = "#322a3a", CREAM = "#fff1df", RED = "#c3231f", HORN = "#b98a50";
   const chest = locks([[0, 2.95, 0.75], [0, 2.3, 0.98], 0.2], [[-0.25, 3.0, 0.68], [-0.3, 2.42, 0.92], 0.18], [[0.25, 3.0, 0.68], [0.3, 2.42, 0.92], 0.18], [[-0.5, 2.9, 0.55], [-0.62, 2.35, 0.8], 0.17], [[0.5, 2.9, 0.55], [0.62, 2.35, 0.8], 0.17], [[-0.14, 2.5, 0.8], [-0.16, 1.95, 0.88], 0.15], [[0.14, 2.5, 0.8], [0.16, 1.95, 0.88], 0.15], ...both((s) => [[[s * 0.8, 2.3, 0.2], [s * 1.12, 1.85, 0.2], 0.17], [[s * 0.75, 1.9, 0.3], [s * 0.98, 1.4, 0.42], 0.17], [[s * 0.35, 1.75, 0.6], [s * 0.4, 1.2, 0.74], 0.17]] as [At, At, number][]), [[0, 1.75, 0.62], [0, 1.1, 0.72], 0.18]);
   const torso = sculpt((p) => {
@@ -254,7 +264,7 @@ function krampusKing(): Boss {
   const legs = both((s) => [at(s * 0.62, 1.5, 0.02, solid(0.82, s < 0 ? mirror(oneLeg) : oneLeg), solid(0.4, hoof.clone().rotateY(s * 0.22).translate(s * 0.28, -1.5, 0.05)))]);
   const top = at(0, 0, 0, solid(0.82, torso), cape, trim, chainOn, bell, head, tongue, ...arms);
   g.add(top, ...legs);
-  return { name: name("king"), mesh: g, tall: 5.6, move: (clock, mood, _life, swing = 0) => {
+  return { name: name("king"), parts: { body: top, trunk: top, arms, legs, loose: [tongue] }, mesh: g, tall: 5.6, move: (clock, mood, _life, swing = 0) => {
     act({ body: top, high: 0, legs, arms, wide: 0.04, pace: 9 }, clock, mood, swing);
     tongue.rotation.set(Math.sin(clock * 5) * 0.1, 0, Math.sin(clock * 3.4) * 0.16);
     bell.rotation.z = Math.sin(clock * (mood === "walk" ? 9 : 4)) * 0.22;
@@ -263,7 +273,7 @@ function krampusKing(): Boss {
 }
 const EAR = chain([0.62, 4.3, 0.34, 0.2], [0.95, 4.44, 0.34, 0.16], [1.34, 4.66, 0.34, 0.02]);
 
-function frosty(): Boss {
+function frosty(): Raw {
   const g = new THREE.Group(), SNOW = "#eef2ff", ICE = "#8fd6ff", HAT = "#2a262e", H: At = [0, 4.12, 0], HR: At = [0.88, 0.84, 0.84], deep = front(H, HR);
   const lump = (y: number, r: number, k: number) => part(woolly(new THREE.SphereGeometry(r, 26, 18), 0.035, 3), SNOW, [0, y, 0], [1, k, 1], [0, y, 0], 0.4), mouth = grin(0.62, 4.02, 3.86, 3.58, 5, 0.15);
   const eye = (s: number) => ([[0.14, 4.22], [0.3, 4.1], [0.56, 4.16], [0.66, 4.46]] as [number, number][]).map(([x, y]): [number, number] => [x * s, y]);
@@ -278,7 +288,7 @@ function frosty(): Boss {
   const nose = solid(0.6, part(new THREE.ConeGeometry(0.17, 1.15, 14, 5), "#ef7a22", [0, 4.1, 1.32], 1, [QUARTER + 0.08, 0, 0], 0.2)), glow = bright(sticker(mouth, deep, 0.015, candle(0, 3.75, 0.7, "#123a66", "#0c2344")), ...both((s) => [sticker(eye(s), deep, 0.02, candle(s * 0.38, 4.24, 0.3, "#ff5a3a", "#9c0a12"))]), ...many(9, (i) => { const x = (i - 4) * 0.135; return part(cone, i % 2 ? "#dff4ff" : ICE, [x, 3.8 + x * x * 0.35 + (i % 2 ? -0.08 : 0.06), deep(x, 3.8) + 0.05], [0.055, 0.2, 0.05], [i % 2 ? 0 : Math.PI, 0, 0], 0); }));
   const arms = both((s) => [at(s * 0.95, 3.15, 0.1, arm(s, 1.08))]), top = at(0, 0, 0, body, nose, glow, ...arms);
   g.add(top);
-  return { name: name("frosty"), mesh: g, tall: 5.8, move: (clock, mood, life, swing = 0) => {
+  return { name: name("frosty"), parts: { body: top, trunk: top, arms, legs: [] }, mesh: g, tall: 5.8, move: (clock, mood, life, swing = 0) => {
     act({ body: top, high: 0, legs: [], arms, wide: 0.2, pace: 7 }, clock, mood, swing);
     // He has no legs, so he hops. Fire melts him: he gets short and wide.
     const up = Math.abs(Math.sin(clock * (mood === "walk" ? 7 : 3)));
@@ -287,6 +297,7 @@ function frosty(): Boss {
   } };
 }
 
-export const monsters = { king: krampusKing, tree: madTree, tangle, golem, frosty, nut: nutcracker };
+const raw = { king: krampusKing, tree: madTree, tangle, golem, frosty, nut: nutcracker };
+export const monsters = Object.fromEntries(Object.entries(raw).map(([id, make]) => [id, () => rigged(make())])) as Record<keyof typeof raw, () => Boss>;
 /** The bosses in the order of BOSSES. */
 export const bosses = (): Boss[] => BOSSES.map((b) => monsters[b.id as keyof typeof monsters]());

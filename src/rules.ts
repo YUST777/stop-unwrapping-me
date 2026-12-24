@@ -7,7 +7,7 @@ export const sizeAt = (left: number) => SMALL + (BIG - SMALL) * Math.sqrt(left /
 /** Paper is counted on a grid of CELLS x CELLS squares per side. */
 export const CELLS = 24;
 /** The rest of a side falls off by itself once this much is torn. */
-export const DONE = 0.72;
+export const DONE = 0.58;
 
 /** Hand tools tear along your mouse. Tools with a wait throw something that tears round holes.
  *  Power is how many layers of new paper a tool takes in a second, at any size of the present, so a dearer tool is always the better one. */
@@ -16,21 +16,21 @@ export const TOOLS: Tool[] = [
   { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
   { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 440, power: 36, width: 1.8, speed: 14, range: 9 },
   { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 2000, power: 95, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 12e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 190e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 950e3, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 20e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 77e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 400e6, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
-  { id: "train", name: "Toy train", about: "Drives through three sides", price: 3.1e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 28e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 400e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
-  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 3.2e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
-  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 28e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 14e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 220e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 1.1e6, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5.8e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 23e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 90e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 460e6, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 3.6e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 32e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 460e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 3.7e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
+  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 32e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1.6], [30000, 14], [100000, 57], [200000, 550], [300000, 2800], [400000, 27000], [500000, 81000], [600000, 260000], [700000, 3000000], [800000, 8500000], [900000, 39000000], [1000000, 48000000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 2.1], [30000, 18], [100000, 74], [200000, 720], [300000, 3600], [400000, 35000], [500000, 110000], [600000, 340000], [700000, 3.9e+06], [800000, 1.1e+07], [900000, 5.1e+07], [1000000, 6.2e+07]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];

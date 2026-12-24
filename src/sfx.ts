@@ -82,6 +82,23 @@ export const nope: Play = (v = 1) => row([196, 165], 90, (f) => tone(f, f * 0.96
 /** Heavy feet, each boss with his own ground sound. */
 export const STOMP: Record<BossId, Play> = { king: (v = 1) => thud(58, v), tree: (v = 1) => { thud(66, 0.7 * v); puff(3000, 0.15, 0.15 * v, 1500); }, tangle: (v = 1) => { puff(1300, 0.12, 0.25 * v, 500); glass(0.35 * v, 2); }, golem: (v = 1) => { thud(40, 1.3 * v); puff(260, 0.25, 0.4 * v, 120); }, frosty: (v = 1) => { thud(52, 0.9 * v); puff(1500, 0.12, 0.3 * v, 500); }, nut: (v = 1) => { tone(300, 160, 0.06, 0.24 * v, "square", 0.2); thud(80, 0.5 * v); } };
 export const HURT: Record<BossId, Play> = { king: (v = 1) => tone(rand(230, 300), 150, 0.16, 0.13 * v, "sawtooth", 0.3), tree: (v = 1) => creak(190, 130, 0.14, 1.2 * v), tangle: (v = 1) => { tone(180, 90, 0.07, 0.18 * v, "square"); glass(0.6 * v, 2); }, golem: (v = 1) => puff(4200, 0.3, 0.35 * v, 2000, 0.3), frosty: (v = 1) => { puff(3000, 0.25, 0.3 * v, 1200, 0.3); tone(700, 420, 0.12, 0.07 * v, "triangle", 0.4); }, nut: (v = 1) => tone(rand(500, 700), 240, 0.06, 0.24 * v, "square", 0.3) };
+/** What his body sounds like when something hits it: a deep punch, and then fur, wood, cable, stone, snow or iron. */
+export const SMACK: Record<BossId, Play> = {
+  king: (v = 1) => { thud(62, 1.5 * v); puff(1100, 0.09, 0.8 * v, 240); tone(210, 70, 0.1, 0.3 * v, "triangle"); },
+  tree: (v = 1) => { thud(84, 1.2 * v); tone(rand(520, 640), 170, 0.05, 0.3 * v, "square"); puff(2600, 0.07, 0.8 * v, 700); later(55, () => puff(4200, 0.16, 0.3 * v, 1800)); },
+  tangle: (v = 1) => { thud(78, 1.1 * v); tone(120, 70, 0.11, 0.26 * v, "sawtooth"); later(20, () => puff(rand(4500, 6500), 0.05, 0.7 * v, 2500)); glass(0.8 * v, 3); },
+  golem: (v = 1) => { thud(46, 1.7 * v); puff(520, 0.11, 1 * v, 150); later(60, () => puff(1700, 0.06, 0.5 * v, 500)); crackle(0.9 * v, 5); },
+  frosty: (v = 1) => { thud(60, 1.3 * v); puff(2100, 0.13, 0.9 * v, 480); later(40, () => puff(3300, 0.09, 0.5 * v, 1300)); },
+  nut: (v = 1) => { thud(70, 1.2 * v); tone(rand(610, 660), 590, 0.3, 0.2 * v, "triangle", 0.5); tone(1730, 1690, 0.16, 0.1 * v, "square", 0.4); puff(2900, 0.04, 0.6 * v, 1200); },
+};
+/** Your hands and blades on a boss. */
+export const CHOP: Partial<Record<Tool["id"], Play>> = {
+  hands: (v = 1) => { puff(1500, 0.05, 0.8 * v, 500); tone(180, 80, 0.08, 0.35 * v, "triangle"); },
+  scissors: (v = 1) => { tone(3600, 2500, 0.05, 0.18 * v, "triangle", 0.2); puff(5200, 0.035, 0.6 * v, 2600); later(70, () => { tone(4100, 3100, 0.04, 0.14 * v, "triangle", 0.2); puff(4300, 0.03, 0.5 * v); }); },
+  saw: (v = 1) => { tone(rand(118, 150), 84, 0.14, 0.24 * v, "sawtooth"); puff(rand(2400, 3400), 0.13, 0.55 * v, 1500); },
+};
+/** He falls over. */
+export const FALL: Play = (v = 1) => { thud(34, 2 * v); puff(210, 0.5, 1 * v, 70, 0.5); later(170, () => thud(44, 0.9 * v)); };
 /** Far away sounds of the night. They make the garden bigger. */
 export const NIGHT: Play[] = [
   () => { WORK.owl(0.45); later(1500, () => WORK.owl(0.3)); }, () => row([523, 440, 349], 900, (f) => bell(f / 2, 0.035)), () => creak(90, 70, 0.7, 0.35), () => glass(0.35, 4), () => puff(300, 2.4, 0.12, 700, 0.8), () => row([0, 1, 2, 3, 4, 5], 190, () => tone(4300, 4150, 0.12, 0.014, "sine", 0.9)), () => { tone(520, 700, 0.12, 0.02, "sawtooth", 0.9); later(180, () => tone(690, 480, 0.4, 0.02, "sawtooth", 0.9)); }, () => { puff(420, 0.3, 0.12, 160, 0.6); later(180, () => puff(900, 0.25, 0.08, 300, 0.6)); },

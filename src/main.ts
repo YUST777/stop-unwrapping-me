@@ -24,7 +24,7 @@ import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrat
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
 import { Friend, spares } from "./friends";
 import { type Boss, monsters } from "./monsters";
-import { DRAW, fade, HIT, HURT, NIGHT, POWER, ROAR, STOMP, WORK, click, coins, nope, ouch, step as footstep, swish, till } from "./sfx";
+import { CHOP, DRAW, FALL, fade, HIT, HURT, NIGHT, POWER, ROAR, SMACK, STOMP, WORK, click, coins, nope, ouch, step as footstep, swish, till } from "./sfx";
 import { krampus, kitten, moveKitten, moveKrampus } from "./creatures";
 import { type By, GOALS, GROUPS, THIEF, freshCounts, headline, reached, steal } from "./goals";
 import { FIRE_SPOT, Glow, SANTA_SPOT, SEAT, SEAT_YAW, STAR_SPOT, Sparks, buildWorld, softDisc } from "./world";
@@ -287,7 +287,10 @@ const bare = models[0].children[0], hands = models.map((m) => { const found: THR
 /** How far the bare hand is closed on the paper, and how far it is on the kitten. */
 let pinch = 0, scratch = 0;
 /** The fingers are never still: they breathe, tap now and then, squeeze when a tool works, and let go of what you throw. */
+/** Your tool is in the paper or in a boss. */
+const cutting = () => !!pull || biting > 0;
 function moveFingers(dt: number, snip: number) {
+  const pull = cutting();
   pinch += ((pull ? 1 : 0) - pinch) * Math.min(1, dt * 14);
   scratch += ((kneel > 0.5 ? 1 : 0) - scratch) * Math.min(1, dt * 8);
   const id = TOOLS[tool].id, bareHand = tool === 0, calm = 1 - Math.max(pinch, scratch);
@@ -329,6 +332,7 @@ function fly(m: THREE.InstancedMesh, rate: number, spot: (i: number, k: number, 
 }
 /** Every tool lives: the chain runs, the nose glows, the fuse burns and the bell swings. */
 function liveTool(dt: number) {
+  const pull = cutting();
   const id = TOOLS[tool].id;
   if (id === "saw") {
     // It idles slowly and speeds up in the paper.
@@ -533,6 +537,8 @@ function talk(dt: number) {
 // ---------------------------------------------------------------- ripping
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(), middle = new THREE.Vector2();
 const aim = () => ray.setFromCamera(locked ? middle : pointer, camera);
+/** Whether you point at something this many metres big. A fingertip is wide, so on a phone 44 pixels next to it still count. */
+const onIt = (at: THREE.Vector3, metres: number) => ray.ray.distanceToPoint(at) < Math.max(metres, touch ? (at.distanceTo(camera.position) * Math.tan((camera.fov * Math.PI) / 360) * 88) / innerHeight : 0);
 const look = () => { aim(); return ray.intersectObjects(walls.map((w) => w.mesh), false)[0]; };
 const normalOf = (w: Wall) => V(Math.sin((w.i * Math.PI) / 2), 0, Math.cos((w.i * Math.PI) / 2));
 const onWall = (w: Wall, x: number, y: number) => w.mesh.localToWorld(V(x - 0.5, y - 0.5, 0));
@@ -774,8 +780,14 @@ function fire() {
   const kind = t.id as Kind, hand = grip.localToWorld(kind === "rocket" ? V(-0.13, 0.25, -0.9) : kind === "cane" ? V(-0.05, 0.3, -0.3) : V(-0.1, 0.2, -0.75));
   const shot = launch(kind, levels[tool], me, yaw, hand);
   if (foe) {
-    const out = () => (shot.home().sub(bossMiddle()).setY(0).normalize());
-    shots.push({ ...shot, end: bossMiddle, out, land: () => (burst(kind, bossMiddle(), out(), ["#ffffff", "#ffd05a"], 0.4), boss && hurtBoss(bossHit(boss.k, using(TOOLS.findIndex((k) => k.id === kind)), using(owned - 1)))) });
+    const out = () => (shot.home().sub(bossMiddle()).setY(0).normalize()), end = skinSpot();
+    shots.push({ ...shot, end, out, land: () => {
+      if (!boss) return;
+      const pain = bossHit(boss.k, using(TOOLS.findIndex((k) => k.id === kind)), using(owned - 1));
+      burst(kind, end(), out(), pain ? BITS[bossId()] : ["#ffffff", "#ffd05a"], 0.5);
+      if (pain) strike(end(), out(), Math.min(1.7, 0.9 + FLIGHT[kind].shake * 0.6));
+      hurtBoss(pain, end());
+    } });
     friends?.link.shots.push([tool, 4, 0, 0]);
   } else {
     const w: Wall = hit!.object.userData.wall, { x, y } = hit!.uv!;
@@ -814,8 +826,8 @@ function friendShot(f: Friend, [i, side, x, y]: [number, number, number, number]
   const kind = TOOLS[i]?.id as Kind;
   if (!FLIGHT[kind] || !f.mesh.visible || shots.length > 40 || (phase !== "play" && phase !== "last") || (side === 4 && !boss)) return;
   const w = walls[side], who = f.mesh.position.clone().setY(EYE), shot = launch(kind, f.to.lv, who, f.to.yaw, f.muzzle());
-  const end = side === 4 ? bossMiddle : () => onWall(w, x, y), out = side === 4 ? () => who.clone().sub(bossMiddle()).setY(0).normalize() : () => normalOf(w);
-  shots.push({ ...shot, end, out, land: () => burst(kind, end(), out(), side === 4 ? ["#ffffff", "#ffd05a"] : w.top.colors, 0.35, 0.4) });
+  const end = side === 4 ? skinSpot(who) : () => onWall(w, x, y), out = side === 4 ? () => who.clone().sub(bossMiddle()).setY(0).normalize() : () => normalOf(w);
+  shots.push({ ...shot, end, out, land: () => (burst(kind, end(), out(), side === 4 ? ["#ffffff", "#ffd05a"] : w.top.colors, 0.35, 0.4), side === 4 && boss && !boss.away && bossHit(boss.k, TOOLS[i], TOOLS[i]) && strike(end(), out(), 0.5, 0.35)) });
   f.kick = 1;
   shotSound(kind, 0.35);
 }
@@ -1064,7 +1076,7 @@ function edit(on: boolean) {
   down = false;
   document.exitPointerLock?.();
 }
-/** The tool that you tapped first, when you tap two instead of dragging. */
+/** The tool that you poked first, when you tap two instead of dragging. */
 let picked = -1;
 /** When you dropped a tool. The click that follows a drag is not a tap. */
 let dropped = -1e4;
@@ -1424,7 +1436,7 @@ const gone = () => { cookieAge = -1; cookieIn = rand(70, 120) / gifted(gifts, 2)
 function catchCookie() {
   if (cookieAge < 0 || phase !== "play") return false;
   aim();
-  if (ray.ray.distanceToPoint(cookie.position) > 0.85) return false;
+  if (!onIt(cookie.position, 0.85)) return false;
   eat();
   return true;
 }
@@ -1552,7 +1564,7 @@ const impMiddle = () => imp.position.clone().setY(0.85);
 function hitThief() {
   if (!imp.visible || impAway || phase !== "play") return false;
   aim();
-  if (ray.ray.distanceToPoint(impMiddle()) > 1.05) return false;
+  if (!onIt(impMiddle(), 1.05)) return false;
   impHits++;
   impHurt = 0.45;
   kick = 1;
@@ -1602,7 +1614,7 @@ const pussHead = () => puss.localToWorld(V(-0.12, 2.02, 0.42));
 function seesKitten() {
   if (!cat || !puss.visible || sitting || boss || phase !== "play" || me.distanceTo(puss.position) > 5) return false;
   aim();
-  return ray.ray.distanceToPoint(puss.position.clone().setY(0.35)) < 0.6;
+  return onIt(puss.position.clone().setY(0.35), 0.6);
 }
 const heartPicture = () => {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
@@ -1858,7 +1870,7 @@ function goals(dt: number) {
 const crew: Boss[] = [], bossAt = (k: number) => { if (!crew[k]) { const b = (crew[k] = monsters[BOSSES[k].id as keyof typeof monsters]()); b.mesh.visible = false; scene.add(b.mesh); } return crew[k]; };
 /** Making a boss takes a moment, so only the next one is made, long before it comes. */
 const makeNext = (k: number) => { if (!crew[k]) { const b = bossAt(k); lighten(b.mesh); renderer.compileAsync(b.mesh, camera, scene).catch(() => {}); } };
-let boss: { k: number; is: Boss; max: number; walk: THREE.Vector3; beaten: boolean; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean; swing: number; close: number; purse: number } | null = null, bossIn: number = BOSS.every, coming = -1;
+let boss: { k: number; is: Boss; max: number; walk: THREE.Vector3; beaten: boolean; life: number; t: number; hurt: number; coalIn: number; home: THREE.Vector3; away: number; hit: boolean; swing: number; close: number; purse: number; /** Seconds until the next bite of a blade, how long he stands frozen after a hit, and his own clock. */ bite: number; still: number; beat: number; cried: number; fell: boolean } | null = null, bossIn: number = BOSS.every, coming = -1;
 const met = BOSSES.map(() => 0);
 /** The tool you should take for this boss, when you hold another one. */
 const needed = () => { const weak = boss && !boss.away ? BOSSES[boss.k].weak : undefined, i = weak ? TOOLS.findIndex((t) => t.id === weak) : -1; return i !== tool && i < owned ? i : -1; };
@@ -1867,6 +1879,34 @@ const awake = () => [...(friends?.all.values() ?? [])].filter((f) => performance
 /** One player leads the fight for the whole room: the first one who is awake. */
 const leads = () => !friends?.link.ready || awake().every((f) => f.id > friends!.link.id);
 const bossMiddle = () => (boss ? boss.is.mesh.position.clone().setY(boss.is.tall * 0.5) : present.position.clone().setY(2));
+const bossId = () => BOSSES[boss!.k].id as "king";
+/** What flies off him when you hit him. */
+const BITS = { king: ["#7a4a30", "#5c3522", "#c3231f"], tree: ["#237a3b", "#34994e", "#94582f"], tangle: ["#24683c", "#ffd23c", "#38a3ff"], golem: ["#5f4d53", "#3f333b", "#ff7a2a"], frosty: ["#eef2ff", "#ffffff", "#8fd6ff"], nut: ["#cf2a22", "#ffd05a", "#f7efdf"] };
+/** The place on his skin where you aim. It walks along with him. His middle is inside him, and nobody would see a hit there. */
+function skinSpot(who = me) {
+  if (!boss) return bossMiddle;
+  if (who === me) aim();
+  const tall = boss.is.tall, ways = [0.3, 0.5, 0.72].map((k) => { const m = bossMiddle().setY(tall * k); return { m, at: ray.ray.closestPointToPoint(m, V()) }; }).sort((a, b) => a.at.distanceTo(a.m) - b.at.distanceTo(b.m))[0];
+  const high = who === me ? clamp(ways.at.y, tall * 0.2, tall * 0.85) : tall * rand(0.35, 0.7), aside = who === me ? clamp(ways.at.clone().sub(ways.m).dot(V(Math.cos(yaw), 0, -Math.sin(yaw))), -0.7, 0.7) : rand(-0.5, 0.5), from = who.clone();
+  return () => { const at = bossMiddle(), to = from.clone().sub(at).setY(0).normalize(); return at.setY(high).addScaledVector(to, 1.45).addScaledVector(V(to.z, 0, -to.x), aside); };
+}
+let hitAt = -9;
+/** Everything you see and hear when something really hurts him. `out` points from him to you. */
+function strike(at: THREE.Vector3, out: THREE.Vector3, force: number, loud = 1) {
+  if (!boss) return;
+  const { mesh, rig } = boss.is, a = mesh.rotation.y, x = -out.x, z = -out.z, bits = BITS[bossId()];
+  rig.jolt(x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a), force);
+  SMACK[bossId()](loud * Math.min(1, 0.45 + force * 0.5));
+  for (let i = 0; i < 5 + force * 12; i++) scrap(at, out.clone().multiplyScalar(rand(1, 6)).add(V(rand(-4, 4), rand(1, 7), rand(-4, 4))), rand(0.08, 0.3), bits[i % bits.length]);
+  for (let i = 0; i < 3 + force * 7; i++) sparks.add(at, out.clone().multiplyScalar(rand(1, 5)).add(V(rand(-5, 5), rand(-1, 6), rand(-5, 5))), i % 2 ? "#fff3c0" : "#ffb03a", rand(0.15, 0.4), rand(0.2, 0.5));
+  if (force > 0.5) (sparks.add(at, V(), "#fff0c8", 2 + force * 1.6, 0.14), mesh.position.addScaledVector(out, -0.12 * force));
+  if (loud < 1) return;
+  // He stands still for a blink, so your eye can see the hit.
+  boss.still = Math.max(boss.still, force > 0.5 ? 0.05 + force * 0.03 : 0);
+  shake = Math.max(shake, force * 0.5);
+  hitAt = clock;
+  if (clock > boss.cried) (boss.cried = clock + 0.45, HURT[bossId()](1.8));
+}
 /** True when you point at the boss. He is much taller than wide, so three balls stand for his body. */
 function aimBoss() {
   if (!boss || boss.away) return false;
@@ -1881,7 +1921,9 @@ function callBoss(k = coming, spot?: THREE.Vector3, full = bossLife(1 + awake().
   if (Math.hypot(home.x, home.z) > 19) home.multiplyScalar(19 / Math.hypot(home.x, home.z));
   if (spot) home.copy(spot);
   met[k]++;
-  boss = { k, is: bossAt(k), beaten: false, max: full, life: full, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), walk: home.clone(), away: 0, hit: false, swing: 0, close: 0, purse: 0 };
+  boss = { k, is: bossAt(k), beaten: false, max: full, life: full, t: BOSS.stay, hurt: 0, coalIn: 3, home: clear(home, 2.6), walk: home.clone(), away: 0, hit: false, swing: 0, close: 0, purse: 0, bite: 0, still: 0, beat: clock, cried: 0, fell: false };
+  boss.is.mesh.rotation.set(0, 0, 0);
+  boss.is.mesh.scale.setScalar(1);
   boss.is.mesh.position.copy(boss.home).setY(26);
   boss.is.mesh.visible = true;
   if (cookie.visible) gone();
@@ -1890,11 +1932,13 @@ function callBoss(k = coming, spot?: THREE.Vector3, full = bossLife(1 + awake().
   setTimeout(ROAR[BOSSES[k].id as "king"], 900);
   [147, 139, 131, 98].forEach((f, i) => setTimeout(() => tone(f, f * 0.96, 0.42, 0.2, "sawtooth", 0.5), i * 230));
 }
-function hurtBoss(seconds: number) {
+function hurtBoss(seconds: number, at = bossMiddle()) {
   if (!boss || boss.away) return;
-  if (!seconds) return clank();
-  if (!boss.hurt) HURT[BOSSES[boss.k].id as "king"]();
+  if (!seconds) return clank(at);
   boss.hurt = Math.min(0.35, boss.hurt + seconds + 0.1);
+  // At two thirds and at one third of his life he goes down on his knees.
+  const part = (l: number) => Math.ceil((l / boss!.max) * 3 - 1e-6);
+  if (boss.life > seconds && part(boss.life - seconds) < part(boss.life)) (boss.is.rig.stagger(), ROAR[bossId()](0.8), boom(0.5), (shake = Math.max(shake, 0.9)), (boss.coalIn = Math.max(boss.coalIn, 1.6)));
   if (!leads()) {
     // Only the leader decides when he is beaten.
     friends!.link.hit += seconds;
@@ -1906,12 +1950,11 @@ function hurtBoss(seconds: number) {
 }
 /** The wrong tool: it bounces off with a sound of metal. */
 let clanked = 0;
-function clank() {
+function clank(at: THREE.Vector3) {
   if (clock < clanked) return;
   clanked = clock + 0.3;
-  tone(1400, 1100, 0.07, 0.12, "square", 0.1);
-  tone(2300, 2100, 0.05, 0.08, "triangle", 0.1);
-  const at = bossMiddle();
+  tone(1400, 1100, 0.07, 0.2, "square", 0.1);
+  tone(2300, 2100, 0.16, 0.14, "triangle", 0.3);
   for (let i = 0; i < 8; i++) sparks.add(at, V(rand(-4, 4), rand(0, 5), rand(-4, 4)), "#dfe8ff", rand(0.1, 0.25), 0.4);
 }
 function beatBoss() {
@@ -1996,8 +2039,9 @@ function fleeBoss() {
   boss.away = 0.01;
   toast(`${boss.is.name} got away`, `He took ${dollars(taken)}`);
 }
-let shownBoss = "";
+let shownBoss = "", /** Above 0 while your blade is in him. */ biting = 0;
 function fight(dt: number) {
+  biting = Math.max(0, biting - dt);
   const bar = $("#boss");
   if (phase !== "play") { if (boss) (boss.is.mesh.visible = false, boss = null); if (!bar.hidden) bar.hidden = true; coal.visible = mark.visible = false; coalAge = -1; return; }
   stepCoal(dt);
@@ -2021,11 +2065,22 @@ function fight(dt: number) {
   if (!boss) return;
   const { mesh, move } = boss.is, p = mesh.position;
   if (boss.away) {
-    // Beaten or bored: he jumps out of the garden.
     boss.away += dt;
-    p.y += dt * (4 + boss.away * 26);
-    mesh.rotation.y += dt * 12;
-    move(clock, "hurt", boss.life / boss.max);
+    if (boss.beaten) {
+      // He falls on his back, lies there for a moment, and turns into sparks.
+      const t = Math.min(1, boss.away / 0.62), down = t * t, gone = clamp((boss.away - 1.25) / 0.35, 0, 1);
+      if (t === 1 && !boss.fell) (boss.fell = true, FALL(), shake = 1.4, Array.from({ length: 46 }, (_, i) => sparks.add(p, V(Math.sin(i) * rand(3, 8), rand(1, 4), Math.cos(i) * rand(3, 8)), "#c9c3e6", rand(0.5, 1), 0.9)));
+      mesh.rotation.x = -1.42 * down + (t === 1 ? Math.max(0, Math.sin((boss.away - 0.62) * 14)) * 0.09 * Math.exp((0.62 - boss.away) * 7) : 0);
+      p.y = down * 0.75;
+      mesh.scale.setScalar(Math.max(0.001, 1 - gone));
+      if (gone && Math.random() < dt * 60) sparks.add(p.clone().add(V(rand(-2, 2), rand(0, 1.5), rand(-2, 2))), V(0, rand(2, 6), 0), "#ffd05a", rand(0.3, 0.8), 0.9);
+      move((boss.beat += dt), "steal", 0.05, 0, down);
+    } else {
+      // Bored: he jumps out of the garden.
+      p.y += dt * (4 + boss.away * 26);
+      mesh.rotation.y += dt * 12;
+      move((boss.beat += dt), "hurt", boss.life / boss.max);
+    }
     if (boss.away > 1.6) (mesh.visible = false, boss = null, bossIn = BOSS.every, coming = -1);
     return;
   }
@@ -2037,21 +2092,38 @@ function fight(dt: number) {
   }
   boss.t -= dt;
   boss.hurt = Math.max(0, boss.hurt - dt);
+  boss.still = Math.max(0, boss.still - dt);
+  const held = boss.still > 0 || boss.is.rig.reeling;
   // He walks from side to side, so you have to follow him with your aim. If only a blade hurts him, he comes to the nearest player.
   const weak = TOOLS.find((t) => t.id === BOSSES[boss!.k].weak), near = weak && !weak.wait ? [me, ...awake().map((f) => f.mesh.position)].sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0] : undefined;
   const side = V(me.z - boss.home.z, 0, boss.home.x - me.x).normalize(), want = !leads() ? boss.walk.clone() : near ? clear(near.clone().setY(0).add(p.clone().sub(near).setY(0).normalize().multiplyScalar(4.9)), 2.4) : clear(boss.home.clone().addScaledVector(side, Math.sin(clock * 0.9) * 2.4), 2.4), gap = want.sub(p).setY(0), walking = gap.length() > 0.25;
-  if (walking) p.addScaledVector(gap.clone().normalize(), Math.min(gap.length(), dt * (leads() ? 2.2 : 3 + gap.length())));
+  if (walking && !held) p.addScaledVector(gap.clone().normalize(), Math.min(gap.length(), dt * (leads() ? 2.2 : 3 + gap.length())));
   mesh.rotation.y = Math.atan2(me.x - p.x, me.z - p.z);
   boss.swing = Math.max(0, boss.swing - dt * 1.7);
-  move(clock, boss.hurt ? "hurt" : walking ? "walk" : "steal", boss.life / boss.max, boss.swing);
+  if (!boss.still) boss.beat += dt;
+  move(boss.beat, boss.hurt ? "hurt" : walking && !held ? "walk" : "steal", boss.life / boss.max, boss.swing);
   // Stay next to him and he hits you with his hand. First he swings, so you can step back.
   const reach = Math.hypot(me.x - p.x, me.z - p.z);
-  if (walking && Math.floor(clock * 2.4) !== Math.floor((clock - dt) * 2.4)) STOMP[BOSSES[boss.k].id as "king"](clamp(1.2 - reach / 18, 0.05, 1));
+  if (walking && !held && Math.floor(clock * 2.4) !== Math.floor((clock - dt) * 2.4)) STOMP[BOSSES[boss.k].id as "king"](clamp(1.2 - reach / 18, 0.05, 1));
   if (boss.close > 0 && (boss.close -= dt) <= 0) { if (reach < 4.4) robbed(BOSS.slap, me.clone().sub(p).setY(0)); boss.close = -2.6; }
   else if (boss.close < 0) boss.close = Math.min(0, boss.close + dt);
   else if (!boss.close && reach < 3.5 && !sitting) (boss.close = 0.42, boss.swing = 1, swish());
   // Hands, scissors and the chainsaw work too when you stand close.
-  if (down && !TOOLS[tool].wait && aimBoss() && Math.hypot(me.x - p.x, me.z - p.z) < 6) (hurtBoss(bossHit(boss.k, using(tool), using(owned - 1), dt)), kick = 0.4, Math.random() < 0.3 && sparks.add(bossMiddle(), V(rand(-4, 4), rand(1, 5), rand(-4, 4)), "#ffd05a", 0.4, 0.7));
+  if (down && !sitting && !TOOLS[tool].wait && aimBoss() && Math.hypot(me.x - p.x, me.z - p.z) < 6) {
+    const seconds = bossHit(boss.k, using(tool), using(owned - 1), dt), id = TOOLS[tool].id, spot = skinSpot()();
+    biting = seconds ? 0.18 : 0;
+    if (!seconds) hurtBoss(0, spot);
+    else {
+      // The blade bites again and again, and you feel every bite.
+      if ((boss.bite -= dt) <= 0) {
+        boss.bite = id === "saw" ? 0.11 : id === "scissors" ? 0.24 : 0.28;
+        kick = id === "saw" ? 0.35 : 1;
+        CHOP[id]?.();
+        strike(spot, me.clone().sub(p).setY(0).normalize(), id === "saw" ? 0.3 : 0.6);
+      }
+      hurtBoss(seconds, spot);
+    }
+  }
   if (boss.away) return;
   if (!sitting && (boss.coalIn -= dt) < 0) {
     boss.coalIn = angry() ? 2.6 : 3.4;
@@ -2089,7 +2161,7 @@ const rideAt = (t: number) => { const a = rideYaw + 2.1 - (t / RIDE) * 4.2; retu
 function openDrop(click = false) {
   if (dropAge < 0 || phase !== "play") return false;
   const p = parcel.position;
-  if (click) { aim(); if (ray.ray.distanceToPoint(p.clone().setY(p.y + 0.5)) > 1 || me.distanceTo(p) > 16) return false; }
+  if (click) { aim(); if (!onIt(p.clone().setY(p.y + 0.5), 1) || me.distanceTo(p) > (touch ? 60 : 16)) return false; }
   else if (Math.hypot(me.x - p.x, me.z - p.z) > 1.8 || p.y > 1.2) return false;
   cookieGlow(p.clone().setY(p.y + 0.6), "#ffd05a", 46);
   for (let i = 0; i < 24; i++) scrap(p.clone().setY(p.y + 0.6), V(rand(-4, 4), rand(2, 8), rand(-4, 4)), rand(0.12, 0.3), i % 2 ? "#2f8a57" : "#f4b52f");
@@ -2301,6 +2373,8 @@ function screen(dt: number) {
   const dot = $("#dot"), wall = pull?.wall ?? ((locked || (touch && !hold.rub)) && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
   dot.classList.toggle("far", far);
   dot.style.display = (locked || pull || (touch && !hold.rub && live && (phase === "play" || phase === "last"))) && !panel.open && !sitting ? "" : "none";
+  dot.classList.toggle("hit", clock - hitAt < 0.1);
+  $("#boss").classList.toggle("hit", clock - hitAt < 0.1);
   dot.style.setProperty("--p", `${Math.min(100, circle(wall) * 100)}%`);
   dot.style.left = locked ? "50%" : `${(pointer.x * 0.5 + 0.5) * wide}px`;
   dot.style.top = locked ? "50%" : `${(0.5 - pointer.y * 0.5) * high}px`;
@@ -2397,7 +2471,7 @@ function step(dt: number) {
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (thumb >= 0) aimThumb(); else if (touch && !hold.rub && !sitting && finger < 0) pointer.set(0, 0);
+    if (thumb >= 0) aimThumb(); else if (poked) poke(); else if (touch && !hold.rub && !sitting && finger < 0) pointer.set(0, 0);
     if (down && !turning && !sitting && !petting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
@@ -2432,7 +2506,8 @@ function step(dt: number) {
     if ((saveIn -= dt) < 0) (saveIn = 5, save());
     recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: panel.open, helped, stolen, x: me.x, z: me.z, yaw, pitch }, facts());
     shake = Math.max(0, shake - dt * 1.9);
-    camera.rotation.set(pitch + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
+    // Every throw kicks your view up a little.
+    camera.rotation.set(pitch + (TOOLS[tool].wait ? kick * kick * 0.022 : 0) + Math.sin(clock * 71) * shake * 0.02, yaw, Math.sin(clock * 57) * shake * 0.02);
     // The first second flies from the menu to your eyes.
     if (enter < 1) {
       enter = Math.min(1, enter + dt / 1.1);
@@ -2479,7 +2554,7 @@ function step(dt: number) {
 
   // Your hand and the tool.
   models.forEach((g, i) => (g.visible = live && !sitting && i === tool && !["open", "star", "lit", "wrap", "done"].includes(phase)));
-  const reach = pull ? 0.12 : 0;
+  const reach = pull ? 0.12 : biting ? 0.2 : 0;
   kick = Math.max(0, kick - dt * 5);
   grip.position.lerp(V((camera.aspect < 0.8 ? 0.19 : 0.37) - reach, -0.34 + reach + Math.sin(clock * 8.8) * (keys.size && !pull ? 0.012 : Math.sin(clock * 1.5) * 0.002), -0.74 - reach + kick * 0.16), Math.min(1, dt * 14));
   grip.rotation.set(kick * 0.25, 0, 0);
@@ -2496,7 +2571,7 @@ function step(dt: number) {
     const tug = pull ? Math.sin(clock * 13) * Math.min(1, speed / 5) : Math.sin(clock * 1.4) * 0.15;
     bare.rotation.set(0.2 + tug * 0.12, 0.3, 0.34);
   }
-  const snip = tool === 1 && speed ? Math.abs(Math.sin(clock * 16)) * 0.42 : 0.16;
+  const snip = tool === 1 && (speed || biting) ? Math.abs(Math.sin(clock * 16)) * 0.42 : 0.16;
   blades.forEach((b, i) => (b.rotation.y = (i ? -1 : 1) * snip));
   if (models[tool].visible) moveFingers(dt, snip);
   if (tool === 1 && speed && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) puff(3200, 0.035, 0.1);
@@ -2572,6 +2647,15 @@ function steer(dt: number) {
   pitch += up * k;
   if (Math.abs(off) + Math.abs(up) < 0.06) homing = false;
 }
+/** Where and when a finger came down, to know a tap from a drag. */
+const began = new Map<number, [x: number, y: number, at: number]>();
+/** A short tap does one hit right there: a small rip, or one throw. */
+let poked: { x: number; y: number; at: number } | undefined;
+function poke() {
+  const k = (clock - poked!.at) / 0.35;
+  pointer.set(poked!.x + ((Math.min(1, k) - 0.5) * 0.4) / Math.max(1, camera.aspect), poked!.y);
+  if (k >= 1) (poked = undefined, down = turning = false, letGo());
+}
 const was = new Map<number, [number, number]>();
 const turn = (dx: number, dy: number, k: number) => (yaw -= dx * k * sensitivity, pitch = clamp(pitch - dy * k * sensitivity, -1.2, 1.35));
 /** A finger turns the view the way it moves: right looks right, up looks up. */
@@ -2643,10 +2727,15 @@ const onGun = (e: PointerEvent) => { const r = gun.getBoundingClientRect(); retu
 /** One half of the screen walks. On the other half the button attacks, and everything around it turns the view. */
 function touched(e: PointerEvent) {
   const id = e.pointerId, attack = e.clientX > innerWidth / 2 !== hold.lefty;
-  if (finger < 0) {
+  if (hold.rub || !onGun(e)) {
+    // Things that fly past are caught with a tap everywhere, also while another finger holds the button.
+    const { x, y } = pointer;
     point(e);
-    // Things that fly past are caught with a tap, in both halves.
-    if (hitThief() || catchCookie() || openDrop(true)) return;
+    if (hitThief() || catchCookie() || openDrop(true)) return void pointer.set(x, y);
+    if (finger >= 0) pointer.set(x, y);
+    else began.set(id, [e.clientX, e.clientY, performance.now()]);
+  }
+  if (finger < 0) {
     if ((attack && hold.rub) || (!tool && seesKitten())) return void ((finger = id), was.set(id, [e.clientX, e.clientY]), press());
   }
   if (!hold.rub && thumb < 0 && finger < 0 && onGun(e)) {
@@ -2654,6 +2743,7 @@ function touched(e: PointerEvent) {
     was.set(id, [e.clientX, e.clientY]);
     gun.classList.add("held");
     pointer.set(0, 0);
+    poked = undefined;
     aimed = false;
     aimThumb();
     press();
@@ -2676,6 +2766,9 @@ window.addEventListener("pointermove", (e) => {
 for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEventListener(n, (e) => {
   const id = (e as PointerEvent).pointerId;
   was.delete(id);
+  const [x0, y0, at] = began.get(id) ?? [0, 0, 0], tap = n === "pointerup" && at && finger < 0 && (id === looker || id === walker) && performance.now() - at < 300 && Math.hypot((e as PointerEvent).clientX - x0, (e as PointerEvent).clientY - y0) < 14;
+  began.delete(id);
+  if (tap) (point(e as PointerEvent), (poked = { x: pointer.x, y: pointer.y, at: clock }), press(), (turning = false));
   if (id === looker) return void (looker = -1);
   if (id === walker || n === "blur") (walker = -1, lift());
   if (id === thumb || n === "blur") gun.classList.remove("held");
@@ -2684,7 +2777,7 @@ for (const n of ["pointerup", "pointercancel", "blur"] as const) window.addEvent
   finger = thumb = -1;
   down = turning = false;
   letGo();
-  if (n === "blur") (keys.clear(), looker = -1, was.clear());
+  if (n === "blur") (keys.clear(), looker = -1, was.clear(), began.clear(), poked = undefined);
 });
 let roams = false;
 /** On a phone the tips are buttons. They do what the key does. */
@@ -2833,7 +2926,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, buy, plan, panel, openShop, shop: () => items, rate: () => ({ income, garden: perSecond(own), hard: tough(TOTAL - left), power: using().power }),
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  wrap: (i: number) => walls.forEach((w) => { w.depth = i + gift.papers.length * 3 - w.i * 3; w.fresh(size()); }), finish: (i = 0) => finishSide(walls[i]), remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, eat, toast,
+  wrap: (i: number) => walls.forEach((w) => { w.depth = i + gift.papers.length * 3 - w.i * 3; w.fresh(size()); }), finish: (i = 0) => finishSide(walls[i]), remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ cookie: cookieAge < 0 ? undefined : cookie.position.toArray(), thief: impMiddle().toArray(), hits: impHits, ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, strikeBoss: (k: number) => { const out = me.clone().sub(bossMiddle()).setY(0).normalize(); strike(bossMiddle().addScaledVector(out, 1.45), out, k); }, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
