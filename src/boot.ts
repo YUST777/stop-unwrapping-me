@@ -3,6 +3,7 @@ import "@fontsource/fredoka/400.css";
 import "@fontsource/fredoka/600.css";
 import { fetchShapes } from "./baked";
 import shapes from "./baked/shapes.bin?url";
+import { diary, watch } from "./diary";
 import { open } from "./gate";
 import { seen, tell, wrapping } from "./intro";
 import { ALONE, glance, link } from "./keys";
@@ -22,13 +23,15 @@ const loud = () => { try { return Number(localStorage.getItem(`${ALONE}-volume`)
 const play = $("#play"), card = $<HTMLDialogElement>("#card"), old = glance();
 if (old) (play.textContent = "Keep ripping", $("#progress").textContent = `${Math.ceil(old.left).toLocaleString("en")} layers to go`);
 
+watch();
 const loading = Promise.all([import("./main"), fetchShapes(shapes)]).then(([game]) => game.prepare());
 // Whoever has played before gets the living garden behind the menu. A friend with a room link needs the game at once.
 if (old || seen() || link.has("room")) open();
 let game: Awaited<typeof loading> | undefined;
-loading.then((g) => { game = g; document.body.classList.add("ready"); }, (e) => { console.error(e); $("#progress").textContent = "The game could not load. Reload the page to try again."; });
+loading.then((g) => { game = g; document.body.classList.add("ready"); diary?.write({ stage: "loaded" }); }, (e) => { console.error(e); diary?.write({ error: `load: ${String(e).slice(0, 180)}` }); $("#progress").textContent = "The game could not load. Reload the page to try again."; });
 
 play.onclick = async () => {
+  diary?.write({ stage: "pressed play" });
   startSound();
   setVolume(loud());
   const fresh = !old && !seen();
@@ -38,7 +41,7 @@ play.onclick = async () => {
   // The paper has to move first. Then the heavy work may start.
   const wrapped = game ? undefined : await wrapping();
   open();
-  try { (await loading).begin(fresh); } catch { $("#menu").inert = false; }
+  try { (await loading).begin(fresh); diary?.write({ stage: "playing" }); } catch { $("#menu").inert = false; }
   wrapped?.();
 };
 $("#howto").onclick = () => card.showModal();

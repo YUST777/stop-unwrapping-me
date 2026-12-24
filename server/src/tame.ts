@@ -12,3 +12,8 @@ export function tame(m: any) {
     shots: list(m.shots, 8).map((x) => [num(x[0], 0, 63) | 0, num(x[1], 0, 4) | 0, num(x[2], 0, 1), num(x[3], 0, 1)]), ...(boss && { boss }),
   };
 }
+/** A row of play stats, or null when it is not one. */
+export function visit(r: any) {
+  const id = (v: any) => typeof v === "string" && /^[a-z0-9]{12}$/.test(v), text = (v: any, most: number) => typeof v === "string" && v.length <= most;
+  return r && id(r.who) && id(r.s) && Number.isInteger(r.n) && r.n >= 0 && r.n < 10_000 && text(r.text, 40_000) && text(r.sum, 12_000) ? (r as { who: string; s: string; n: number; text: string; sum: string }) : null;
+}

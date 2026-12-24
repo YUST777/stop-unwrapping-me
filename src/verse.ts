@@ -5,11 +5,13 @@ import { GameServer } from "@agent8/gameserver/dist/src/server/GameServer.js";
 const id = import.meta.env.VITE_AGENT8_VERSE!;
 /** The preview has its own server, so tests never touch the real rooms. */
 const verse = import.meta.env.DEV ? `${id}-preview` : id;
+/** The server ended the connection for good, for example because of a second window. The diary must not fight about it. */
+let ended = false;
 let game: GameServer | undefined, dropped = (_code?: number) => {};
 async function server() {
   game ??= new GameServer({ verse });
   if (!game.connected) {
-    const gone = (code?: number) => dropped(code), config = { verse, onDisconnect: gone, onRsDisconnect: gone, onError: () => gone(), onRsError: () => gone() };
+    const gone = (code?: number) => { if (code && code >= 4400 && code < 4500) ended = true; dropped(code); }, config = { verse, onDisconnect: gone, onRsDisconnect: gone, onError: () => gone(), onRsError: () => gone() };
     if (!(await game.connect(config))) throw new Error("no connection");
   }
   return game;
@@ -17,6 +19,8 @@ async function server() {
 const soon = <T>(work: Promise<T>) => Promise.race([work, new Promise<never>((_, no) => setTimeout(() => no(new Error("too slow")), 12_000))]);
 export const openRoom = (kit: string): Promise<string> => soon(server().then((s) => s.remoteFunction("openRoom", [kit])));
 export const kitOf = (code: string): Promise<string | null> => soon(server().then((s) => s.remoteFunction("kitOf", [code])));
+/** Anonymous play stats. */
+export const diary = async (row: object) => { if (ended) throw new Error("ended"); return soon(server().then((s) => s.remoteFunction("diary", [row]))); };
 
 /** Joins a room and returns how to talk to it. `closed` is called once: 4001 full, 4004 gone, 4400 do not try again. */
 export async function join(code: string, news: (m: object) => void, closed: (code?: number) => void) {

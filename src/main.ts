@@ -19,6 +19,7 @@ import { blackHole, fallingMoon, fallingStar, fireball, flyingBauble, flyingPeng
 import { bolt, coatClock, coatOf, wear } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
 import { Chill } from "./chill";
+import { diary } from "./diary";
 import { Recorder } from "./record";
 import { hushNarrator, narrate, narratorPace, setNarratorVolume } from "./narrator";
 import { type At, type Cut, type Fight, Link, NAMES, SERVER, findRoom, makeRoom, room, visit } from "./room";
@@ -1502,11 +1503,11 @@ function pour(dt: number) {
 }
 /** Copies share the shape and the paint, so forty cookies cost little. */
 const goldenCookieCopy = () => { const c = golden.clone(); c.visible = true; return c; };
-/** Development only: writes real play to playlogs/ on this computer, to check the balance. */
-const recorder = import.meta.env.DEV ? new Recorder(SAVE) : null;
+/** Development writes real play to playlogs/ on this computer. On Verse8 the anonymous diary gets it, to check the balance. */
+const recorder = diary?.on ? new Recorder(SAVE, (line) => diary!.write(line), 5) : import.meta.env.DEV ? new Recorder(SAVE) : null;
 let helped = 0;
 /** Everything that is worth a line in the log when it changes. */
-const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: panel.open, tools: owned, levels: levels.join(), train: train.join(), stands: stands.join(), ups: ups.size, team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open, sleigh: ride >= 0, drops: counts.drops });
+const facts = () => ({ phase, tool: TOOLS[tool].id, wheel: panel.open, tools: owned, levels: levels.join(), train: train.join(), stands: stands.join(), ups: ups.size, team: team.map((l) => l.length).join(), kitten: cat, chair, sitting, boost: (Object.keys(boosts) as Boost[]).filter((k) => boosts[k] > 0).join(), cookie: cookie.visible, boss: boss ? boss.is.name : "", angry: angry(), santa: santaLevel, krampus: imp.visible, goals: won.size, cookies: counts.cookies, red: counts.red, storms: counts.storms, rain: counts.rain, frenzies: counts.frenzies, perfect: counts.perfect, burnt: counts.burnt, beaten: counts.beaten, videos: counts.videos, bosses: counts.bosses, coal: counts.coal, cocoa: counts.cocoa, pets: petting, board: board.open, sleigh: ride >= 0, drops: counts.drops, together: !!room.code });
 let shownBoost = "", shownAura = "", idleSeat = 0;
 function cookies(dt: number) {
   const names: Record<Boost, string> = { gold: `x${BOOST} money`, rush: `x${BOOST} helpers`, storm: "Cookie storm", frenzy: "Rip frenzy", clot: "Half money", power: "x2 ripping" };
@@ -1719,9 +1720,7 @@ function openSettings() {
 }
 settings.onclose = () => { if (!howto.open && !together.open) back(); };
 $("#gear").onclick = openSettings;
-$("#help").onclick = () => { howto.showModal(); settings.close(); };
 $("#trophies").onclick = openBoard;
-$("#wins").onclick = () => { settings.close(); openBoard(); };
 
 // ---------------------------------------------------------------- playing together
 let friends: { link: Link; all: Map<number, Friend> } | undefined, knownLeft = left;
@@ -2373,9 +2372,9 @@ function screen(dt: number) {
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
     });
   }
-  const dot = $("#dot"), wall = pull?.wall ?? ((locked || (touch && !hold.rub)) && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
+  const dot = $("#dot"), wall = pull?.wall ?? ((locked || touch) && !sitting && !panel.open && (phase === "play" || phase === "last") ? (look()?.object.userData.wall as Wall | undefined) : undefined), far = !!wall && !reaches(wall);
   dot.classList.toggle("far", far);
-  dot.style.display = (locked || pull || (touch && !hold.rub && live && (phase === "play" || phase === "last"))) && !panel.open && !sitting ? "" : "none";
+  dot.style.display = (locked || pull || (touch && live && (phase === "play" || phase === "last"))) && !panel.open && !sitting ? "" : "none";
   dot.classList.toggle("hit", clock - hitAt < 0.1);
   $("#boss").classList.toggle("hit", clock - hitAt < 0.1);
   dot.style.setProperty("--p", `${Math.min(100, circle(wall) * 100)}%`);
@@ -2474,7 +2473,7 @@ function step(dt: number) {
     camera.position.copy(me);
     camera.rotation.set(pitch, yaw, 0);
     camera.updateMatrixWorld();
-    if (thumb >= 0) aimThumb(); else if (poked) poke(); else if (touch && !hold.rub && !sitting && finger < 0) pointer.set(0, 0);
+    if (thumb >= 0) aimThumb(); else if (poked) poke(); else if (touch && !sitting && finger < 0) pointer.set(0, 0);
     if (down && !turning && !sitting && !petting) { if (TOOLS[tool].wait) fire(); else if (!pull && clock > ripAgain && !aimBoss()) grab(); }
     rip(dt);
     const before = left;
@@ -2633,7 +2632,7 @@ let thumb = -1, walker = -1, homing = false;
 /** When you last turned the view yourself, and whether you did it since you pressed the button. */
 let turnedAt = -9, aimed = false;
 /** On a phone you play with a stick and a button, or you touch the paper itself. The attack can be under either hand. */
-const hold = { rub: false, lefty: false };
+let lefty = false;
 /** How far the stick is pushed, from -1 to 1. */
 const stick = { x: 0, y: 0 };
 function aimThumb() {
@@ -2732,8 +2731,8 @@ function lift() {
 const onGun = (e: PointerEvent) => { const r = gun.getBoundingClientRect(); return r.width > 0 && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width * 0.62; };
 /** One half of the screen walks. On the other half the button attacks, and everything around it turns the view. */
 function touched(e: PointerEvent) {
-  const id = e.pointerId, attack = e.clientX > innerWidth / 2 !== hold.lefty;
-  if (hold.rub || !onGun(e)) {
+  const id = e.pointerId, attack = e.clientX > innerWidth / 2 !== lefty;
+  if (!onGun(e)) {
     // Things that fly past are caught with a tap everywhere, also while another finger holds the button.
     const { x, y } = pointer;
     point(e);
@@ -2741,10 +2740,8 @@ function touched(e: PointerEvent) {
     if (finger >= 0) pointer.set(x, y);
     else began.set(id, [e.clientX, e.clientY, performance.now()]);
   }
-  if (finger < 0) {
-    if ((attack && hold.rub) || (!tool && seesKitten())) return void ((finger = id), was.set(id, [e.clientX, e.clientY]), press());
-  }
-  if (!hold.rub && thumb < 0 && finger < 0 && onGun(e)) {
+  if (finger < 0 && !tool && seesKitten()) return void ((finger = id), was.set(id, [e.clientX, e.clientY]), press());
+  if (thumb < 0 && finger < 0 && onGun(e)) {
     finger = thumb = id;
     was.set(id, [e.clientX, e.clientY]);
     gun.classList.add("held");
@@ -2756,8 +2753,8 @@ function touched(e: PointerEvent) {
     // Also when the press caught a cookie, the button goes on ripping.
     down = true;
     turning = false;
-  } else if (attack !== hold.rub) { if (looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY])); }
-  else if (!attack && walker < 0) (walker = id, plant(e));
+  } else if (attack) { if (looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY])); }
+  else if (walker < 0) (walker = id, plant(e));
 }
 window.addEventListener("pointermove", (e) => {
   if (!live) return;
@@ -2823,7 +2820,7 @@ window.addEventListener("keyup", (e) => { keys.delete(e.code); });
 /** A slider in the settings: it shows its value, saves it and uses it at once. */
 function slider(name: string, use: (v: number) => void) {
   const input = $<HTMLInputElement>(`#${name} input`), key = `${ALONE}-${name}`;
-  const set = () => { $(`#${name} output`).textContent = `${Math.round(+input.value * 100)}%`; use(+input.value); };
+  const set = () => { $(`#${name} output`).textContent = `${Math.round(+input.value * 100)}%`; input.style.setProperty("--p", `${((+input.value - +input.min) / (+input.max - +input.min)) * 100}%`); use(+input.value); };
   try { input.value = localStorage.getItem(key) ?? input.value; } catch { /* Keep the normal value. */ }
   input.oninput = () => { set(); try { localStorage.setItem(key, input.value); } catch { /* Private windows cannot save. */ } };
   set();
@@ -2833,23 +2830,21 @@ const volume = slider("volume", (v) => { setVolume(v); setNarratorVolume(v); });
 slider("sensitivity", (v) => { sensitivity = v; });
 const quiet = () => { counts.quiet = 1; volume.value = +volume.value ? "0" : "0.6"; volume.dispatchEvent(new Event("input")); };
 $("#again").onclick = () => location.reload();
-/** Two choices in the settings of a phone: how you attack, and with which hand. */
-function choice(name: keyof typeof hold) {
-  const key = `${ALONE}-${name}`, all = [...document.querySelectorAll<HTMLInputElement>(`#${name} input`)];
+/** Left-handed players rip with the left thumb and walk with the right one. */
+{
+  const key = `${ALONE}-lefty`, [left, right] = document.querySelectorAll<HTMLInputElement>("#lefty input");
   const use = (on: boolean) => {
-    hold[name] = on;
-    all[+on].checked = true;
-    document.body.classList.toggle(name, on);
+    lefty = on;
+    (on ? left : right).checked = true;
+    document.body.classList.toggle("lefty", on);
     roams = false;
-    if (touch) $("#how").textContent = hold.rub ? `Rub the paper on the ${hold.lefty ? "left" : "right"} half of the screen to rip it. Drag the other half to look around. You walk by yourself. It saves by itself.` : `Hold the red button to rip, and drag to aim. Drag anywhere around it to look. Your ${hold.lefty ? "right" : "left"} thumb walks. It saves by itself.`;
+    if (touch) $("#how").textContent = `Hold the red button to rip, and drag to aim. Drag anywhere around it to look. Your ${on ? "right" : "left"} thumb walks. It saves by itself.`;
   };
-  all.forEach((b, i) => (b.onchange = () => { use(!!i); try { localStorage.setItem(key, String(i)); } catch { /* Private windows cannot save. */ } }));
+  left.onchange = right.onchange = () => { use(left.checked); try { localStorage.setItem(key, String(+left.checked)); } catch { /* Private windows cannot save. */ } };
   let saved = "0";
   try { saved = localStorage.getItem(key) ?? "0"; } catch { /* Keep the normal value. */ }
   use(saved === "1");
 }
-choice("rub");
-choice("lefty");
 hint();
 if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = (e) => {
@@ -2873,7 +2868,7 @@ export function begin(told = false) {
   $("#menu").hidden = true;
   if (!touch) lock();
   if (ripped) return speak(`*${BACK[Math.floor(Math.random() * BACK.length)]}`);
-  hint(touch ? (hold.rub ? "Rub the paper" : "Hold the red button and drag to rip") : "Hold the mouse on the paper and drag to rip");
+  hint(touch ? "Hold the red button and drag to rip" : "Hold the mouse on the paper and drag to rip");
   if (!told) speak(`*${STORY.start}`);
   waiting.push(LINES.intro[0]);
 }
@@ -2902,7 +2897,7 @@ function frame(now: number) {
   step(clamp((now - last) / 1000, 0.001, 0.05));
   last = now;
 }
-if (recorder) {
+if (recorder && !diary) {
   // Every key and mouse button, down and up.
   for (const n of ["keydown", "keyup"] as const) window.addEventListener(n, (e) => { if (!e.repeat) recorder.note(n, e.code); });
   for (const n of ["pointerdown", "pointerup"] as const) window.addEventListener(n, (e) => recorder.note(n, e.button));

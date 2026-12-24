@@ -55,6 +55,16 @@ describe("rooms", () => {
     await server.at({ done: true });
     expect((await come(server, code, "bob")).done).toBe(true);
   });
+  test("play stats: good rows count, bad rows do not", async (server) => {
+    as(server, "ann");
+    const row = { who: "abcdefghij12", s: "abcdefghij34", n: 0, text: "{}", sum: "{}" };
+    expect(await server.diary(row)).toBe(true);
+    for (const bad of [null, "x", { ...row, who: "ann" }, { ...row, s: "../rooms" }, { ...row, n: -1 }, { ...row, text: "x".repeat(40_001) }, { ...row, sum: {} }]) {
+      let refused = false;
+      try { await server.diary(bad); } catch { refused = true; }
+      expect(refused).toBe(true);
+    }
+  });
   test("a code nobody opened is no room", async (server) => {
     expect((await come(server, "BBBBBB", "ann")).why).toBe("gone");
     expect(await server.kitOf("BBBBBB")).toBe(null);

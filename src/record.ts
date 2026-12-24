@@ -3,7 +3,7 @@ type Facts = Record<string, string | number | boolean>;
 /** One line of a play log. A line with `what` is something that happened, `start` opens a session, the others are samples. */
 export type Line = { t: number; left: number; cash: number } & ({ start: Facts } | { what: string; to: string | number | boolean; had: number } | { tool: string; real: number; hold: number; wheel: number; helped: number; fps: number; stolen: number; x: number; z: number; yaw: number; pitch: number });
 
-/** Logs a real person playing. It only talks to the local dev server, see vite.config.ts. */
+/** Logs a real person playing. On the dev server it writes to playlogs/ (see vite.config.ts), on Verse8 it hands every line to the diary. */
 export class Recorder {
   private run: string;
   private lines: Line[] = [];
@@ -19,7 +19,9 @@ export class Recorder {
   private samples = 0;
   private busy = false;
   private sign = document.createElement("div");
-  constructor(private key: string) {
+  constructor(private key: string, private write?: (line: Line) => void, /** Seconds between two samples. */ private every = 1) {
+    this.run = "";
+    if (write) return;
     // The same run goes on after a reload, as long as the save does.
     const old = localStorage.getItem(`${key}-run`);
     this.run = old && localStorage.getItem(key) ? old : `${key.endsWith("-test") ? "test-" : ""}${new Date().toISOString().slice(0, 19).replace(/\D/g, "-")}`;
@@ -27,7 +29,7 @@ export class Recorder {
     this.sign.style.cssText = "position:fixed;left:16px;bottom:12px;font-size:13px;pointer-events:none;text-shadow:0 1px 3px #000";
     document.body.append(this.sign);
   }
-  forget() { localStorage.removeItem(`${this.key}-run`); }
+  forget() { if (!this.write) localStorage.removeItem(`${this.key}-run`); }
   /** Something the player did or saw. Nothing is logged before the game starts. */
   note(what: string, to: string | number | boolean) { if (this.seen) this.lines.push({ ...this.at, what, to, had: Math.round(this.cash) }); }
   tick(t: number, now: Now, facts: Facts) {
@@ -41,12 +43,13 @@ export class Recorder {
     this.frames++;
     if (now.hold) this.hold += dt;
     if (now.wheel) this.wheel += dt;
-    if (this.real < 1) return;
+    if (this.real < this.every) return this.hand();
     this.lines.push({ ...at, tool: now.tool, real: +this.real.toFixed(2), hold: +this.hold.toFixed(2), wheel: +this.wheel.toFixed(2), helped: Math.round(now.helped - this.helped), fps: Math.round(this.frames / this.real), stolen: Math.round(now.stolen), x: +now.x.toFixed(1), z: +now.z.toFixed(1), yaw: +now.yaw.toFixed(2), pitch: +now.pitch.toFixed(2) });
     this.helped = now.helped;
     this.real = this.hold = this.wheel = this.frames = 0;
-    if (++this.samples % 5 === 0) this.flush();
+    if (this.write) this.hand(); else if (++this.samples % 5 === 0) this.flush();
   }
+  private hand() { if (this.write) this.lines.splice(0).forEach(this.write); }
   /** Lines stay here until the server has them, so nothing is lost while it restarts. */
   async flush() {
     if (!this.lines.length || this.busy) return;
@@ -61,6 +64,7 @@ export class Recorder {
   }
   /** The page is closing, so there is no time to wait for an answer. */
   leave() {
+    if (this.write) return this.hand();
     while (this.lines.length) navigator.sendBeacon(this.url(), this.text(this.lines.splice(0, 200)));
   }
   private url = () => `/playlog?run=${this.run}`;

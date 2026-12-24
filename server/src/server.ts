@@ -1,4 +1,4 @@
-import { TOTAL, num, tame } from "./tame";
+import { TOTAL, num, tame, visit } from "./tame";
 
 /**
  * The rooms for playing together, on Verse8's own game server.
@@ -6,7 +6,7 @@ import { TOTAL, num, tame } from "./tame";
  * Every method of this class can be called by anybody, so helpers live outside it.
  * shortcut: the server believes how much a player says they ripped, check it when there are scores to win.
  */
-const PLACES = 4, KIT = 60_000, KEEP = 5, SAVE_EVERY = 10_000;
+const PLACES = 4, KIT = 60_000, KEEP = 5, SAVE_EVERY = 10_000, /** So many rows of play stats may one player write, about 40 hours. */ ROWS = 10_000;
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 /** Every place counts its own layers, so two players never write the same number. */
 const leftOf = (s: any) => Math.max(1, (s.base ?? TOTAL) - [0, 1, 2, 3].reduce((sum, i) => sum + (s[`ripped${i}`] ?? 0), 0));
@@ -86,6 +86,20 @@ export class Server {
       });
     }
     await tell(s, me, { t: "at", id, ...clean, done: !!s.done });
+  }
+  /** Anonymous play stats: one row with details, and one row that sums up the visit. The account is never written next to them. */
+  async diary(row: unknown): Promise<boolean> {
+    const v = visit(row);
+    if (!v) throw new Error("bad row");
+    return $lock(`diary:${$sender.account}`, async () => {
+      const rows = ((await $global.getMyState(["rows"])).rows ?? 0) + 1;
+      if (rows > ROWS) return false;
+      const { who, s, n, text, sum } = v, at = Date.now();
+      if (text) await $global.addCollectionItem("plays", { who, s, n, at, text }, { id: `${s}-${String(n).padStart(4, "0")}` });
+      await $global.addCollectionItem("visits", { who, s, n, at, sum }, { id: s });
+      await $global.updateMyState({ rows });
+      return true;
+    });
   }
   /** A lost connection frees the place at once. Who comes back takes a place again. */
   async onRoomDisconnect(code: string, account: string): Promise<void> { await goodbye(code, account); }

@@ -91,7 +91,7 @@ bun run dev
 | `bun tools/balance.ts` | Compare your newest real run with the simulated one |
 | `bun tools/tune.ts` | Search for prices and paper that make a run last 45 minutes |
 
-On the dev server the game logs your play (keys, clicks, position, money, purchases) to `playlogs/` on your own computer. The built game never records anything.
+On the dev server the game logs your play (keys, clicks, position, money, purchases) to `playlogs/` on your own computer. On Verse8 the game saves anonymous play stats (progress, purchases, bosses, position, speed, errors, screen size and language, with a random number instead of a name), to find where it is too slow or too hard. You can turn that off in the settings. No other build records anything.
 
 </details>
 
