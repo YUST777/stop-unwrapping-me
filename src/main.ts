@@ -142,6 +142,7 @@ class Ribbon {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   length = 0.1;
   held = true;
+  /** Seconds since you let go. */
   age = 0;
   constructor(paper: Paper, public width: number, public across: THREE.Vector3, start: THREE.Vector3) {
     const geo = new THREE.BufferGeometry();
@@ -164,7 +165,7 @@ class Ribbon {
     scene.add(this.mesh);
   }
   step(dt: number, wall?: THREE.Vector3, hand?: THREE.Vector3) {
-    this.age += dt;
+    if (!this.held) this.age += dt;
     const link = this.length / (NODES - 1), drag = this.held ? 0.94 : 0.965;
     this.at.forEach((p, i) => {
       const o = this.old[i], vx = (p.x - o.x) * drag, vy = (p.y - o.y) * drag, vz = (p.z - o.z) * drag;
@@ -549,6 +550,8 @@ function grab() {
   if (hop || (phase !== "play" && phase !== "last") || TOOLS[tool].wait) return false;
   const hit = look();
   if (!hit || !reaches(hit.object.userData.wall)) return false;
+  // A second press lets the old strip go first. Else it would hang in the air forever.
+  if (pull) letGo();
   pull = { wall: hit.object.userData.wall, x: hit.uv!.x, y: hit.uv!.y, run: 0, got: 0, dir: new THREE.Vector2(), point: hit.point.clone() };
   puff(1500, 0.05, 0.1);
   return true;
@@ -722,7 +725,7 @@ function rip(dt: number) {
       } else if (fresh || p.ribbon) {
         if (!p.ribbon) {
           const a = Math.atan2(p.dir.y, p.dir.x), across = right.clone().multiplyScalar(-Math.sin(a)).add(V(0, Math.cos(a), 0));
-          ribbons.push((p.ribbon = new Ribbon(w.top, width * 0.95, across, onWall(w, p.x, p.y))));
+          ribbons.push((p.ribbon = new Ribbon(w.top, Math.min(width, s * 0.6) * 0.95, across, onWall(w, p.x, p.y))));
           if (ribbons.length > 26) ribbons.shift()!.remove();
         }
         if (fresh) p.ribbon.length += metres * 1.6;
@@ -2577,7 +2580,10 @@ function step(dt: number) {
   if (tool === 1 && speed && Math.floor((clock * 16) / Math.PI) !== Math.floor(((clock - dt) * 16) / Math.PI)) puff(3200, 0.035, 0.1);
   camera.updateMatrixWorld();
   const hand = grip.getWorldPosition(V());
-  ribbons.forEach((r) => { if (phase === "wrap" && wrapped > 0.1) r.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 4)); if (r.held || (r.age < 20 && r.at.some((p, i) => p.distanceToSquared(r.old[i]) > 1e-5))) r.step(Math.min(dt, 0.033), pull?.point, hand); });
+  // The old strips are gone before the ending, so nothing stands between you and the star.
+  const over = phase !== "play" && phase !== "last";
+  if (over) while (ribbons.length && ribbons[0].width < 0.04) ribbons.shift()!.remove();
+  ribbons.forEach((r) => { if (over) r.width *= Math.max(0, 1 - dt * 2.5); if (over || r.held || (r.age < 20 && r.at.some((p, i) => p.distanceToSquared(r.old[i]) > 1e-5))) r.step(Math.min(dt, 0.033), pull?.point, hand); });
   sheets.forEach((p) => p.step(dt));
   stepShots(dt);
   stepScraps(dt, phase === "wrap" && down ? wrapped : phase === "done" ? 1 : 0);
@@ -2928,7 +2934,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   go: (x: number, z: number) => me.set(x, EYE, z),
   save, buy, plan, panel, openShop, shop: () => items, rate: () => ({ income, garden: perSecond(own), hard: tough(TOTAL - left), power: using().power }),
   pat: () => (down = petting = true), kitty: () => ({ at: puss.position.toArray(), sees: seesKitten(), petting, kneel }),
-  wrap: (i: number) => walls.forEach((w) => { w.depth = i + gift.papers.length * 3 - w.i * 3; w.fresh(size()); }), finish: (i = 0) => finishSide(walls[i]), remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, sky: () => ({ cookie: cookieAge < 0 ? undefined : cookie.position.toArray(), thief: impMiddle().toArray(), hits: impHits, ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, strikeBoss: (k: number) => { const out = me.clone().sub(bossMiddle()).setY(0).normalize(); strike(bossMiddle().addScaledVector(out, 1.45), out, k); }, eat, toast,
+  wrap: (i: number) => walls.forEach((w) => { w.depth = i + gift.papers.length * 3 - w.i * 3; w.fresh(size()); }), finish: (i = 0) => finishSide(walls[i]), remarks: () => ({ heard: [...heard], quietFor, words, teller }), callSanta, openDrop, strips: ribbons, sheets, walls, toLast, toOpen, sky: () => ({ cookie: cookieAge < 0 ? undefined : cookie.position.toArray(), thief: impMiddle().toArray(), hits: impHits, ride, at: express.position.toArray(), drop: dropAge, box: parcel.position.toArray() }), openBoard, wins: () => [...won], counts, bake, sneak, hitThief, start, frenzy, feed, cocoa, callBoss, hurtBoss, strikeBoss: (k: number) => { const out = me.clone().sub(bossMiddle()).setY(0).normalize(); strike(bossMiddle().addScaledVector(out, 1.45), out, k); }, eat, toast,
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
