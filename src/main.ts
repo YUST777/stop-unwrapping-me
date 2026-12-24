@@ -967,8 +967,10 @@ const buttons = TOOLS.map((t, i) => {
   $("#tools").append(b);
   return b;
 });
-/** The bar shows a window of nine tools, or four on a phone. It follows the tool in your hand, and the number keys count from its left end. */
-const spots = () => (innerWidth < 700 ? 4 : innerHeight < 480 ? 6 : 9), firstSpot = () => Math.max(0, Math.min(tool, owned - spots()));
+/** The bar shows a window of nine tools, or three on a phone. It follows the tool in your hand, and the number keys count from its left end. */
+const small = () => innerWidth < 700 || innerHeight < 480, spots = () => (small() ? 3 : 9);
+/** A small screen keeps your tool in the middle, so you can always tap to the one before it. */
+const firstSpot = () => Math.max(0, Math.min(small() ? tool - 1 : tool, owned - spots()));
 /** Every message goes through this one line at the top. Only two may wait, so it never talks for long. */
 const lines: { text: string; small: string }[] = [];
 let lineLeft = 0, shownLine = "", onLine: (typeof lines)[number] | undefined;
@@ -1103,7 +1105,8 @@ function teach(dt: number) {
   const c = coach(), can = !!c && cash >= c.price, box = $("#coach"), key = c ? `${c.title} ${c.text} ${can}` : "";
   if (key !== shownLesson) {
     shownLesson = key;
-    box.hidden = !c;
+    // On a small screen the bar already shows the next tool with "Buy" on it.
+    box.hidden = !c || (small() && c.buy === `tool${owned}`);
     if (c) {
       box.classList.toggle("can", can);
       box.querySelector("img")!.src = ART[c.art];
@@ -1524,6 +1527,7 @@ settings.onclose = () => { if (!howto.open && !together.open) back(); };
 $("#gear").onclick = openSettings;
 $("#help").onclick = () => { howto.showModal(); settings.close(); };
 $("#trophies").onclick = openBoard;
+$("#wins").onclick = () => { settings.close(); openBoard(); };
 
 // ---------------------------------------------------------------- playing together
 let friends: { link: Link; all: Map<number, Friend> } | undefined, knownLeft = left;
