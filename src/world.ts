@@ -23,7 +23,7 @@ export function part(geo: THREE.BufferGeometry, color: string, at: Vec = [0, 0, 
   const s = typeof scale === "number" ? new THREE.Vector3(scale, scale, scale) : new THREE.Vector3(...scale);
   return g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), s));
 }
-export const join = (...p: THREE.BufferGeometry[]) => mergeGeometries(p);
+export const join = (...p: THREE.BufferGeometry[]) => mergeGeometries(p.some((g) => !g.index) ? p.map((g) => (g.index ? g.toNonIndexed() : g)) : p);
 export const ball = new THREE.SphereGeometry(1, 20, 14), tube = new THREE.CylinderGeometry(1, 1, 1, 18), cone = new THREE.ConeGeometry(1, 1, 18), ring = new THREE.TorusGeometry(1, 0.28, 10, 26);
 export const soft = (w: number, h: number, d: number, r = 0.08, fine = 2) => new RoundedBoxGeometry(w, h, d, fine, Math.min(r, w / 2, h / 2, d / 2));
 export const painted = (rough = 0.7) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough });
@@ -434,7 +434,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   trodMap.colorSpace = THREE.SRGBColorSpace;
   trodMap.flipY = false;
   trodMap.anisotropy = 8;
-  const land = new THREE.PlaneGeometry(260, 260, 140, 140).rotateX(-Math.PI / 2), lp = land.getAttribute("position"), uv = land.getAttribute("uv");
+  const land = new THREE.PlaneGeometry(260, 260, small ? 100 : 140, small ? 100 : 140).rotateX(-Math.PI / 2), lp = land.getAttribute("position"), uv = land.getAttribute("uv");
   for (let i = 0; i < lp.count; i++) { lp.setY(i, hill(lp.getX(i), lp.getZ(i))); uv.setXY(i, lp.getX(i) / SPAN + 0.5, lp.getZ(i) / SPAN + 0.5); }
   land.computeVertexNormals();
   const snowMat = new THREE.MeshStandardMaterial({ color: "#dcdcee", map: trodMap, bumpMap: trodMap, bumpScale: 5, roughness: 0.95, emissive: "#ffffff", emissiveMap: poolMap });
@@ -465,7 +465,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   };
   const paint = painted();
   const free = (x: number, z: number, r: number) => homes.every((h) => Math.hypot(h.x - x, h.z - z) > r + h.s * 2) && Math.hypot(BIG_TREE.x - x, BIG_TREE.z - z) > 8;
-  const trees = Array.from({ length: 110 }, () => { const a = random() * 6.283, r = 33.5 + Math.pow(random(), 1.2) * 36; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s: 1.7 + random() * 1.5, a: random() * 6 }; }).filter((t) => free(t.x, t.z, 2));
+  const trees = Array.from({ length: 110 }, () => { const a = random() * 6.283, r = 33.5 + Math.pow(random(), 1.2) * 36; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s: 1.7 + random() * 1.5, a: random() * 6 }; }).filter((t, i) => free(t.x, t.z, 2) && (!small || i % 5 < 3));
   // Only the ground inside the fence shows shadows clearly, so the forest casts none.
   crowd(fir, paint, [...trees, { x: BIG_TREE.x, z: BIG_TREE.z, y: 0, s: BIG_SCALE, a: 1 }], false);
   // A village up in the hills, far away.
