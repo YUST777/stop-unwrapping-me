@@ -2,7 +2,7 @@
 
 <h3 align="center">One present. One million layers. It would really like you to stop.</h3>
 
-<p align="center"><b><a href="https://stop-unwrapping-me.pages.dev/">Play it free in your browser</a></b><br>No account. Computer or phone. Alone or with friends. About 45 minutes, and it saves by itself.</p>
+<p align="center"><b><a href="https://stop-unwrapping-me.pages.dev/">Play it free in your browser</a></b> · <b><a href="https://youtu.be/usg5oyezMmY">Watch the trailer</a></b><br>No account. Computer or phone. Alone or with friends. About 45 minutes, and it saves by itself.</p>
 
 <p align="center"><a href="https://stop-unwrapping-me.pages.dev/"><img src="https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/play.webp" alt="Ripping the present with a chainsaw, a toy train and fireworks" width="100%"></a></p>
 
