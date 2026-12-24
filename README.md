@@ -20,7 +20,7 @@ They rip while you rest. You still do most of the work.
 
 ## 6 bosses
 
-They come for your money. Find what hurts them, and you keep their power.
+They come for your money. Find what hurts them, and their power is yours for a while.
 
 ![Old Snowbeard, The Tangle, Fire Golem, King Krampus, Mad Christmas Tree and Iron Nutcracker](https://raw.githubusercontent.com/YUST777/stop-unwrapping-me/main/docs/all-bosses.webp)
 
@@ -40,7 +40,7 @@ They come for your money. Find what hurts them, and you keep their power.
 
 ## How to play
 
-1. **Rip.** Hold the mouse on the paper and drag. Go from edge to edge, and the whole sheet comes off in one piece.
+1. **Rip.** Hold the mouse on the paper and drag. The yellow circle fills as the paper tears. When it is full, that side loses a layer.
 2. **Buy.** Every weapon has a number. Press it to buy the weapon, then again to use it.
 3. **Grow.** Hire pets, upgrade your weapons, beat the bosses.
 4. **Reach the last layer.** What is inside stays a secret here.
@@ -68,7 +68,7 @@ On a phone, the left thumb walks, and the right thumb looks and rips.
 
 ## How it is made
 
-Made for the **Verse8 x VARCO Christmas Game Jam 2026** with [three.js](https://threejs.org/), TypeScript, [Vite](https://vite.dev/) and [Bun](https://bun.sh/). Rooms run on [Verse8](https://verse8.io/)'s game server, or on a small [Cloudflare Worker](https://workers.cloudflare.com/).
+Made for the **Verse8 x VARCO Christmas Game Jam 2026** with [three.js](https://threejs.org/), TypeScript, [Vite](https://vite.dev/) and [Bun](https://bun.sh/). A tour of the code and the balance is in [index.md](index.md). Rooms run on [Verse8](https://verse8.io/)'s game server, or on a small [Cloudflare Worker](https://workers.cloudflare.com/).
 
 Every model, texture, sound and song is made in code. Only the narrator is recorded. The paper is real: each side has a mask that your weapon tears into, so a side is done when the paper is gone, not when a timer says so.
 
@@ -89,6 +89,7 @@ bun run dev
 | `bun run typecheck` | Type-check |
 | `bun test` | Check the rules and simulate a full run, so the balance stays honest |
 | `bun tools/balance.ts` | Compare your newest real run with the simulated one |
+| `bun tools/tune.ts` | Search for prices and paper that make a run last 45 minutes |
 
 On the dev server the game logs your play (keys, clicks, position, money, purchases) to `playlogs/` on your own computer. The built game never records anything.
 

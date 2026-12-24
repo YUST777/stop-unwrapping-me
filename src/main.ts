@@ -442,8 +442,8 @@ const aura = { id: "", t: 0 }, has = (id: string) => aura.t > 0 && aura.id === i
 const bared = (w: Wall) => w.side.part / (has("frosty") ? 0.55 : 1), bare1 = (w: Wall) => bared(w) >= 1;
 /** The circle stays full for a moment on the side that just came off. */
 let offWall: Wall | null = null, offTill = 0;
-/** How far the circle is: the torn paper, or how far you pulled, whichever is closer. Full means that this side loses one layer. */
-const circle = (w?: Wall) => (!w ? 0 : w === offWall && clock < offTill ? 1 : Math.max(bared(w), phase === "play" ? w.side.pulled / PEEL : 0));
+/** How far the circle is: the paper that is really torn. Full means that this side loses one layer. */
+const circle = (w?: Wall) => (!w ? 0 : w === offWall && clock < offTill ? 1 : bared(w));
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
 /** Money per second on the screen: like income, but it follows the last seconds. */
@@ -634,22 +634,17 @@ function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
     }, 180);
   }
 }
-/** Pulling this far, in one swipe or in many, takes the whole sheet off. */
+/** A swipe this long, in parts of a side, rolls the sheet off in one piece when it tears the last of it. */
 const PEEL = 0.6;
-function peel(w: Wall, way = Math.sign(pull?.run ?? 1) || 1) {
-  counts.peels++;
-  share([w.i, 0, 0.5, 1, 0.5, 3]);
-  // The sheet counts twice what this swipe has torn. A full sheet would make the hands better than every later tool.
-  finishSide(w, using(), w.side.part, way, 2 * (pull?.got ?? 0));
-}
-function finishSide(w: Wall, t = using(), part = 1, way = 0, got = 0) {
+function finishSide(w: Wall, t = using(), part = 1, way = 0) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
-  const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part + layersFor(got, t), w.top.pays);
+  const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part, w.top.pays);
   if (phase !== "play") return;
   gained(money, whole ? "SIDE DONE" : "ONE PIECE!");
   if (way && counts.peels === 1) toast("ONE PIECE!", "The whole sheet of this side");
   if (whole && !counts.peels && counts.sides === 1) toast("Fill the circle", "When it is full, the layer in front of you comes off");
   counts.sides++;
+  if (way) counts.peels++;
   (offWall = w, offTill = clock + (boosts.frenzy > 0 ? 0.25 : 0.45));
   if (w.top.name && prize) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
@@ -680,8 +675,6 @@ function jag(id: string, w: Wall, x: number, y: number, dx: number, dy: number, 
   if (id === "scissors") return nick(notch, 0.58, 0.1);
   return nick(1, rand(0.55, 0.72), 0.09) + nick(-1, rand(0.55, 0.72), 0.09);
 }
-/** How far the hand went since it last uncovered new paper. */
-let dry = 0;
 function rip(dt: number) {
   speed = 0;
   const p = pull;
@@ -706,9 +699,6 @@ function rip(dt: number) {
       share([w.i, p.x, p.y, p.x + dx, p.y + dy, width / s]);
       if (dx * p.run < 0 && Math.abs(dx) > 0.002) p.run = 0;
       p.run += dx;
-      // Slow frames uncover no new square, so their way counts with the next one that does. Rubbing a hole counts for nothing.
-      dry = Math.min(0.06, dry + Math.hypot(dx, dy));
-      if (fresh) (w.side.pulled += dry, dry = 0);
       p.x += dx;
       p.y += dy;
       p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
@@ -738,7 +728,7 @@ function rip(dt: number) {
       else if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
       if (phase === "last") { if (w.side.part * DONE > 0.5) toOpen(); }
       else if (circle(w) >= 1) {
-        if (bare1(w)) finishSide(w); else peel(w);
+        finishSide(w, t, 1, Math.abs(p.run) > PEEL ? Math.sign(p.run) : 0);
         // The rest of the same swipe does not start on the next layer.
         ripAgain = Math.max(ripAgain, offTill);
       }
@@ -1764,7 +1754,7 @@ function friendDid(m: At) {
   if (phase === "play" || phase === "last") for (const [i, x0, y0, x1, y1, width, shape] of m.cuts) {
     const w = walls[i];
     if (shape && TOOLS[shape]) impact(TOOLS[shape].id, x0, y0, width, x1).forEach((cut) => w.tear(...cut));
-    else (width === 3 && sheets.sort((a, b) => b.t - a.t)[0].drop(w, size(), 1), w.tear(x0, y0, x1, y1, width));
+    else w.tear(x0, y0, x1, y1, width);
     for (let k = 0; k < 2; k++) scrap(shape ? onWall(w, x0, y0) : onWall(w, x1, y1), normalOf(w).multiplyScalar(rand(1, 4)).add(V(rand(-2, 2), rand(0, 3), rand(-2, 2))), rand(0.06, 0.2), w.top.colors[k % w.top.colors.length]);
     // They get the reward for a side they finish. Here it only shows the next paper.
     if (phase === "play" && w.side.part >= 1) { if (pull?.wall === w) letGo(); w.depth++; w.fresh(size()); puff(800, 0.2, 0.2, 260); }

@@ -14,23 +14,23 @@ export const DONE = 0.72;
 export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "bauble" | "deer" | "snow" | "fire" | "rocket" | "penguin" | "train" | "wand" | "sleigh" | "moon" | "globe"; name: string; about: string; price: number; power: number; width: number; speed: number; /** How far from the paper it works, in metres. */ range: number; wait?: number; /** Big tools also tear the sides next to the one they hit. */ sides?: number };
 export const TOOLS: Tool[] = [
   { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
-  { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 200, power: 36, width: 1.8, speed: 14, range: 9 },
-  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 1300, power: 95, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 13e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 200e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 1.1e6, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5.5e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 22e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 150e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 1.1e9, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
-  { id: "train", name: "Toy train", about: "Drives through three sides", price: 8.5e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 70e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 540e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
-  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 4e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
-  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 27e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
+  { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 440, power: 36, width: 1.8, speed: 14, range: 9 },
+  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 2000, power: 95, width: 2.6, speed: 17, range: 10 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 12e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 190e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 950e3, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 20e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 77e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 400e6, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 3.1e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 28e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 400e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 3.2e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
+  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 28e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 2.1], [30000, 9.4], [100000, 22], [200000, 210], [350000, 4300], [500000, 200000], [650000, 2200000], [800000, 22000000], [900000, 28000000], [1000000, 52000000]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1.6], [30000, 14], [100000, 57], [200000, 550], [300000, 2800], [400000, 27000], [500000, 81000], [600000, 260000], [700000, 3000000], [800000, 8500000], [900000, 39000000], [1000000, 48000000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
@@ -104,8 +104,6 @@ export const sideBonus = (t: Sharp) => t.power * 0.12;
 export class Side {
   cells = new Uint8Array(CELLS * CELLS);
   torn = 0;
-  /** How far hands have pulled on this sheet, in sheet widths. It never goes down, so neither does the circle. */
-  pulled = 0;
   /** Tears a strip and returns how many squares were still covered, so rubbing a hole pays nothing. */
   rip(x0: number, y0: number, x1: number, y1: number, width: number) {
     const dx = x1 - x0, dy = y1 - y0, len = dx * dx + dy * dy || 1;
@@ -123,7 +121,7 @@ export class Side {
     return fresh;
   }
   get part() { return this.torn / (CELLS * CELLS * DONE); }
-  reset() { this.cells.fill(0); this.torn = this.pulled = 0; }
+  reset() { this.cells.fill(0); this.torn = 0; }
 }
 
 /** Every thrown thing leaves its own hole. A stroke goes from one place to another with a round brush, all in parts of the hole's width. */

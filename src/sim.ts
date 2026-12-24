@@ -1,6 +1,10 @@
 import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { type Mine, fresh, perSecond, pick, richer, stock, stronger, take, trained } from "./shop";
 
+/** What the maths leaves out, fitted to full runs of the real game by a bot (tools/tune.ts says how).
+ *  `reach`: metres a hand tool tears in a second. `lively`: ragged edges and trophies that tear and lift a bit more. `pays`: special paper and golden cookies. */
+export const REAL = { reach: 6, lively: 1.3, pays: 1.8 };
+
 /** Plays the whole game like a relaxed person, who rips half of the time and looks around for the other half. It can also go on from a save. */
 export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }, shopper: typeof pick = pick) {
   const m = { ...fresh(), ...from.mine }, side = new Side(), bought = [0], buys: { t: number; left: number; id: string; price: number }[] = [], trail: [left: number, seconds: number, cash: number, total: number][] = [];
@@ -15,13 +19,13 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
       time += t.wait / work;
       cells = side.rip(((x += 0.37) % 1), ((y += 0.23) % 1), x % 1, y % 1, t.width / s) * (1 + 2 * (t.sides ?? 0) ** 2);
     } else {
-      const reach = Math.min(1, (6 * 0.25) / s), nx = Math.max(0, Math.min(1, x + reach * way));
+      const reach = Math.min(1, (REAL.reach * 0.25) / s), nx = Math.max(0, Math.min(1, x + reach * way));
       time += 0.25 / work;
       cells = side.rip(x, y % 1, nx, y % 1, t.width / s);
       if (nx === 0 || nx === 1) (way *= -1, y += (t.width / s) * 0.8);
       x = nx;
     }
-    let gain = layersFor(cells, t) * much;
+    let gain = layersFor(cells, t) * much * REAL.lively;
     if (side.part >= 1) (side.reset(), y = 0.05, gain += sideBonus(t) * much);
     hands += gain;
     HELPERS.forEach((h, k) => {
@@ -31,7 +35,7 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
     });
     left -= gain / tough(m.ripped);
     // Special paper and golden cookies pay about half more.
-    const earned = gain * 1.5 * richer(m) + perSecond(m) * (time - before);
+    const earned = gain * REAL.pays * richer(m) + perSecond(m) * (time - before);
     cash += earned;
     total += earned;
     trail.push([left, time, cash, total]);
