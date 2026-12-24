@@ -442,8 +442,8 @@ const aura = { id: "", t: 0 }, has = (id: string) => aura.t > 0 && aura.id === i
 const bared = (w: Wall) => w.side.part / (has("frosty") ? 0.55 : 1), bare1 = (w: Wall) => bared(w) >= 1;
 /** The circle stays full for a moment on the side that just came off. */
 let offWall: Wall | null = null, offTill = 0;
-/** How far the circle is: the torn paper, or the long swipe that takes the whole sheet, whichever is closer. */
-const circle = (w?: Wall) => (!w ? 0 : w === offWall && clock < offTill ? 1 : Math.max(bared(w), pull?.wall === w && phase === "play" ? Math.abs(pull.run) / PEEL : 0));
+/** How far the circle is: the torn paper, or how far you pulled, whichever is closer. Full means that this side loses one layer. */
+const circle = (w?: Wall) => (!w ? 0 : w === offWall && clock < offTill ? 1 : Math.max(bared(w), phase === "play" ? w.side.pulled / PEEL : 0));
 /** Money from ripping and from the garden: what came in since the last frame, and per second over the last minute. */
 let flow = 0, income = 0;
 /** Money per second on the screen: like income, but it follows the last seconds. */
@@ -634,9 +634,9 @@ function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
     }, 180);
   }
 }
-/** One swipe from edge to edge takes the whole sheet off. */
+/** Pulling this far, in one swipe or in many, takes the whole sheet off. */
 const PEEL = 0.6;
-function peel(w: Wall, way = Math.sign(pull?.run ?? 1)) {
+function peel(w: Wall, way = Math.sign(pull?.run ?? 1) || 1) {
   counts.peels++;
   share([w.i, 0, 0.5, 1, 0.5, 3]);
   // The sheet counts twice what this swipe has torn. A full sheet would make the hands better than every later tool.
@@ -648,9 +648,9 @@ function finishSide(w: Wall, t = using(), part = 1, way = 0, got = 0) {
   if (phase !== "play") return;
   gained(money, whole ? "SIDE DONE" : "ONE PIECE!");
   if (way && counts.peels === 1) toast("ONE PIECE!", "The whole sheet of this side");
-  if (whole && !counts.peels && counts.sides === 1) toast("Try one long swipe", "From edge to edge, the whole sheet comes off in one piece");
+  if (whole && !counts.peels && counts.sides === 1) toast("Fill the circle", "When it is full, the layer in front of you comes off");
   counts.sides++;
-  (offWall = w, offTill = clock + 0.25);
+  (offWall = w, offTill = clock + (boosts.frenzy > 0 ? 0.25 : 0.45));
   if (w.top.name && prize) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
@@ -680,6 +680,8 @@ function jag(id: string, w: Wall, x: number, y: number, dx: number, dy: number, 
   if (id === "scissors") return nick(notch, 0.58, 0.1);
   return nick(1, rand(0.55, 0.72), 0.09) + nick(-1, rand(0.55, 0.72), 0.09);
 }
+/** How far the hand went since it last uncovered new paper. */
+let dry = 0;
 function rip(dt: number) {
   speed = 0;
   const p = pull;
@@ -704,6 +706,9 @@ function rip(dt: number) {
       share([w.i, p.x, p.y, p.x + dx, p.y + dy, width / s]);
       if (dx * p.run < 0 && Math.abs(dx) > 0.002) p.run = 0;
       p.run += dx;
+      // Slow frames uncover no new square, so their way counts with the next one that does. Rubbing a hole counts for nothing.
+      dry = Math.min(0.06, dry + Math.hypot(dx, dy));
+      if (fresh) (w.side.pulled += dry, dry = 0);
       p.x += dx;
       p.y += dy;
       p.dir.lerp(new THREE.Vector2(dx, dy).normalize(), 0.3);
@@ -732,8 +737,11 @@ function rip(dt: number) {
       else if (w.top.fx === "glitter" || w.top.fx === "rainbow") { if (Math.random() < 0.5) sparks.add(onWall(w, p.x, p.y).addScaledVector(n, 0.1), n.clone().multiplyScalar(rand(0.5, 2)).add(V(rand(-1, 1), rand(-1, 1.5), 0)), c[1 + Math.floor(Math.random() * (c.length - 1))], rand(0.12, 0.35), 0.9); }
       else if (w.top.kind === "bubble" && Math.random() < 0.6) tone(rand(500, 1100), rand(140, 260), 0.045, 0.14);
       if (phase === "last") { if (w.side.part * DONE > 0.5) toOpen(); }
-      else if (bare1(w)) finishSide(w);
-      else if (Math.abs(p.run) > PEEL) peel(w);
+      else if (circle(w) >= 1) {
+        if (bare1(w)) finishSide(w); else peel(w);
+        // The rest of the same swipe does not start on the next layer.
+        ripAgain = Math.max(ripAgain, offTill);
+      }
     }
   }
   if (pull) pull.point.copy(onWall(w, pull.x, pull.y)).addScaledVector(n, 0.04);

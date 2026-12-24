@@ -104,6 +104,8 @@ export const sideBonus = (t: Sharp) => t.power * 0.12;
 export class Side {
   cells = new Uint8Array(CELLS * CELLS);
   torn = 0;
+  /** How far hands have pulled on this sheet, in sheet widths. It never goes down, so neither does the circle. */
+  pulled = 0;
   /** Tears a strip and returns how many squares were still covered, so rubbing a hole pays nothing. */
   rip(x0: number, y0: number, x1: number, y1: number, width: number) {
     const dx = x1 - x0, dy = y1 - y0, len = dx * dx + dy * dy || 1;
@@ -121,7 +123,7 @@ export class Side {
     return fresh;
   }
   get part() { return this.torn / (CELLS * CELLS * DONE); }
-  reset() { this.cells.fill(0); this.torn = 0; }
+  reset() { this.cells.fill(0); this.torn = this.pulled = 0; }
 }
 
 /** Every thrown thing leaves its own hole. A stroke goes from one place to another with a round brush, all in parts of the hole's width. */
