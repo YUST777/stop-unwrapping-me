@@ -59,7 +59,7 @@
       .slide { display: grid; grid-template-columns: 28px 5.2em minmax(50px, 1fr) 2.8em; align-items: center; gap: 10px; margin: 18px 0; text-align: left; font-size: 18px; font-variant-numeric: tabular-nums; }
       .slide svg { width: 28px; height: 28px; } .slide input { width: 100%; height: 30px; accent-color: var(--red); cursor: pointer; touch-action: none; }
       #settings .row { gap: 24px; } #settings button { padding: 10px 20px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 7px 0 4px #2a0f1e40; } #settings .main { background: var(--red); color: var(--cream); border-color: var(--cream); box-shadow: 0 0 0 4px var(--red), 0 7px 0 4px #2a0f1e40; }
-      #together .tag { width: min(400px, 92vw); } #together p { margin: 10px 0 16px; } #together button { padding: 10px 20px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 7px 0 4px #2a0f1e40; } #together .main { background: var(--red); color: var(--cream); border-color: var(--cream); box-shadow: 0 0 0 4px var(--red), 0 7px 0 4px #2a0f1e40; }
+      #together .tag { width: min(400px, 92vw); } #together p { margin: 10px 0 16px; } #together button, #turnit { padding: 10px 20px; border: 2px dashed var(--red); box-shadow: 0 0 0 4px var(--cream), 0 7px 0 4px #2a0f1e40; } :is(#together, #turn) .main { background: var(--red); color: var(--cream); border-color: var(--cream); box-shadow: 0 0 0 4px var(--red), 0 7px 0 4px #2a0f1e40; }
       #inroom, #alone { display: grid; justify-items: center; gap: 18px; } #joinroom { display: flex; gap: 14px; align-items: center; } #roomcode { width: 7.5em; padding: 9px 12px; font: 600 20px Fredoka, sans-serif; text-align: center; text-transform: uppercase; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 12px; } #roomname { font-size: 46px; line-height: 1; letter-spacing: 0.08em; color: var(--red); user-select: text; -webkit-user-select: text; } #roomnote { min-height: 1.3em; }
       /* The shop hangs on a dock that slides in. The handle is a part of it, so it is always there to grab. */
       #dock { --wide: min(528px, 94vw); position: fixed; z-index: 2; right: 0; top: 0; bottom: 0; width: var(--wide); padding: 12px 12px 12px 0; transform: translateX(100%); pointer-events: none; }
@@ -148,6 +148,9 @@
       #credit a { color: inherit; font-weight: 600; }
       #how { font-size: 16px; line-height: 1.4; margin: 12px 0 18px; text-wrap: balance; }
       @media (pointer: coarse) { .tag ul { display: none; } }
+      #turn .tag > #phone { position: static; display: block; width: 96px; height: 96px; margin: 0 auto 10px; animation: turn 2.4s ease-in-out infinite; } @keyframes turn { 0%, 25% { rotate: 0deg; } 55%, 100% { rotate: -90deg; } }
+      @media (prefers-reduced-motion: reduce) { #turn .tag > #phone { animation: none; rotate: -90deg; } }
+      #turn p { margin: 8px 0 18px; } #turn .main[hidden] { display: none; } #upright { margin-top: 8px; padding: 10px 14px; background: none; text-decoration: underline; text-underline-offset: 4px; }
       #end { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; overflow: auto; padding-top: 30px; text-align: center; font-size: 22px; line-height: 1.5; background: #150a2866; }
       #end h2 { font-size: clamp(32px, 5vw, 46px); margin-bottom: 10px; }
       #time { display: block; font-size: 62px; font-weight: 600; line-height: 1.15; }
@@ -215,6 +218,11 @@
       <div id="alone"><p>Up to 4 players rip the same present. Your friends start with the same tools as you.</p><button type="button" class="main" id="makeroom">Open a room</button><form id="joinroom"><input id="roomcode" maxlength="6" placeholder="Code" aria-label="Room code" autocomplete="off" spellcheck="false" /><button>Join</button></form></div>
       <div id="inroom"><p>Your room</p><strong id="roomname"></strong><button type="button" class="main" id="copyroom">Copy the link</button><button type="button" id="leaveroom">Leave the room</button></div>
       <p id="roomnote" role="status"></p><form method="dialog"><button>Close</button></form>
+    </div></dialog>
+    <dialog id="turn" aria-labelledby="turntitle"><div class="tag"><svg viewBox="0 0 90 76" aria-hidden="true"><circle cx="45" cy="60" r="11" fill="#1d1636" stroke="#f4c04a" stroke-width="5" /><path d="M45 60C20 40 14 8 34 4s18 34 11 56C52 34 66 6 80 14s-8 34-35 46" fill="none" stroke="#f4c04a" stroke-width="3" stroke-linecap="round" /></svg>
+      <svg id="phone" viewBox="0 0 80 80" aria-hidden="true"><rect x="22" y="6" width="36" height="68" rx="8" fill="#1d1636" /><rect x="26" y="13" width="28" height="50" rx="3" fill="#c01d18" /><path d="M40 13v50M26 36h28" stroke="#f4c04a" stroke-width="5" /><circle cx="40" cy="68.500" r="2.500" fill="#fff3df" /></svg>
+      <h2 id="turntitle">Turn your phone</h2><p>This present is too big for a tall screen.</p>
+      <button type="button" class="main" id="turnit">Turn it for me</button><button type="button" id="upright">Play like this</button>
     </div></dialog>
     <dialog id="board"><header><span><h2></h2><p></p></span><form method="dialog"><button>Back to ripping</button></form></header><div tabindex="0"></div></dialog>
     <div id="dock"><button id="shop" aria-expanded="false" aria-controls="panel">Shop<kbd>P</kbd><i></i></button><aside id="panel" aria-label="Shop" inert></aside></div>

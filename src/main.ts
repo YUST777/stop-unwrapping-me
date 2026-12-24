@@ -1510,8 +1510,8 @@ function openBoard() {
 board.onclose = () => back();
 /** Esc frees the mouse, so it also opens the settings. The game stands still behind it. */
 const settings = $<HTMLDialogElement>("#settings"), howto = $<HTMLDialogElement>("#card");
-const together = $<HTMLDialogElement>("#together"), story = $<HTMLDialogElement>("#story");
-const paused = () => story.open || board.open || settings.open || howto.open || together.open;
+const together = $<HTMLDialogElement>("#together"), story = $<HTMLDialogElement>("#story"), tilt = $<HTMLDialogElement>("#turn");
+const paused = () => tilt.open || story.open || board.open || settings.open || howto.open || together.open;
 function openSettings() {
   if (paused()) return;
   document.exitPointerLock?.();

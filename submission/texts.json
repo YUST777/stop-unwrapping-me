@@ -7,5 +7,6 @@
   "releaseNoteTypes": ["New"],
   "releaseNoteDescription": "First release. One present, one million layers, 15 tools, 13 kinds of helpers, six bosses and rooms for up to 4 players. Please don't unwrap it.",
   "isMobileSupported": true,
+  "orientation": "landscape",
   "visibility": "Public"
 }

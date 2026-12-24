@@ -6,6 +6,7 @@ import shapes from "./baked/shapes.bin?url";
 import { seen, tell } from "./intro";
 import { ALONE, glance } from "./keys";
 import { setVolume, startSound } from "./sound";
+import { sideways } from "./turn";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const loud = () => { try { return Number(localStorage.getItem(`${ALONE}-volume`) ?? 0.6); } catch { return 0.6; } };
@@ -21,6 +22,7 @@ play.onclick = async () => {
   setVolume(loud());
   const fresh = !old && !seen();
   $("#menu").inert = true;
+  await sideways();
   if (fresh) await tell(loud());
   if (!game) (play.textContent = "Wrapping it…", play.classList.add("busy"));
   (await loading).begin(fresh);
