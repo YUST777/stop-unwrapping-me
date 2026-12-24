@@ -2267,10 +2267,10 @@ function step(dt: number) {
   // A new tool frightens it. A chainsaw in your hands never stops being frightening.
   if (tool !== held) (held = tool, dread = tool ? 3 : 0);
   dread = Math.max(0, dread - dt);
-  if (pain > 0.95 && clock - hurtAt > 0.7) (hurtAt = clock, hurt = tool > 2 ? (["ouch", "cry", "dizzy"] as const)[Math.floor(Math.random() * 3)] : "ouch");
+  if (pain > 0.95 && clock - hurtAt > 0.7) (hurtAt = clock, hurt = tool > 2 ? (["ouch", "cry", "dizzy", "scream", "ko"] as const)[Math.floor(Math.random() * 5)] : "ouch");
   const fear = dread > 2.2 ? "shock" : dread > 0 ? FEAR[TOOLS[tool].id] : TOOLS[tool].id === "saw" && !pull ? (Math.sin(clock * 0.7) > 0.3 ? "grin" : "scared") : undefined;
   if (fear && pain < 0.45) gift.card.rotation.z += Math.sin(clock * 47) * 0.03;
-  const feel: Mood = !live ? lobby.mood : pain > 0.45 ? hurt : fear ?? (mouth > 0.4 ? "talk" : phase === "last" || (phase === "play" && left < 270_000 && !angry()) ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy");
+  const feel: Mood = !live ? lobby.mood : pain > 0.45 ? hurt : boss && !boss.away ? (Math.sin(clock * 0.9) > 0 ? "evil" : "rage") : panel.open ? "glare" : fear ?? (mouth > 0.4 ? "talk" : phase === "last" ? "hope" : phase === "play" && left < 270_000 && !angry() ? "sad" : angry() ? "angry" : Math.sin(clock * 0.9) > 0.988 ? "shut" : "happy");
   if (feel !== mood) gift.setMood((mood = feel));
   walls.forEach((w) => (w.uniforms.uSize.value = s));
   pool.position.set(home.x, 0.035, home.z);
@@ -2531,7 +2531,7 @@ if (import.meta.env.DEV) Object.assign(window, { G: {
   /** Moves a clock of the game, to test what comes later. */
   fightNow, leads, friends: () => [...(friends?.all.values() ?? [])], shots: () => shots.length, meetBoss: (k: number) => ((coming = k), (bossIn = 0.5)),
   time: (k: "boss" | "cookie" | "krampus", t: number) => (k === "boss" ? (bossIn = t) : k === "cookie" ? (cookieIn = t) : (impIn = t)),
-  aura, beatBoss, gift, scene, camera, lobby, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
+  aura, beatBoss, team, gift, scene, camera, lobby, more: () => ({ boosts: { ...boosts }, boss: boss && { name: boss.is.name, life: +boss.life.toFixed(1), t: +boss.t.toFixed(1), at: bossMiddle().toArray(), away: boss.away }, bossIn, santaLevel, gifts, calm, rage, angry: angry(), gain, rain: rain.length, yaw, pitch, me: me.toArray(), line: shownLine }),
   give: (n: number) => (cash += n),
   set: (n: number) => (left = n),
   /** Where the middle of the side facing you is on screen. */

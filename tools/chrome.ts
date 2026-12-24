@@ -1,7 +1,7 @@
 /** Opens a page in a hidden Chrome and asks it for a value, for pictures that only a browser can draw. */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-export async function chrome(work: (page: { size(w: number, h: number, phone?: boolean): Promise<void>; open(url: string): Promise<void>; ask<T>(code: string): Promise<T>; until(code: string, seconds?: number): Promise<void>; touch(type: "Start" | "Move" | "End", x?: number, y?: number): Promise<void>; photo(quality: number): Promise<Buffer> }) => Promise<void>) {
+export async function chrome(work: (page: { size(w: number, h: number, phone?: boolean): Promise<void>; open(url: string): Promise<void>; ask<T>(code: string): Promise<T>; until(code: string, seconds?: number): Promise<void>; touch(type: "Start" | "Move" | "End", x?: number, y?: number): Promise<void>; photo(quality: number, format?: "webp" | "jpeg"): Promise<Buffer> }) => Promise<void>) {
   const dir = await mkdtemp(`${tmpdir()}/bake-`), port = 9900 + Math.floor(Math.random() * 90);
   const p = Bun.spawn([process.env.CHROME ?? "google-chrome", "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--ignore-gpu-blocklist", "--use-angle=gl", "about:blank"], { stdout: "ignore", stderr: "ignore" });
   try {
@@ -21,7 +21,7 @@ export async function chrome(work: (page: { size(w: number, h: number, phone?: b
       ask,
       until: async (code, seconds = 40) => { for (const end = Date.now() + seconds * 1000; ; await Bun.sleep(200)) { if (await ask(`!!(${code})`).catch(() => false)) return; if (Date.now() > end) throw new Error(`Waited too long for ${code}`); } },
       touch: (type, x = 0, y = 0) => send("Input.dispatchTouchEvent", { type: `touch${type}`, touchPoints: type === "End" ? [] : [{ x, y }] }),
-      photo: async (quality) => Buffer.from((await send("Page.captureScreenshot", { format: "webp", quality })).data, "base64"),
+      photo: async (quality, format = "webp") => Buffer.from((await send("Page.captureScreenshot", { format, quality })).data, "base64"),
     });
   } finally { p.kill(); await p.exited; await rm(dir, { recursive: true, force: true }); }
 }
