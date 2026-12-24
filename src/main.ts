@@ -2747,6 +2747,8 @@ function touched(e: PointerEvent) {
     aimed = false;
     aimThumb();
     press();
+    // Also when the press caught a cookie, the button goes on ripping.
+    down = true;
     turning = false;
   } else if (attack !== hold.rub) { if (looker < 0) (looker = id, was.set(id, [e.clientX, e.clientY])); }
   else if (!attack && walker < 0) (walker = id, plant(e));
