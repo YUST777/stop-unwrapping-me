@@ -1021,21 +1021,110 @@ let lidAway = 0;
 // ---------------------------------------------------------------- screen
 const buttons = TOOLS.map((t, i) => {
   const b = document.createElement("button");
-  b.onclick = () => { if (i === tool && i === late && !small()) swap(); else choose(i); back(); };
+  b.onclick = () => { if (performance.now() - dropped < 80) return; if (editing) return tapped(i); if (i === tool && i === late && !small()) swap(); else choose(i); back(); };
   b.innerHTML = `<img src="${ICONS[t.id]}" alt=""><b>${t.name}</b><small></small><kbd>${i + 1}</kbd><i></i>`;
   $("#tools").append(b);
   return b;
 });
+{
+  const b = document.createElement("button");
+  b.id = "edit";
+  b.setAttribute("aria-label", "Change the slots");
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg><kbd>I</kbd>`;
+  b.onclick = () => edit(!editing);
+  $("#tools").prepend(b);
+}
 const small = () => wide < 700 || high < 480;
-/** Keys 1 to 8 always keep their tool. All later tools share key 9, and R changes which one it holds. A phone shows the tool in your hand and its neighbours. */
-const FIXED = 8;
-let late = FIXED;
-const phoneSpot = () => Math.max(0, Math.min(tool - 1, owned - 3));
-const inBar = (i: number) => i < owned && (small() ? i >= phoneSpot() && i < phoneSpot() + 3 : i < FIXED || i === late);
+/** Which tool is where: the first eight places are keys 1 to 8. All the others share key 9, and R changes which one it holds. You drag them to other places in the bar itself. */
+const FIXED = 8, KEYS = `${ALONE}-keys`;
+const order = TOOLS.map((_, i) => i), place = (i: number) => order.indexOf(i);
+try {
+  const saved = (JSON.parse(localStorage.getItem(KEYS) ?? "[]") as string[]).map((id) => TOOLS.findIndex((t) => t.id === id));
+  // Only a list with every tool exactly once is used.
+  if (saved.length === TOOLS.length && new Set(saved).size === TOOLS.length && !saved.includes(-1)) order.splice(0, order.length, ...saved);
+} catch { /* Keep the normal places. */ }
+/** The tool that key 9 holds now, and every tool that shares it. */
+let late = -1;
+const shared = () => order.slice(FIXED).filter((i) => i < owned);
+/** A phone shows the tool in your hand and its neighbours. */
+const near3 = () => { const all = order.filter((i) => i < owned), a = Math.max(0, Math.min(all.indexOf(tool) - 1, all.length - 3)); return all.slice(a, a + 3); };
+const inBar = (i: number) => i < owned && (small() ? near3().includes(i) : place(i) < FIXED || i === late);
 /** Takes the shared tool, or the next one when it is already in your hand. */
 function swap() {
-  if (owned <= FIXED) return;
-  choose(tool === late ? FIXED + ((late - FIXED + 1) % (owned - FIXED)) : late);
+  const all = shared();
+  if (all.length) choose(tool === late ? all[(all.indexOf(late) + 1) % all.length] : late);
+}
+/** While you change the slots, the bar shows all your tools and the game waits. Drag one onto another and they change places. */
+let editing = false;
+function edit(on: boolean) {
+  if (on === editing || (on && (!live || phase !== "play" || paused()))) return;
+  editing = on;
+  document.body.classList.toggle("editing", on);
+  picked = -1;
+  shownKey = "";
+  if (!on) return back();
+  letGo();
+  down = false;
+  document.exitPointerLock?.();
+}
+/** The tool that you tapped first, when you tap two instead of dragging. */
+let picked = -1;
+/** When you dropped a tool. The click that follows a drag is not a tap. */
+let dropped = -1e4;
+/** Key 9 never holds a tool that is not yours or that has another key. */
+const keepLate = () => { const all = shared(); if (all.includes(tool) && !editing) late = tool; else if (!all.includes(late)) late = all.at(-1) ?? -1; };
+function trade(a: number, b: number) {
+  if (a === b) return;
+  const i = place(a), j = place(b);
+  [order[i], order[j]] = [b, a];
+  // The place on key 9 stays where it is, only the tool in it changes.
+  if (late === a) late = b; else if (late === b) late = a;
+  // The next R or 9 must not bring back the old one.
+  if (shared().includes(tool)) choose(late);
+  try { localStorage.setItem(KEYS, JSON.stringify(order.map((i) => TOOLS[i].id))); } catch { /* Private windows cannot save. */ }
+  tone(520, 780, 0.08, 0.1);
+}
+{
+  const bar = $("#tools"), at = (e: MouseEvent) => buttons.findIndex((b, i) => i < owned && b.contains(document.elementFromPoint(e.clientX, e.clientY)));
+  let ghost: HTMLImageElement | undefined, from = -1, start = [0, 0], still = false;
+  bar.addEventListener("pointerdown", (e) => { from = at(e); start = [e.clientX, e.clientY]; });
+  window.addEventListener("pointermove", (e) => {
+    if (from < 0 || (!ghost && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 8)) return;
+    if (!ghost) {
+      // On a phone you can also drag right away.
+      still = editing;
+      edit(true);
+      if (!editing) return void (from = -1);
+      ghost = document.createElement("img");
+      ghost.src = ICONS[TOOLS[from].id];
+      ghost.className = "ghost";
+      document.body.append(ghost);
+      buttons[from].classList.add("picked");
+    }
+    ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
+    const to = at(e);
+    buttons.forEach((b, i) => b.classList.toggle("over", i === to && i !== from));
+  });
+  const end = (e: PointerEvent) => {
+    const was = from, dragged = !!ghost, to = at(e);
+    from = -1;
+    ghost?.remove();
+    ghost = undefined;
+    if (!dragged) return;
+    dropped = performance.now();
+    if (to >= 0 && e.type === "pointerup") trade(was, to);
+    picked = -1;
+    shownKey = "";
+    if (!still) edit(false);
+  };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+}
+/** Tap one tool, then the other. This works with a keyboard, too. */
+function tapped(i: number) {
+  if (i >= owned) return;
+  if (picked < 0) picked = i; else { trade(picked, i); picked = -1; }
+  shownKey = "";
 }
 /** Every message goes through this one line at the top. Only two may wait, so it never talks for long. */
 const lines: { text: string; small: string }[] = [];
@@ -1602,7 +1691,7 @@ board.onclose = () => back();
 /** Esc frees the mouse, so it also opens the settings. The game stands still behind it. */
 const settings = $<HTMLDialogElement>("#settings"), howto = $<HTMLDialogElement>("#card");
 const together = $<HTMLDialogElement>("#together"), story = $<HTMLDialogElement>("#story"), tilt = $<HTMLDialogElement>("#turn");
-const paused = () => tilt.open || story.open || board.open || settings.open || howto.open || together.open;
+const paused = () => editing || tilt.open || story.open || board.open || settings.open || howto.open || together.open;
 function openSettings() {
   if (paused()) return;
   document.exitPointerLock?.();
@@ -2179,7 +2268,7 @@ function screen(dt: number) {
   const upgrade = cash >= levelPrice(tool, levels[tool]), next = best(), many = items.filter((it) => !it.locked && cash >= it.price).length;
   // The bar under the next tool fills with your money.
   const saved = owned < TOOLS.length ? Math.floor(Math.min(1, cash / toolPrice(own, owned)) * 50) / 50 : 0;
-  if (tool >= FIXED) late = tool; else if (late >= owned && owned > FIXED) late = owned - 1;
+  keepLate();
   const key = `${counts.shopped > 0} ${tool} ${owned} ${many} ${saved} ${phase === "play"} ${ripped} ${levels} ${late} ${small()} ${needed()} ${own.friend}`;
   if (key !== shownKey) {
     shownKey = key;
@@ -2189,16 +2278,17 @@ function screen(dt: number) {
     $("#shop").classList.toggle("first", many > 0 && !counts.shopped);
     $("#shop i").textContent = many ? String(many) : "";
     $<HTMLImageElement>("#attack img").src = ICONS[TOOLS[tool].id];
+    $("#edit").hidden = owned < 2;
     const need = needed();
     buttons.forEach((b, i) => {
       const can = i === owned && saved >= 1;
-      b.className = i === tool ? "on" : i === need ? "need" : i < owned ? "" : can ? "can" : "locked";
+      b.className = editing ? (i === picked ? "picked" : "") : i === tool ? "on" : i === need ? "need" : i < owned ? "" : can ? "can" : "locked";
       // The tool that hurts the boss always has a place.
-      b.hidden = !inBar(i) && i !== owned && i !== need;
+      b.hidden = editing ? i >= owned : !inBar(i) && i !== owned && i !== need;
       // The next one to buy is always the last, on key 0.
-      b.style.order = i === owned ? "1" : "0";
-      b.querySelector("kbd")!.textContent = i === owned ? "0" : inBar(i) ? (i < FIXED ? String(i + 1) : owned > FIXED + 1 ? "9 · R" : "9") : i === need ? "F" : "";
-      b.querySelector("small")!.textContent = i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : dollars(toolPrice(own, i));
+      b.style.order = String(i === owned ? 99 : i === late ? FIXED : place(i) + (place(i) < FIXED ? 0 : 1));
+      b.querySelector("kbd")!.textContent = i === owned ? "0" : editing && place(i) >= FIXED ? (i === late ? "9" : "R") : inBar(i) || editing ? (place(i) < FIXED ? String(place(i) + 1) : shared().length > 1 ? "9 · R" : "9") : i === need ? "F" : "";
+      b.querySelector("small")!.textContent = editing ? "" : i === tool ? TOOLS[i].name : i < owned ? "" : can ? "Buy" : dollars(toolPrice(own, i));
       b.querySelector("i")!.textContent = i < owned && levels[i] ? `Lv ${levels[i]}` : "";
       b.style.setProperty("--full", i === owned ? String(saved) : "0");
     });
@@ -2213,7 +2303,7 @@ function screen(dt: number) {
   const price = santaPrice(santaLevel), money = dollars, key2 = (k: string, text: string, ok = true) => touch ? (k === "Hold" ? `<span>Hold: ${text.toLowerCase()}</span>` : `<button data-key="${k}" class="${ok ? "" : "no"}">${text}</button>`) : `<span class="${ok ? "" : "no"}"><kbd>${k}</kbd>${text}</span>`;
   const byFire = nearSanta() && !boss ? (santaLevel < SANTA ? key2("R", `Feed Santa ${money(price)}`, cash >= price) : "") + (angry() ? key2("C", `Cocoa for the present ${money(cocoaPrice(goal()))}`, cash >= cocoaPrice(goal())) : "") : nearChair() && !boss ? key2("F", chair ? "Sit by the fire" : `Buy the fire chair $${CHAIR}`, chair || cash >= CHAIR) : "";
   // One line above the tools: the most useful thing you can do right now.
-  const tip = panel.open || shownLesson ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. ${touch ? "Tap" : "Click"} him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : needed() >= 0 ? (key2("F", `Take the ${TOOLS[needed()].name.toLowerCase()}. ${BOSSES[boss.k].how}`)) : TOOLS[tool].wait ? "Shoot the boss" : BOSSES[boss.k].weak ? `Go close and hold ${touch ? "your finger on it" : "the mouse"}` : touch ? "Tap a tool you can throw" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() ? (tool ? key2(touch ? "Hand" : "1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Hold", "Roast") + key2("Q", "Phone") + key2("Scroll", touch ? "Next" : "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : (upgrade && next?.id !== `tool${tool}` ? key2("Q", `Upgrade ${TOOLS[tool].name.toLowerCase()} ${dollars(levelPrice(tool, levels[tool]))}`) : "") + (next ? key2("E", `${next.id === `tool${tool}` ? "Upgrade " : next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "")) : "Click the present to go on");
+  const tip = editing ? `Drag to swap. ${touch ? "Tap the snow" : "Press I"} when done` : panel.open || shownLesson ? "" : imp.visible && !impAway && stolen > 0 ? `Krampus steals your money. ${touch ? "Tap" : "Click"} him ${THIEF.hits - impHits} times` : boss && !boss.away ? (coalAge >= 0 && me.distanceTo(coalTo) < 2.8 ? "Coal! Leave the red ring" : needed() >= 0 ? (key2("F", `Take the ${TOOLS[needed()].name.toLowerCase()}. ${BOSSES[boss.k].how}`)) : TOOLS[tool].wait ? "Shoot the boss" : BOSSES[boss.k].weak ? `Go close and hold ${touch ? "your finger on it" : "the mouse"}` : touch ? "Tap a tool you can throw" : "Scroll to a tool you can throw") : petting ? "" : seesKitten() ? (tool ? key2(touch ? "Hand" : "1", "Use your hand to pet the kitten") : key2("Hold", "Pet the kitten")) : sitting ? (idleSeat > 9 ? "" : key2("Hold", "Roast") + key2("Q", "Phone") + key2("Scroll", touch ? "Next" : "Next video") + key2("W", "Stand up")) : byFire || (hinted ? hinted : touch || (phase !== "play" && !far) || (!ripped && !far) ? "" : far ? key2("W", "Too far, walk closer") : locked ? (next && !counts.shopped ? key2("P", "Open the shop, you can buy something") : (upgrade && next?.id !== `tool${tool}` ? key2("Q", `Upgrade ${TOOLS[tool].name.toLowerCase()} ${dollars(levelPrice(tool, levels[tool]))}`) : "") + (next ? key2("E", `${next.id === `tool${tool}` ? "Upgrade " : next.level ? "Level up: " : ""}${next.name} ${dollars(next.price)}`) : "")) : "Click the present to go on");
   if (tip !== shownTip) (shownTip = tip, $("#tip").innerHTML = tip, $("#tip").style.display = tip ? "" : "none");
   // After the last layer all words go to the bottom, so the star, the tree and the present stay free.
   document.body.classList.toggle("finale", phase !== "play" && phase !== "last");
@@ -2501,10 +2591,11 @@ const lock = (raw = true) => {
 };
 /** After a click on a button the mouse goes straight back to the game. */
 function back() { (document.activeElement as HTMLElement | null)?.blur(); if (!touch && live) lock(); }
-window.addEventListener("wheel", (e) => { if (panel.open && (e.target as Element).closest?.("#panel")) return; if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) choose((tool + (e.deltaY > 0 ? 1 : owned - 1)) % owned); }, { passive: true });
-document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); if (locked && panel.open) panel.toggle(false); if (!locked && live && !panel.open && document.hasFocus() && (phase === "play" || phase === "last")) openSettings(); });
+window.addEventListener("wheel", (e) => { if (panel.open && (e.target as Element).closest?.("#panel")) return; if (sitting) { if (chill.next(e.deltaY > 0 ? 1 : -1)) counts.videos++; return; } if (live && phase === "play" && owned > 1) { const all = order.filter((i) => i < owned); choose(all[(all.indexOf(tool) + (e.deltaY > 0 ? 1 : owned - 1)) % owned]); }; }, { passive: true });
+document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; document.body.classList.toggle("locked", locked); if (!locked) (down = false, letGo()); if (locked && panel.open) panel.toggle(false); if (!locked && live && !editing && !panel.open && document.hasFocus() && (phase === "play" || phase === "last")) openSettings(); });
 canvas.addEventListener("pointerdown", (e) => {
   if (!live) return;
+  if (editing) return edit(false);
   if (touch && !panel.open && !sitting && (phase === "play" || phase === "last")) return touched(e);
   if (touch && finger >= 0 && finger !== e.pointerId) return void ((looker = e.pointerId), was.set(looker, [e.clientX, e.clientY]));
   finger = e.pointerId;
@@ -2612,9 +2703,11 @@ window.addEventListener("keydown", (e) => {
   if (live && (e.code === "Tab" || e.code === "KeyP")) return openShop();
   if (panel.open && e.code === "Escape") return closeShop();
   const n = Number(e.code.replace("Digit", ""));
-  if (live && e.code.startsWith("Digit")) { if (n === 9 && owned > FIXED) swap(); else if (n && n <= owned) choose(n - 1); else if (!n && owned < TOOLS.length) choose(owned); }
+  if (live && e.code.startsWith("Digit")) { if (n === 9) swap(); else if (n && order[n - 1] < owned) choose(order[n - 1]); else if (!n && owned < TOOLS.length) choose(owned); }
   if (live && e.code === "KeyF") needed() >= 0 ? choose(needed()) : sit();
   if (live && e.code === "KeyE" && !e.repeat) { const c = coach(), it = c?.buy ?? best()?.id; if (it) buy(it); }
+  if (live && e.code === "KeyI") return edit(!editing);
+  if (editing && e.code === "Escape") return edit(false);
   if (live && e.code === "KeyT") return board.open ? board.close() : openBoard();
   if (live && paused()) return;
   if (live && e.code === "KeyR") nearSanta() && !boss ? feed() : swap();

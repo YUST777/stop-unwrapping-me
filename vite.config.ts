@@ -24,4 +24,17 @@ const playlog: Plugin = {
     });
   },
 };
-export default { base: "./", plugins: [playlog], server: { watch: { ignored: ["**/playlogs/**"] } } };
+/** Search engines and link previews need full addresses. Only our own website has one, so other builds go without. */
+const site = process.env.VITE_ROOMS;
+const address: Plugin = {
+  name: "address",
+  apply: "build",
+  transformIndexHtml: () => site?.startsWith("https://") ? [
+    { tag: "link", attrs: { rel: "canonical", href: `${site}/` } },
+    { tag: "meta", attrs: { property: "og:url", content: `${site}/` } },
+    { tag: "meta", attrs: { property: "og:image", content: `${site}/cover.jpg` } },
+    { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
+    { tag: "script", attrs: { type: "application/ld+json" }, children: JSON.stringify({ "@context": "https://schema.org", "@type": "VideoGame", name: "Stop Unwrapping Me!", url: `${site}/`, image: `${site}/cover.jpg`, description: "A funny 3D Christmas game: rip a million layers off a present that begs you to stop.", genre: ["Clicker", "Christmas"], gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", playMode: ["SinglePlayer", "CoOp"], offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }) },
+  ] : [],
+};
+export default { base: "./", plugins: [playlog, address], server: { watch: { ignored: ["**/playlogs/**"] } } };
