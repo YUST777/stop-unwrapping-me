@@ -11,7 +11,7 @@
     <meta property="og:title" content="Stop Unwrapping Me!" />
     <meta property="og:description" content="One present. A million layers. And it is begging you to go home." />
     <style>
-      :root { --cream: #fff3df; --ink: #3a1a20; --red: #c4281f; --gold: #f4c04a; --night: #1d1636; }
+      :root { --cream: #fff3df; --ink: #3a1a20; --red: #c4281f; --gold: #f4c04a; --night: #1d1636; --ui: 1; --vw: calc(100vw / var(--ui)); }
       * { box-sizing: border-box; margin: 0; }
       [hidden] { display: none !important; }
       body { height: 100dvh; overflow: hidden; background: var(--night); color: var(--cream); font-family: Fredoka, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -21,6 +21,8 @@
       button { font: 600 17px Fredoka, sans-serif; color: var(--ink); background: var(--cream); border: 0; border-radius: 14px; cursor: pointer; }
       button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
       /* The screen has three places. Top left: your numbers. Top middle: one message or the boss. Bottom: tools and one tip. */
+      /* --ui is the size of the game window (main.ts), so a small window gets small numbers and buttons. */
+      :is(#top, #mid, #tools, #tip, #trophies, #gear, #shop) { zoom: var(--ui); }
       /* Only the numbers, nothing around them. */
       #top { position: fixed; top: 20px; left: 24px; pointer-events: none; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; text-shadow: 0 1px 2px #1a0c2299, 0 0 14px #1a0c2280; }
       #left { font-size: 58px; transform-origin: 0 50%; }
@@ -29,13 +31,13 @@
       #money { display: flex; align-items: baseline; gap: 9px; margin-top: 9px; } #cash { font-size: 40px; color: var(--gold); } #gain { font-size: 22px; color: #a9ec9c; } #gain.lost { font-size: 30px; color: #ff8a7a; }
       #pace { margin-top: 7px; font-size: 22px; color: #a9ec9c; }
       #boost { display: grid; gap: 7px; margin-top: 13px; } #boost b { font-size: 19px; font-weight: 600; } #boost .clot { color: #ff9a8c; } #boost :is(.frenzy, .power) { color: #a9ec9c; }
-      #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, 100vw - 700px); pointer-events: none; text-align: center; }
-      @media (max-width: 1060px) { #mid { top: var(--under); width: min(460px, 92vw); } }
+      #mid { position: fixed; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 10px; width: min(460px, var(--vw) - 700px); pointer-events: none; text-align: center; }
+      @media (pointer: coarse) and (max-width: 1060px), (max-width: 700px) { #mid { top: var(--under); width: min(460px, 92vw); } }
       #boss { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 8px 14px 11px 10px; border-radius: 12px; background: #1d1230d9; } #boss p { display: flex; justify-content: space-between; font-size: 20px; } #boss b { font-weight: 600; } #boss span { font-variant-numeric: tabular-nums; }
       #boss > div { flex: 1; min-width: 0; } #boss img { width: 58px; height: 58px; object-fit: contain; background: #ffffff1f; border-radius: 10px; } #boss img:not([src]) { display: none; } #boss em { display: block; font-style: normal; font-size: 16px; color: var(--gold); }
       #boss div div { height: 11px; margin-top: 6px; border-radius: 11px; background: #0006; overflow: hidden; } #boss i { display: block; height: 100%; border-radius: 11px; background: #e8402f; transform-origin: 0 50%; } #boss.soon i { background: var(--gold); }
       #line { max-width: 100%; padding: 6px 14px 7px; border-radius: 12px; background: #1d1230c7; line-height: 1.25; opacity: 0; transition: opacity 0.25s; text-wrap: balance; } #line b { display: block; font-size: 18px; font-weight: 600; color: var(--gold); } #line b:empty { display: none; } #line span { font-size: 16px; }
-      #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(230px, 70vw); padding: 7px 13px 8px; background: #fffaf0; color: var(--ink); border-radius: 14px; font-size: 16px; line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance; box-shadow: 0 3px 0 #2a0f1e3d; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+      #bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: min(calc(230px * var(--ui)), 70vw); padding: 0.44em 0.8em 0.5em; background: #fffaf0; color: var(--ink); border-radius: 0.9em; font-size: calc(16px * max(var(--ui), 0.8)); line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance; box-shadow: 0 3px 0 #2a0f1e3d; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
       /* Sitting by the fire: only the numbers stay, and only just. */
       #tools, #dock { transition: opacity 0.8s; } body.chill :is(#tools, #dock) { opacity: 0; pointer-events: none; }
       #dot { --p: 0%; position: fixed; width: 38px; height: 38px; margin: -19px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 3px, #0007 4px 5px, transparent 6px), conic-gradient(var(--gold) var(--p), #ffffff3d 0); mask: radial-gradient(circle, #000 0 6px, transparent 7px 14px, #000 15px); }
@@ -102,18 +104,18 @@
       #cards i { position: absolute; right: 9px; top: 6px; font-style: normal; font-size: 16px; line-height: 1; opacity: 0.6; }
       #cards .can { cursor: pointer; background: #fffaf1; box-shadow: inset 0 0 0 2px #58a869; } #cards .can:hover { background: #e9f7e4; } #cards .can:active { translate: 0 2px; } #cards .best.can { background: #d9f2d2; }
       #cards .locked { background: none; box-shadow: inset 0 0 0 2px #efdcc4; } #cards .locked :is(b, em) { opacity: 0.65; } #cards .locked:not([data-id^="full"]) img { filter: brightness(0) opacity(0.28); }
-      body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(528px, 94vw) - 62px) / 2); } body.shopping #mid { left: calc((100vw - 245px) / 2); width: min(420px, 100vw - 955px); } body.shopping :is(#trophies, #gear, #tip, #edit) { display: none !important; }
-      @media (max-width: 1240px) { body.shopping #tools { display: none !important; } } @media (max-width: 1240px) { body.shopping #mid { top: var(--under); left: calc((100vw - 590px) / 2); width: min(420px, 100vw - 618px); } } @media (max-width: 860px) { body.shopping #mid { display: none; } }
-      @media (max-height: 620px) { #panel { gap: 7px; padding: 10px 12px; } #best { grid-template-columns: 52px 1fr auto; padding-block: 5px; } #best img { width: 52px; height: 46px; } #best em { display: none; } #panel nav img { display: none; } #panel nav button { padding: 7px 0; } #cards img { height: 36px; } #cards b { font-size: 14px; } }
+      body.shopping :is(#mid, #tools, #tip) { left: calc((100vw - min(528px, 94vw) - 62px) / 2 / var(--ui)); } body.shopping #mid { left: calc((100vw - 245px) / 2 / var(--ui)); width: min(420px, (100vw - 955px) / var(--ui)); } body.shopping :is(#trophies, #gear, #tip, #edit) { display: none !important; }
+      @media (max-width: 1240px) { body.shopping #tools { display: none !important; } } @media (max-width: 1240px) { body.shopping #mid { top: var(--under); left: calc((var(--vw) - 590px / var(--ui)) / 2); width: min(420px, var(--vw) - 618px / var(--ui)); } } @media (max-width: 860px) { body.shopping #mid { display: none; } }
+      @media (max-height: 620px) { #panel { gap: 7px; padding: 10px 12px; } #best { grid-template-columns: 52px 1fr auto; padding-block: 5px; } #best img { width: 52px; height: 46px; } #best em { display: none; } #panel nav img { display: none; } #panel nav button { padding: 7px 0; } #panel nav i { right: 3px; } #cards img { height: 36px; } #cards b { font-size: 14px; } }
       /* The end is a show: words move to the bottom, like in a film. */
       body.finale #mid { top: auto; bottom: 74px; } body.finale #bubble { left: 50%; top: auto; bottom: 74px; transform: none !important; translate: -50% 0; max-width: min(560px, 90vw); } body.finale #bubble { transition-delay: 0.25s; } body.finale #tip { bottom: 24px; }
       #tip { position: fixed; left: 50%; bottom: 112px; translate: -50% 0; display: flex; gap: 18px; padding: 6px 15px; border-radius: 11px; font-size: 18px; font-weight: 600; background: #1d1230c7; pointer-events: none; white-space: nowrap; }
       #tools i { position: absolute; right: 5px; top: 3px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--gold); text-shadow: 0 1px 3px #000; } #tools .on i { color: #2f8a45; text-shadow: none; font-size: 13px; }
       /* Lessons hang under the money, so they never cover the tool in your hand. */
-      #coach { position: relative; margin-top: 16px; pointer-events: auto; display: flex; align-items: center; gap: 14px; min-width: 330px; max-width: 94vw; padding: 9px 16px 11px 10px; color: var(--cream); text-align: left; background: #1d1230e6; border-radius: 16px; overflow: hidden; } #coach[hidden], body.shopping #coach, body.finale #coach, body:not(.live) #coach { display: none; }
-      #coach img { width: 58px; height: 54px; object-fit: contain; } #coach span { flex: 1; display: grid; } #coach b { font-size: 21px; line-height: 1.15; } #coach em { font-style: normal; font-size: 15px; opacity: 0.9; } #coach strong { font-size: 14px; color: var(--gold); } #coach strong:empty { display: none; } #coach kbd { display: none; }
+      #coach { position: relative; margin-top: 16px; pointer-events: auto; display: flex; align-items: center; gap: 10px; width: max-content; min-width: 250px; max-width: min(330px, 94vw); padding: 7px 12px 9px 8px; color: var(--cream); text-align: left; background: #1d1230e6; border-radius: 16px; overflow: hidden; } #coach[hidden], body.shopping #coach, body.finale #coach, body:not(.live) #coach { display: none; }
+      #coach img { width: 44px; height: 42px; object-fit: contain; } #coach span { flex: 1; display: grid; } #coach b { font-size: 18px; line-height: 1.15; } #coach em { font-style: normal; font-size: 14px; line-height: 1.2; opacity: 0.9; } #coach strong { font-size: 14px; color: var(--gold); } #coach strong:empty { display: none; } #coach kbd { display: none; }
       #coach::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: var(--gold); transform: scaleX(var(--full, 0)); transform-origin: 0 0; }
-      #coach.can { background: #2f8a45; animation: ask 1.1s ease-in-out infinite; } #coach.can strong { color: var(--cream); } #coach.can kbd { display: grid; place-items: center; min-width: 44px; height: 44px; font-size: 24px; } #coach.can::after { display: none; } @keyframes ask { 50% { transform: scale(1.05); } }
+      #coach.can { background: #2f8a45; animation: ask 1.1s ease-in-out infinite; } #coach.can strong { color: var(--cream); } #coach.can kbd { display: grid; place-items: center; min-width: 32px; height: 32px; font-size: 18px; } #coach.can::after { display: none; } @keyframes ask { 50% { transform: scale(1.05); } }
       #tip span { display: flex; align-items: center; gap: 9px; } #tip .no { opacity: 0.55; }
       kbd { min-width: 25px; padding: 1px 7px 2px; border-radius: 6px; font: 600 15px Fredoka, sans-serif; text-align: center; color: var(--ink); background: var(--cream); }
       #tools kbd { position: absolute; left: 4px; top: 4px; min-width: 18px; padding: 0 4px 1px; font-size: 12px; opacity: 0.85; } #tools .on kbd { background: var(--ink); color: var(--cream); }

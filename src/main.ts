@@ -55,9 +55,12 @@ camera.rotation.order = "YXZ";
 scene.add(camera);
 /** The size of the page. Asking the browser for it in every frame makes it measure everything again. */
 let wide = innerWidth, high = innerHeight;
+/** How big the numbers and buttons are. Touch screens and narrow windows have their own sizes in the page. */
+const scaleOf = (w: number, h: number) => (touch || w <= 700 ? 1 : clamp(Math.max(Math.min(w / 1150, h / 640, 1), Math.min(w / 1920, h / 1080)), 0.7, 1.6));
 const resize = () => {
   wide = innerWidth;
   high = innerHeight;
+  document.documentElement.style.setProperty("--ui", scaleOf(wide, high).toFixed(3));
   renderer.setSize(wide, high);
   camera.aspect = wide / high;
   camera.fov = camera.aspect < 0.8 ? 84 : 70;
