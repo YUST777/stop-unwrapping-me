@@ -233,12 +233,10 @@ class Sheet {
     scene.add(this.mesh);
   }
   way = 0;
-  ends = true;
   /** `way` is the side to which a sheet in one piece is pulled off. 0 is a sheet full of holes, which only falls. */
-  drop(w: Wall, s: number, way = 0, ends = true) {
+  drop(w: Wall, s: number, way = 0) {
     const g = this.mask.getContext("2d")!;
     this.way = way;
-    this.ends = ends;
     this.side.value = way || 1;
     this.roll.value = way ? 0.01 : 0;
     if (way) g.fillRect(0, 0, 256, 256); else g.drawImage(w.mask, 0, 0, 256, 256);
@@ -257,8 +255,6 @@ class Sheet {
     if (this.way) {
       // It rolls up along the swipe. Then the roll jumps off and falls down.
       const off = Math.max(0, this.t - ROLLS);
-      // At the corner the roll goes on over the next face.
-      if (off && !this.ends) return void ((this.t = 9), (this.mesh.visible = false));
       this.roll.value = Math.min(1, 0.12 + this.t / ROLLS);
       this.mesh.position.addScaledVector(this.out, off ? dt * 6 : 0);
       this.mesh.position.y = 0.05 + off * 5 - off * off * 11;
@@ -643,30 +639,22 @@ const PEEL = 0.6;
 function peel(w: Wall, way = Math.sign(pull?.run ?? 1)) {
   counts.peels++;
   share([w.i, 0, 0.5, 1, 0.5, 3]);
-  // Each of the two sheets counts as much again as this swipe has torn. A full sheet would make the hands better than every later tool.
-  const got = pull?.got ?? 0;
-  finishSide(w, using(), w.side.part, way, false, got);
-  // The roll goes on around the corner and takes the next face with it, in one piece.
-  setTimeout(() => {
-    const o = walls[(w.i + (way > 0 ? 1 : 3)) % 4];
-    if (phase !== "play" || hop) return;
-    share([o.i, 0, 0.5, 1, 0.5, 3]);
-    finishSide(o, using(), o.side.part, way, true, got);
-  }, ROLLS * 1000);
+  // The sheet counts twice what this swipe has torn. A full sheet would make the hands better than every later tool.
+  finishSide(w, using(), w.side.part, way, 2 * (pull?.got ?? 0));
 }
-function finishSide(w: Wall, t = using(), part = 1, way = 0, second = false, got = 0) {
+function finishSide(w: Wall, t = using(), part = 1, way = 0, got = 0) {
   const s = size(), n = normalOf(w), colors = w.top.colors;
   const whole = !way, prize = Math.random() < part, money = earn(sideBonus(t) * part + layersFor(got, t), w.top.pays);
   if (phase !== "play") return;
   gained(money, whole ? "SIDE DONE" : "ONE PIECE!");
-  if (way && !second && counts.peels === 1) toast("ONE PIECE!", "The whole sheet, and around the corner");
+  if (way && counts.peels === 1) toast("ONE PIECE!", "The whole sheet of this side");
   if (whole && !counts.peels && counts.sides === 1) toast("Try one long swipe", "From edge to edge, the whole sheet comes off in one piece");
-  if (!second) counts.sides++;
+  counts.sides++;
   (offWall = w, offTill = clock + 0.25);
   if (w.top.name && prize) counts.special++;
   if (boosts.frenzy > 0) ripAgain = clock + 0.3;
   for (let i = 0; i < 42; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 6)).add(V(rand(-2, 2), rand(0, 5), rand(-2, 2))), rand(0.12, 0.45) * Math.min(1, s / 3), colors[i % colors.length]);
-  sheets.sort((a, b) => b.t - a.t)[0].drop(w, s, way, second || whole);
+  sheets.sort((a, b) => b.t - a.t)[0].drop(w, s, way);
   const done = w.top.fx;
   w.depth++;
   w.fresh(s);
