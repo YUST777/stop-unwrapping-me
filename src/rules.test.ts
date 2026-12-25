@@ -1,7 +1,7 @@
 import { BACK, EVENTS, type Life, THOUGHTS, remark } from "./remarks";
 import { expect, test } from "bun:test";
 import { backPay, impact, BOOST, BOSS, BOSSES, bossLife, nextBoss, CELLS, OLD_TOOLS, SANTA, bossHit, cookiePrize, dropPrize, HELPERS, moveTools, redPrize, Side, TOOLS, PARTS, TOTAL, layersFor, leveled, tough, upgraded } from "./rules";
-import { play } from "./sim";
+import { play, spam } from "./sim";
 import { GOALS, freshCounts, headline, reached, steal } from "./goals";
 import { MILESTONES, STORY } from "./voice";
 import { STANDS, UPS, bulk, fresh, pick, stock, take } from "./shop";
@@ -22,8 +22,8 @@ test("there is something to buy from the first layer to the last", () => {
   console.log(minutes.toFixed(1), "minutes, longest wait", Math.round(wait), "s, buys in every 100k layers", per.join(", "), "tools at", bought.map((s) => (s / 60).toFixed(1)).join(", "));
   expect(bought.length).toBe(TOOLS.length);
   expect(minutes).toBeGreaterThan(35);
-  expect(minutes).toBeLessThan(60);
-  expect(wait).toBeLessThan(45);
+  expect(minutes).toBeLessThan(72);
+  expect(wait).toBeLessThan(75);
   expect(Math.min(...per)).toBeGreaterThan(20);
 });
 test("the advice in the shop is a good path, and a careless player still gets there", () => {
@@ -33,6 +33,12 @@ test("the advice in the shop is a good path, and a careless player still gets th
   expect(careless).toBeGreaterThan(best * 1.15);
   expect(careless).toBeLessThan(best * 1.8);
 }, 20_000);
+test("pressing E and Q all the time does not break the game", () => {
+  const { minutes, bought } = play(1, undefined, spam, 0.3, 1);
+  console.log("spam:", minutes.toFixed(1), "minutes, tools at", bought.map((s) => (s / 60).toFixed(1)).join(", "));
+  expect(minutes).toBeGreaterThan(36);
+  expect(bought.length).toBe(TOOLS.length);
+}, 30_000);
 test("a dearer tool is always better, at every size of the present", () => {
   for (const s of [12, 8, 4, 2]) {
     const real = TOOLS.map((tool) => {

@@ -39,26 +39,28 @@ There are 248 trophies, golden cookies, special papers (gold pays triple, cracke
 
 ## The balance, and how to check it
 
-The pace is measured, not guessed. A simulated player (`src/sim.ts`) plays the whole game with the same rules, prices and paper as the real one. A search (`tools/tune.ts`) then sets 14 weapon prices and the toughness of the paper, so that
+The pace is measured, not guessed. A simulated player (`src/sim.ts`) plays the whole game with the same rules, prices and paper as the real one. A solver (`tools/tune.ts`) then sets the weapon prices, the toughness of the paper and the planned speed.
 
-- a normal player needs about 45 minutes,
-- a new weapon comes every few minutes, with no long hole between two of them,
-- the layers go slowly at first and then faster all the time,
-- there is always something to buy soon.
+Clicker games break easily: money buys power, power makes money, and a player who buys fast is done in minutes. An early version took a normal player 44 minutes, but somebody who held the mouse and pressed E and Q all the time needed 15. Higher prices do not fix that, so the paper braces itself (`PACE` and `braced` in `src/rules.ts`):
 
-The search first moves every number by the wanted time divided by the simulated time. Then an evolution strategy refines all of them together, for three kinds of players. The simulated player itself was fitted to a bot that plays the real game in a browser from the first layer to the last.
+- every depth has a planned speed in layers per second,
+- a player below it gets up to 1.5 times the layers,
+- above it, less and less of the extra counts, and never more than 1.6 times the planned speed,
+- the garden has the same ceiling, measured against what the paper pays (`tended`).
 
-Full runs of the real game by that bot, on December 24, 2026:
+So a single player cannot finish in less than about 61 / 1.6 = 38 minutes, whatever they buy. Finding the perfect order of 1500 purchases is too hard to compute, so `tools/fastest.ts` evolves players who only want to be fast, and looks for a hole.
 
-| Player | Rips | Whole game | Longest wait for something to buy |
+Full runs of the real game by a bot in a browser, on December 25, 2026:
+
+| Player | Rips | Buys | Whole game |
 |---|---|---|---|
-| Relaxed | 50% of the time | 49.2 min | 60 s |
-| Normal | 70% of the time | 43.4 and 44.1 min | 48 s |
-| Nonstop | 90% of the time | 41.4 min | 36 s |
+| Relaxed | 50% of the time | one thing every 8 seconds | 70.2 min |
+| Normal | 70% of the time | one thing every 3 seconds | 47.5 min |
+| E and Q all the time | always | up to 13 things a second | 40.7 min |
 
-The longest wait is always the one for the very first purchase. A normal player gets the 15 weapons at about 0, 1, 2, 3, 6, 8, 11, 14, 18, 21, 25, 29, 33, 37 and 41 minutes.
+The normal player got the 15 weapons at about 0, 2, 4, 6, 8, 10, 12, 17, 20, 23, 25, 29, 34, 38 and 41 minutes.
 
-You cannot skip this with bare hands: 18 minutes of nonstop ripping without buying anything takes off less than 2% of the layers.
+You cannot skip this with bare hands: 45 minutes of nonstop ripping without buying anything takes off about 3% of the layers (simulated).
 
 `bun test` plays full simulated games each time, so a change that breaks the pace fails the tests. It also checks that a dearer weapon is always better, that helpers do less than a third of the work, that every boss can be beaten in time, that the shop never sells out and that every trophy can be reached.
 
@@ -108,14 +110,14 @@ bun run build
 bun run dev
 ```
 
-`bun tools/tune.ts 45 90 1` runs the balance search for 45 minutes of play, 90 seconds of search and seed 1.
+`bun tools/tune.ts 41 12` runs the solver in 12 rounds, so that the fastest player needs 41 minutes. `bun tools/fastest.ts 60 1` looks for a faster way for 60 seconds, with seed 1.
 
 On the dev server only, `window.G` drives the game from a script: `G.stats()` for the state, `G.press`, `G.move` and `G.release` for the mouse, `G.step(seconds)` for the time.
 
 ## Honest limits
 
 - The balance is measured with bots. How fast a person rips differs, so 45 minutes is a middle, not a promise.
-- In a room, the server believes how many layers a player says they ripped. The leaderboard refuses times under 15 minutes, but a skilled cheater can still send a false one.
+- In a room, the server believes how many layers a player says they ripped. The leaderboard refuses times under 5 minutes, but a skilled cheater can still send a false one.
 - The narrator's voice was made with ElevenLabs on the free plan, for non-commercial use. Claude Code helped with the code, and ChatGPT with sketches of some models. All credits are in [CREDITS.md](CREDITS.md).
 
 ## What is inside (spoiler)

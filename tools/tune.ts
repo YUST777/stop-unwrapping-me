@@ -1,73 +1,49 @@
-/** Finds the balance: bun tools/tune.ts [minutes] [seconds to search] [seed]. Run a few seeds at once and copy the best result to TOOLS and TOUGH in src/rules.ts.
+/** Finds the balance: bun tools/tune.ts [minutes for the fastest player] [rounds]. It takes some minutes. Copy the result to TOOLS, TOUGH and PACE in src/rules.ts, then run tools/fastest.ts.
  *
- *  Two things set the pace. Prices decide when you get a weapon. TOUGH decides how fast the layers go, and it pays more where the paper is tougher, so the two hardly touch each other.
- *  1. Start: every price and every part of TOUGH moves by the wanted time divided by the simulated time, again and again.
- *  2. Search: an evolution strategy changes all numbers a little and keeps what lowers `miss`, for a relaxed, a normal and a nonstop player.
- *  The simulated player is fitted to a bot that plays the real game (REAL in src/sim.ts). Check a result with that bot, and put what is still off into LATE. */
-import { TOOLS, TOTAL, TOUGH } from "../src/rules";
-import { play } from "../src/sim";
+ *  Three things set the pace, and each one is pulled by the wanted value divided by the simulated one, again and again:
+ *  1. Prices decide when you get a weapon.
+ *  2. TOUGH is so soft that even a relaxed player reaches the planned speed. So the paper almost never stops anybody.
+ *  3. PACE is the planned speed. Everything above it counts only a little, so players who are ten times as strong finish nearly together. */
+import { PACE, TOOLS, TOTAL, TOUGH, planned } from "../src/rules";
+import { pick } from "../src/shop";
+import { REAL, play, spam } from "../src/sim";
 
-const minutes = Number(process.argv[2] ?? 45), search = Number(process.argv[3] ?? 90) * 1000;
-let seed = Number(process.argv[4] ?? 1);
-const random = () => ((seed = (seed * 48271 + 11) % 2147483647) / 2147483647), bell = () => Math.sqrt(-2 * Math.log(random() + 1e-9)) * Math.cos(random() * Math.PI * 2);
-/** Minutes at which a normal player gets each weapon: quick at first, then a new one about every three and a half minutes. */
-const WEAPONS = [0, 0.7, 1.9, 3.8, 6.4, 9.3, 12.3, 15.4, 18.6, 21.9, 25.3, 28.8, 32.4, 36.1, 39.9].map((t) => (t / 45) * minutes);
-/** The layers go slowly at first, then a little faster all the time. */
-const layersAt = (ripped: number) => (ripped / TOTAL) ** (1 / 1.6) * minutes;
-/** How many minutes later the real game was than the simulated one, for each weapon and for each 100,000 layers. */
-const LATE = { weapons: [0, 0.3, 0.3, -0.2, 1.25, 1.4, 1, 0.3, 0.3, 0.35, 0.45, 0.25, 0.25, 0.05, -0.15], layers: [2.5, 3.5, 1.7, 1.55, 1.1, 0.4, -0.15, -0.75, -0.75, -1.15] };
-const marks = Array.from({ length: 10 }, (_, k) => (k + 1) * 1e5);
+const want = Number(process.argv[2] ?? 42), rounds = Number(process.argv[3] ?? 16);
+/** How much stronger than the planned speed a relaxed player is. */
+const EASY = 1.4;
+/** Minutes in a run of 45 at which each weapon should come. */
+const WEAPONS = [0, 0.7, 1.9, 3.8, 6.4, 9.3, 12.3, 15.4, 18.6, 21.9, 25.3, 28.8, 32.4, 36.1, 39.9].map((t) => t / 45);
+/** The part of the time they rip, how they shop, how often, how many things at once, and how many bonuses they catch. */
+const PLAYERS = { lazy: [0.35, pick, 15, 3, 0.7], relaxed: [0.5, pick, 10, 3, 0.7], normal: [0.7, pick, 5, 3, 1], nonstop: [0.9, pick, 2, 3, 1], "only E": [1, pick, 0.3, 1, 2], "E and Q": [1, spam, 0.3, 1, 2] } as const;
+const real = { ...REAL };
+function run(who: keyof typeof PLAYERS) {
+  const [work, shopper, look, many, bonus] = PLAYERS[who];
+  Object.assign(REAL, { pays: real.pays * bonus, lively: real.lively * bonus });
+  return play(work, undefined, shopper, look, many);
+}
 type Run = ReturnType<typeof play>;
-const when = (r: Run, ripped: number) => (r.trail.find(([left]) => TOTAL - left >= ripped - 2)?.[1] ?? r.minutes * 60) / 60;
-const weapon = (r: Run, i: number) => (r.bought[i] ?? r.minutes * 60 + 600) / 60 + LATE.weapons[i], layers = (r: Run, k: number) => when(r, marks[k]) + LATE.layers[k];
-
-type Set = number[];
-const read = (): Set => [...TOOLS.slice(1).map((t) => Math.log(t.price)), ...TOUGH.slice(2).map((t) => Math.log(t[1]))];
-const write = (s: Set) => {
-  // A dearer weapon costs at least twice as much, and paper never gets softer.
-  for (let i = 1; i < TOOLS.length; i++) TOOLS[i].price = Math.max(Math.exp(s[i - 1]), TOOLS[i - 1].price * 2);
-  for (let i = 2; i < TOUGH.length; i++) TOUGH[i][1] = Math.max(Math.exp(s[TOOLS.length - 3 + i]), TOUGH[i - 1][1]);
-};
-/** The mean square of the minutes that a run is off, and a fine for a long time with nothing to buy. */
-function miss() {
-  const normal = play(0.7);
-  let sum = 0;
-  WEAPONS.forEach((t, i) => (sum += (weapon(normal, i) - t) ** 2));
-  marks.forEach((m, k) => (sum += (layers(normal, k) - layersAt(m)) ** 2 * (k === 9 ? 3 : 1)));
-  // The time between two weapons should be even, too, not only right on average.
-  for (let i = 1; i < WEAPONS.length; i++) sum += (weapon(normal, i) - weapon(normal, i - 1) - WEAPONS[i] + WEAPONS[i - 1]) ** 2;
-  if (sum > best * 1.3) return { sum, normal };
-  for (const work of [0.5, 0.9]) sum += Math.max(0, Math.abs(layers(play(work), 9) - minutes) - minutes * 0.12) ** 2;
-  return { sum: sum + Math.max(0, normal.wait - 30) / 5, normal };
-}
-let best = Infinity, keep = read();
-for (let round = 0; round < 28; round++) {
-  const r = play(0.7), pull = (want: number, real: number) => Math.log(Math.min(3, Math.max(0.33, want / Math.max(0.05, real)))), s = read();
-  for (let i = 1; i < TOOLS.length; i++) s[i - 1] += 0.45 * pull(WEAPONS[i], weapon(r, i)) + 0.35 * pull(WEAPONS[i] - WEAPONS[i - 1], weapon(r, i) - weapon(r, i - 1));
-  for (let i = 2; i < TOUGH.length; i++) {
-    const [a, b] = [TOUGH[i - 1][0], TOUGH[i][0]], late = (n: number) => (n < 1e5 ? (n / 1e5) * LATE.layers[0] : LATE.layers[Math.round(n / 1e5) - 1]);
-    s[TOOLS.length - 3 + i] += 0.6 * pull(layersAt(b) - layersAt(a), when(r, b) + late(b) - when(r, a) - late(a));
+const near = (x: number) => Math.min(3, Math.max(1 / 3, x)), at = (r: Run, i: number) => r.bought[i] / 60 / r.minutes;
+for (let round = 0; round < rounds; round++) {
+  const normal = run("normal"), fast = run("E and Q"), relaxed = run("relaxed"), step = round < rounds / 2 ? 0.7 : 0.5;
+  // The first weapon keeps its low price, because the first minute has to be quick.
+  for (let i = 2; i < TOOLS.length; i++) {
+    if (!normal.bought[i] || !fast.bought[i]) { TOOLS[i].price = Math.max(TOOLS[i - 1].price * 2, TOOLS[i].price * 0.4); continue; }
+    const gap = (r: Run) => (WEAPONS[i] - WEAPONS[i - 1]) / Math.max(0.002, at(r, i) - at(r, i - 1));
+    const late = (WEAPONS[i] / at(normal, i)) ** 0.4 * (WEAPONS[i] / at(fast, i)) ** 0.6;
+    TOOLS[i].price = Math.max(TOOLS[i - 1].price * 2, TOOLS[i].price * near(late ** 1.2 * Math.sqrt(gap(normal) * gap(fast)) ** 0.5) ** step);
   }
-  const now = miss();
-  if (now.sum < best) (best = now.sum, keep = read());
-  write(s);
+  for (let i = 2; i < TOUGH.length; i++) {
+    const part = relaxed.trail.filter(([left]) => TOTAL - left >= TOUGH[i - 1][0] && TOTAL - left < TOUGH[i][0]);
+    const strong = Math.exp(part.reduce((sum, [left, , , , rate]) => sum + Math.log(Math.max(1e-6, rate / planned(TOTAL - left))), 0) / Math.max(1, part.length));
+    TOUGH[i][1] = Math.max(TOUGH[i - 1][1], TOUGH[i][1] * near(strong / EASY) ** step);
+  }
+  // No sudden walls: every point also moves towards the middle of its neighbours.
+  for (let i = 3; i < TOUGH.length - 1; i++) TOUGH[i][1] = Math.max(TOUGH[i - 1][1], TOUGH[i][1] ** 0.6 * Math.sqrt(TOUGH[i - 1][1] * TOUGH[i + 1][1]) ** 0.4);
+  PACE.minutes *= near(want / fast.minutes) ** 0.7;
 }
-const first = best;
-let step = 0.12, tries = 0;
-for (const end = performance.now() + search; performance.now() < end; tries++) {
-  // Change a few numbers at a time. After a success the steps grow, after a failure they shrink.
-  write(keep.map((v) => v + (random() < 0.25 ? bell() * step : 0)));
-  const now = miss();
-  if (now.sum < best) (best = now.sum, keep = read(), step = Math.min(0.3, step * 1.5));
-  else step = Math.max(0.015, step * 0.93);
-}
-write(keep);
 const short = (n: number) => Number(n.toPrecision(2));
 for (const t of TOOLS) t.price = short(t.price);
 for (const t of TOUGH) t[1] = short(t[1]);
-const end = miss();
-console.log(JSON.stringify({ miss: +end.sum.toFixed(2), first: +first.toFixed(2), tries, prices: TOOLS.map((t) => t.price), tough: TOUGH }));
-for (const work of [0.5, 0.7, 0.9]) {
-  const r = play(work);
-  console.log(`rips ${work * 100}%: ${(r.minutes + LATE.layers[9]).toFixed(1)} min, longest wait ${Math.round(r.wait)} s, helpers ${Math.round(r.helped * 100)}% | weapons ${r.bought.map((_, i) => weapon(r, i).toFixed(1)).join(" ")} | layers ${marks.map((_, k) => layers(r, k).toFixed(1)).join(" ")}`);
-}
+PACE.minutes = Math.round(PACE.minutes);
+console.log(JSON.stringify({ PACE, prices: TOOLS.map((t) => t.price), TOUGH }));
+for (const who of Object.keys(PLAYERS) as (keyof typeof PLAYERS)[]) { const r = run(who); console.log(`${who.padEnd(8)} ${r.minutes.toFixed(1)} min, longest wait ${Math.round(r.wait)} s, weapons at ${r.bought.map((s) => (s / 60).toFixed(1)).join(" ")}`); }

@@ -1,4 +1,4 @@
-import { CATCH_UP, HELPERS, PARTS, TOOLS, hirePrice, leveled, levelPrice, steps } from "./rules";
+import { CATCH_UP, HELPERS, PARTS, TOOLS, hirePrice, leveled, levelPrice, steps, tended } from "./rules";
 
 /** Businesses in the garden. They earn money every second, you can buy as many as you like, and each one costs 20% more than the last. */
 export const STANDS = [
@@ -56,8 +56,10 @@ export const sooner = (m: Mine) => 1 + 0.12 * has(m, "jar"), longer = (m: Mine) 
 /** What one helper does compared with you, after its training. */
 export const trained = (m: Mine, k: number) => HELPERS[k].power * steps(m.train[k], 0.025, 1.2);
 const helpedOut = (m: Mine) => 1 + has(m, "union") * 0.01 * (sum(m.train) + sum(m.team));
-export const standEarns = (m: Mine, i: number) => m.stands[i] * STANDS[i].earns * 2 ** has(m, STANDS[i].id) * helpedOut(m) * richer(m);
-export const perSecond = (m: Mine) => STANDS.reduce((n, s, i) => n + m.stands[i] * s.earns * 2 ** has(m, s.id), 0) * helpedOut(m) * richer(m);
+const allStands = (m: Mine) => STANDS.reduce((n, s, i) => n + m.stands[i] * s.earns * 2 ** has(m, s.id), 0) * helpedOut(m) * richer(m);
+export const perSecond = (m: Mine) => { const all = allStands(m); return all * tended(all, m.ripped, richer(m)); };
+/** What one more of this stand adds right now. */
+export const standEarns = (m: Mine, i: number) => perSecond({ ...m, stands: m.stands.map((n, k) => n + +(k === i)) }) - perSecond(m);
 
 export const SECTIONS = ["Upgrades", "Tools", "Helpers", "Garden"] as const;
 /** One row in the shop. A locked row shows only that there is more to come. */
@@ -86,7 +88,7 @@ export function stock(m: Mine): Item[] {
   });
   STANDS.forEach((s, i) => {
     if (i && !m.stands[i - 1]) { if (i === 1 || m.stands[i - 2]) list.push({ id: `stand${i}?`, in: 3, name: "???", about: "Later", place: i, price: s.price, art: s.id, locked: true }); return; }
-    list.push({ id: `stand${i}`, in: 3, name: s.name, about: `+${dollars(Math.max(1, standEarns({ ...m, stands: m.stands.map(() => 1) }, i)))}/s`, price: standPrice(i, m.stands[i]), next: (k) => standPrice(i, m.stands[i] + k), place: i, art: s.id, level: m.stands[i] });
+    list.push({ id: `stand${i}`, in: 3, name: s.name, about: `+${dollars(Math.max(1, standEarns(m, i)))}/s`, price: standPrice(i, m.stands[i]), next: (k) => standPrice(i, m.stands[i] + k), place: i, art: s.id, level: m.stands[i] });
   });
   return list;
 }
@@ -105,6 +107,9 @@ const copy = (m: Mine): Mine => ({ ...m, levels: [...m.levels], team: [...m.team
 /** The best thing to buy next: the one that has paid for itself first. That is the time you still save up for it, plus the time until it has earned its price back.
  *  So a cheap thing goes first when it brings the dear one closer, and you save when it does not. */
 export function pick(items: Item[], cash: number, m: Mine): Item | undefined {
+  // A new tool comes first as soon as you can pay for it. Else an old one could get better forever.
+  const next = items.find((it) => it.id === `tool${m.owned}`);
+  if (next && next.price <= cash) return next;
   const now = worth(m);
   let best: Item | undefined, least = Infinity;
   for (const it of items) {

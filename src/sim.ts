@@ -1,14 +1,16 @@
-import { CELLS, HELPERS, Side, TOOLS, TOTAL, each, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { CELLS, HELPERS, PACE, Side, TOOLS, TOTAL, braced, each, layersFor, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { type Mine, fresh, perSecond, pick, richer, stock, stronger, take, trained } from "./shop";
 
 /** What the maths leaves out, fitted to full runs of the real game by a bot (tools/tune.ts says how).
  *  `reach`: metres a hand tool tears in a second. `lively`: ragged edges and trophies that tear and lift a bit more. `pays`: special paper and golden cookies. */
 export const REAL = { reach: 6, lively: 1.3, pays: 1.8 };
 
+/** Presses E and Q all the time: the next weapon, else a better one, else what the shop advises. */
+export const spam: typeof pick = (items, cash, m) => [m.owned, m.owned - 1].map((i) => items.find((it) => it.id === `tool${i}`)).find((it) => it && it.price <= cash) ?? pick(items, cash, m);
 /** Plays the whole game like a relaxed person, who rips half of the time and looks around for the other half. It can also go on from a save. */
-export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }, shopper: typeof pick = pick) {
-  const m = { ...fresh(), ...from.mine }, side = new Side(), bought = [0], buys: { t: number; left: number; id: string; price: number }[] = [], trail: [left: number, seconds: number, cash: number, total: number][] = [];
-  let { left, cash } = from, total = 0, time = 0, x = 0, y = 0.05, way = 1, shopIn = 0, hands = 0, helped = 0;
+export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash: number } = { mine: {}, left: TOTAL, cash: 0 }, shopper: typeof pick = pick, /** Seconds between two looks at the shop, and how many things at once. */ look = 6, many = 4) {
+  const m = { ...fresh(), ...from.mine }, side = new Side(), bought = [0], buys: { t: number; left: number; id: string; price: number }[] = [], trail: [left: number, seconds: number, cash: number, total: number, rate: number][] = [];
+  let { left, cash } = from, total = 0, time = 0, x = 0, y = 0.05, way = 1, shopIn = 0, hands = 0, helped = 0, rate = 0;
   while (left > 1 && time < 20_000) {
     m.ripped = TOTAL - left;
     // About 140 trophies come evenly, the first ones faster.
@@ -33,16 +35,19 @@ export function play(work = 0.5, from: { mine: Partial<Mine>; left: number; cash
       gain += got;
       helped += got;
     });
+    const raw = gain / tough(m.ripped), dt = time - before;
+    rate += (raw / dt - rate) * (1 - Math.exp(-dt / PACE.over));
+    gain *= braced(rate, m.ripped);
     left -= gain / tough(m.ripped);
     // Special paper and golden cookies pay about half more.
     const earned = gain * REAL.pays * richer(m) + perSecond(m) * (time - before);
     cash += earned;
     total += earned;
-    trail.push([left, time, cash, total]);
+    trail.push([left, time, cash, total, rate]);
     if ((shopIn -= time - before) > 0) continue;
     // Every few seconds a look at the shop, and then up to four things at once.
-    shopIn = 6;
-    for (let n = 0; n < 4; n++) {
+    shopIn = look;
+    for (let n = 0; n < many; n++) {
       const it = shopper(stock(m), cash, m);
       if (!it || it.price > cash) break;
       if (it.id === `tool${m.owned}`) bought.push(Math.round(time));

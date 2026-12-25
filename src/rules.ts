@@ -15,27 +15,40 @@ export type Tool = { id: "hands" | "scissors" | "saw" | "cane" | "bauble" | "dee
 export const TOOLS: Tool[] = [
   { id: "hands", name: "Hands", about: "Free, and always with you", price: 0, power: 13, width: 1.25, speed: 11, range: 8 },
   { id: "scissors", name: "Scissors", about: "Cuts long strips", price: 440, power: 36, width: 1.8, speed: 14, range: 9 },
-  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 2000, power: 95, width: 2.6, speed: 17, range: 10 },
-  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 14e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
-  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 220e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
-  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 1.1e6, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
-  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 5.8e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
-  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 23e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
-  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 90e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
-  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 460e6, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
-  { id: "train", name: "Toy train", about: "Drives through three sides", price: 3.6e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
-  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 32e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
-  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 460e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
-  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 3.7e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
-  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 32e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
+  { id: "saw", name: "Chainsaw", about: "Loud, wide and fast", price: 3500, power: 95, width: 2.6, speed: 17, range: 10 },
+  { id: "cane", name: "Candy cane", about: "Flies out, hits, and comes back", price: 16e3, power: 250, width: 3.8, speed: 0, range: 16, wait: 0.36 },
+  { id: "bauble", name: "Bauble bombs", about: "Throws the whole tree at it", price: 95e3, power: 650, width: 4.2, speed: 0, range: 18, wait: 0.4 },
+  { id: "deer", name: "Reindeer", about: "Runs into the present, on purpose", price: 480e3, power: 1700, width: 4.6, speed: 0, range: 18, wait: 0.42 },
+  { id: "snow", name: "Snow cannon", about: "Hold the mouse for a storm of snowballs", price: 2.6e6, power: 4400, width: 3.6, speed: 0, range: 20, wait: 0.15 },
+  { id: "fire", name: "Fireplace", about: "A cosy fire, but it shoots", price: 22e6, power: 11500, width: 3.4, speed: 0, range: 18, wait: 0.12 },
+  { id: "rocket", name: "Fireworks", about: "Hold the mouse. Regret nothing", price: 110e6, power: 30e3, width: 5.2, speed: 0, range: 24, wait: 0.26 },
+  { id: "penguin", name: "Penguin cannon", about: "They volunteered", price: 750e6, power: 78e3, width: 5.6, speed: 0, range: 24, wait: 0.34 },
+  { id: "train", name: "Toy train", about: "Drives through three sides", price: 4.4e9, power: 200e3, width: 7.4, speed: 0, range: 30, wait: 0.5, sides: 0.55 },
+  { id: "wand", name: "Star wand", about: "Make a wish. Then duck", price: 37e9, power: 520e3, width: 7.8, speed: 0, range: 40, wait: 0.42, sides: 0.5 },
+  { id: "sleigh", name: "Santa", about: "Lands on three sides at once", price: 290e9, power: 1.35e6, width: 9.5, speed: 0, range: 44, wait: 0.55, sides: 0.8 },
+  { id: "moon", name: "Moon lasso", about: "Pulls the moon down. Sorry, sea", price: 1.6e12, power: 3.5e6, width: 10.5, speed: 0, range: 60, wait: 0.7, sides: 0.9 },
+  { id: "globe", name: "Snow globe", about: "There is a black hole in it", price: 6e12, power: 9.2e6, width: 12, speed: 0, range: 60, wait: 0.75, sides: 1 },
 ];
 /** Old paper is packed tighter the deeper you go. One layer needs this much power, and it pays that much more, too. */
-export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 2.1], [30000, 18], [100000, 74], [200000, 720], [300000, 3600], [400000, 35000], [500000, 110000], [600000, 340000], [700000, 3.9e+06], [800000, 1.1e+07], [900000, 5.1e+07], [1000000, 6.2e+07]];
+export const TOUGH: [ripped: number, power: number][] = [[0, 1], [3000, 1], [10000, 1], [30000, 2.8], [100000, 25], [200000, 150], [300000, 730], [400000, 3300], [500000, 12000], [600000, 41000], [700000, 150000], [800000, 460000], [900000, 1300000], [1000000, 3800000]];
 /** Reads a value between two points. The values grow by factors, so it goes up smoothly. */
 const between = (points: [number, number][], x: number) => {
   const i = Math.max(1, points.findIndex(([n]) => n >= x)), [a, p] = points[i - 1], [b, q] = points[i];
   return p * (q / p) ** ((x - a) / (b - a));
 };
+/** The paper braces itself. When you are slower than planned at this depth, it gets up to `help` times easier. When you rip faster, less and less of the extra counts, and never more than `top` times the planned speed.
+ *  So no trick, no quick buyer and no bonus can finish a run in less than minutes / top. Without this, money buys power, power makes money, and the game is over in minutes. */
+export const PACE = { minutes: 61, curve: 1.6, top: 1.6, bend: 0.5, help: 1.5, over: 8 };
+/** Layers per second that are planned at this depth. */
+export const planned = (ripped: number) => ((TOTAL * PACE.curve) / (PACE.minutes * 60)) * Math.max(0.0005, ripped / TOTAL) ** (1 - 1 / PACE.curve);
+/** What counts of something that is `strong` times as much as planned. */
+const calmed = (strong: number) => (strong <= 1 ? 1 : (1 + (PACE.top - 1) * (1 - strong ** -PACE.bend)) / strong);
+/** The part of your work that counts, when all your work together would take off `rate` layers per second. */
+export const braced = (rate: number, ripped: number) => { const strong = rate / planned(ripped); return strong < 1 ? Math.min(PACE.help, strong ** -0.5) : calmed(strong); };
+/** The garden may earn about as much as your hands. Else it doubles and doubles, and buys everything by itself. `rich` is what every dollar is multiplied with. */
+export const tended = (earns: number, ripped: number, rich: number) => calmed(earns / (planned(ripped) * tough(ripped) * rich * GARDEN));
+/** What a layer of the planned speed pays a usual player, with golden cookies and special paper. */
+const GARDEN = 4;
 export const tough = (ripped: number) => between(TOUGH, ripped);
 /** Saves from before the shop, or from before the later tools, get the money that they would have earned by now. */
 export const backPay = (ripped: number) => between([[0, 1], [10000, 23000], [100000, 5.9e6], [200000, 220e6], [300000, 6.9e9], [400000, 290e9], [500000, 20e12], [600000, 180e12], [700000, 400e12], [800000, 700e12], [900000, 1.1e15], [1000000, 1.9e15]], ripped);

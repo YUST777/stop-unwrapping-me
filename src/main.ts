@@ -11,7 +11,7 @@ import { ICONS, PICTURES } from "./pictures";
 import { weld } from "./weld";
 import { Lobby } from "./lobby";
 import { BACK, type Life, remark } from "./remarks";
-import { ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, NAP, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
+import { PACE, braced, ANGRY, BIG, BOOST, BOSS, BOSSES, GIFT_LASTS, type Boost, DONE, dropPrize, GIFTS, HELPERS, LASTS, NAP, OLD_TOOLS, PARTS, SANTA, TOOLS, TOTAL, WALL, backPay, bossHit, bossLife, nextBoss, cocoaPrice, cookiePrize, each, gifted, impact, layersFor, moveTools, prizeGoal, redPrize, santaPrice, leveled, levelPrice, sideBonus, sizeAt, tough, upgraded } from "./rules";
 import { bell, boom, jingle, laugh, loop, puff, ripping, setMusic, setVolume, startSound, take as sample, tone } from "./sound";
 import { CUP, PINCH, type Pose, RELAXED, TRIGGER, between } from "./hand";
 import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindeer, sittingSanta, sleigh, snowball, toyTrain } from "./tools";
@@ -570,9 +570,14 @@ function letGo() {
 }
 /** Who rips right now, for the trophies. */
 let by: By = "by_hands";
+/** Layers per second you would rip if the paper did not brace itself, over the last seconds. `torn` is this frame.
+ *  shortcut: it starts at zero after a reload, so the first few seconds are a little faster. Save it if somebody reloads for that. */
+let rate = 0, torn = 0;
 function earn(power: number, pays: number) {
   if (phase !== "play") return 0;
-  const hard = tough(TOTAL - left), n = Math.min(left - 1, power / hard), money = n * hard * pays * richness();
+  const ripped = TOTAL - left, hard = tough(ripped);
+  torn += power / hard;
+  const n = Math.min(left - 1, (power / hard) * braced(rate, ripped)), money = n * hard * pays * richness();
   left -= n;
   cash += money;
   flow += money;
@@ -634,7 +639,8 @@ function finale(w: Wall, fx: Wall["top"]["fx"], t = using()) {
   if (fx === "rainbow") (all(80, ["#ff6b6b", "#ffd36b", "#7dff9a", "#6bd0ff", "#c58bff"], 0.7, 1.8), jingle());
   if (fx === "ice") { for (let i = 0; i < 40; i++) scrap(onWall(w, Math.random(), Math.random()), n.clone().multiplyScalar(rand(1, 7)).add(V(rand(-3, 3), rand(0, 5), rand(-3, 3))), rand(0.08, 0.3), i % 3 ? "#cdeefb" : "#ffffff"); [3200, 2700, 3900, 2300].forEach((f, i) => setTimeout(() => tone(f, f * 0.8, 0.16, 0.05, "triangle", 0.7), i * 40)); }
   if (fx === "lights") (all(40, ["#ffcf5e", "#ff5a4a", "#5fd08a", "#6db8ff"], 0.6, 1.4), boosts.power = Math.max(boosts.power, 8));
-  if (fx === "ginger" && cookieAge < 0 && !boss) bake(true);
+  // Late in the game many sides fall every second, so a gingerbread side only brings the next cookie closer.
+  if (fx === "ginger" && cookieAge < 0 && cookieIn < 35 && !boss) bake(true);
   if (fx === "cracker") {
     all(70, FIRE, 0.7, 1.2);
     boom(0.7);
@@ -2415,6 +2421,8 @@ function step(dt: number) {
   gift.time.value = clock;
   own = mine();
   if (live && dt && phase === "play") {
+    rate += (torn / dt - rate) * (1 - Math.exp(-dt / PACE.over));
+    torn = 0;
     // The garden earns by itself, and money bonuses count for it, too.
     const got = (perSecond(own) / richer(own)) * richness() * dt;
     cash += got;
