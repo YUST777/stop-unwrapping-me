@@ -95,6 +95,8 @@ describe("rooms", () => {
     const slower = await server.saveRank("Bobby", 5000, false);
     expect(slower.rows[0]).toEqual({ place: 1, name: "Bobby", secs: 2000, me: true });
     expect((await server.ranks(true)).rows).toEqual([]);
+    // A real player did it in 14:55.
+    expect((await server.saveRank("duck", 895, false)).rows[0].secs).toBe(895);
     for (const [name, secs] of [["Sh1t", 2000], ["", 2000], ["<>", 2000], [5, 2000], ["Eve", 60], ["Eve", NaN], ["Eve", "2000"]]) {
       let refused = false;
       try { await server.saveRank(name, secs, false); } catch { refused = true; }

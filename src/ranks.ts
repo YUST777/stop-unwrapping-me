@@ -55,7 +55,7 @@ export function finished(secs: number, team: boolean) {
       button.textContent = "Leaderboard";
       says.textContent = me ? `You are number ${me.place}!` : "Saved!";
       show(team, got);
-    } catch { says.textContent = "That did not work. Try again."; }
+    } catch (e) { says.textContent = /another name/.test(String(e)) ? "Please choose another name." : "That did not work. Try again."; }
     button.disabled = false;
   };
 }

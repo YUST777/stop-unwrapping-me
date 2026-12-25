@@ -10,16 +10,20 @@ const allowed = () => { try { return (localStorage.getItem(OFF) ?? ((navigator a
 
 /** The visit of this player. Without Verse8 there is nobody to tell, so nothing is kept. */
 export const diary = import.meta.env?.VITE_AGENT8_VERSE
-  ? new Diary(() => keep(`${ALONE}-who`, id), id(), async (row) => (await import("./verse")).diary(row), () => performance.now() / 1000, allowed())
+  ? new Diary(() => keep(`${ALONE}-who`, id), id(), async (row) => (await import("./verse")).diary(row), () => performance.now() / 1000)
   : undefined;
 
 const hasSave = () => { try { return !!localStorage.getItem(ALONE); } catch { return false; } };
 /** Pressing play accepts the terms. From then on the visit is saved, with what happened before it. */
 export function agree() {
   if (!diary || diary.agreed) return;
-  diary.agreed = true;
-  diary.send();
-  for (const ms of [5000, 10_000]) setTimeout(() => diary.send(), ms);
+  const d = diary;
+  // Your choice in the settings may still be on its way from the server, and nothing may be sent before it.
+  pulled.then(() => {
+    d.agreed = true;
+    d.send();
+    for (const ms of [5000, 10_000]) setTimeout(() => d.send(), ms);
+  });
 }
 /** Starts with the page, to know how long the loading took. */
 export function watch() {
@@ -30,9 +34,8 @@ export function watch() {
   const terms = document.querySelector<HTMLDialogElement>("#terms")!;
   document.querySelector<HTMLElement>("#agree")!.hidden = false;
   document.querySelector<HTMLElement>("#toterms")!.onclick = () => terms.showModal();
-  input.checked = d.on;
-  // Your choice may come back from the server.
-  pulled.then(() => { if (!allowed()) (d.stop(), (input.checked = false)); });
+  input.checked = allowed();
+  pulled.then(() => { if (!(input.checked = allowed())) d.stop(); });
   input.onchange = () => {
     try { localStorage.setItem(OFF, input.checked ? "1" : "0"); if (!input.checked) localStorage.removeItem(`${ALONE}-who`); } catch { /* Private windows cannot save. */ }
     // On again counts from the next visit.

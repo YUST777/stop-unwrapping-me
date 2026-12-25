@@ -27,4 +27,4 @@ export function nick(v: unknown) {
   return /[\p{L}\p{N}]/u.test(name) && !RUDE.test(plain) ? name : null;
 }
 /** shortcut: the server believes any time that a very fast player could reach, check it against the play stats when there are prizes. */
-export const bestTime = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 15 * 60 && v < 1e7 ? Math.floor(v) : null);
+export const bestTime = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 5 * 60 && v < 1e7 ? Math.floor(v) : null);

@@ -129,7 +129,8 @@ export class Server {
   /** Saves your time under a name. A slower run keeps your best time and only changes the name. */
   async saveRank(name: unknown, secs: unknown, team: unknown): Promise<object> {
     const called = nick(name), time = bestTime(secs), list = listOf(team === true), account = $sender.account;
-    if (!called || !time) throw new Error("not possible");
+    if (!called) throw new Error("another name");
+    if (!time) throw new Error("not possible");
     return $lock(`rank:${account}`, async () => {
       const [old] = await $global.getCollectionItems(list, { filters: [{ field: "account", operator: "==", value: account }] });
       const mine = { account, name: called, secs: Math.min(time, (old?.secs as number) ?? time), at: Date.now() };
