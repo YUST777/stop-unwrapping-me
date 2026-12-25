@@ -18,6 +18,7 @@ import { dropBox, firework, flyingCane, gallop, goldenCookie, heldTools, reindee
 import { blackHole, fallingMoon, fallingStar, fireball, flyingBauble, flyingPenguin } from "./arsenal";
 import { bolt, coatClock, coatOf, wear } from "./parts";
 import { ENDING, LINES, MILESTONES, STORY, type Trick } from "./voice";
+import { pulled, push as upload } from "./cloud";
 import { Chill } from "./chill";
 import { diary } from "./diary";
 import { finished } from "./ranks";
@@ -41,6 +42,7 @@ const FIRE = ["#ffd76b", "#ff9a3d", "#ff5a3d", "#7dffa0", "#6fc4ff", "#ff8be0"];
 
 const touch = matchMedia("(pointer: coarse)").matches;
 await opened;
+await pulled;
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 1.5));
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -2509,7 +2511,7 @@ function step(dt: number) {
       announce(LINES[kind][Math.floor(Math.random() * LINES[kind].length)]);
       plan(kind);
     }
-    if ((saveIn -= dt) < 0) (saveIn = 5, save());
+    if ((saveIn -= dt) < 0) (saveIn = 5, save(), upload());
     recorder?.tick(played, { left, cash, tool: TOOLS[tool].id, hold: down && !sitting, wheel: panel.open, helped, stolen, x: me.x, z: me.z, yaw, pitch }, facts());
     shake = Math.max(0, shake - dt * 1.9);
     // Every throw kicks your view up a little.
@@ -2856,7 +2858,7 @@ if (load()) (ripped = true, $("#fresh").hidden = !!room.code);
 $("#fresh").onclick = (e) => {
   const b = e.currentTarget as HTMLElement;
   if (!b.dataset.sure) return void ((b.dataset.sure = "1"), (b.textContent = "Lose everything? Click again"));
-  store(""); recorder?.forget(); location.reload();
+  store(""); recorder?.forget(); upload(true).finally(() => location.reload());
 };
 const lobby = new Lobby(scene), from = { at: V(), turn: new THREE.Quaternion() };
 let enter = 1;
@@ -2908,7 +2910,8 @@ if (recorder && !diary) {
   for (const n of ["keydown", "keyup"] as const) window.addEventListener(n, (e) => { if (!e.repeat) recorder.note(n, e.code); });
   for (const n of ["pointerdown", "pointerup"] as const) window.addEventListener(n, (e) => recorder.note(n, e.button));
 }
-window.addEventListener("pagehide", () => { if (live) (save(), recorder?.leave()); });
+window.addEventListener("pagehide", () => { if (live) (save(), upload(true), recorder?.leave()); });
+document.addEventListener("visibilitychange", () => { if (live && document.hidden) (save(), upload(true)); });
 if (import.meta.hot) {
   // A code change reloads the page. This puts you back where you stood, without the menu.
   import.meta.hot.on("vite:beforeFullReload", () => { if (live && phase === "play") sessionStorage.setItem("stay", JSON.stringify([me.x, me.z, yaw, pitch, present.position.x, present.position.z])); });

@@ -3,6 +3,7 @@ import "@fontsource/fredoka/400.css";
 import "@fontsource/fredoka/600.css";
 import { fetchShapes } from "./baked";
 import shapes from "./baked/shapes.bin?url";
+import { pulled } from "./cloud";
 import { agree, diary, watch } from "./diary";
 import { open } from "./gate";
 import { seen, tell, wrapping } from "./intro";
@@ -21,13 +22,16 @@ scale();
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const loud = () => { try { return Number(localStorage.getItem(`${ALONE}-volume`) ?? 0.6); } catch { return 0.6; } };
-const play = $("#play"), card = $<HTMLDialogElement>("#card"), old = glance();
-if (old) (play.textContent = "Keep ripping", $("#progress").textContent = `${Math.ceil(old.left).toLocaleString("en")} layers to go`);
+const play = $("#play"), card = $<HTMLDialogElement>("#card");
+let old = glance();
+const greet = () => { old = glance(); if (old) (play.textContent = "Keep ripping", $("#progress").textContent = `${Math.ceil(old.left).toLocaleString("en")} layers to go`); };
+greet();
 
 watch();
 const loading = Promise.all([import("./main"), fetchShapes(shapes)]).then(([game]) => game.prepare());
 // Whoever has played before gets the living garden behind the menu. A friend with a room link needs the game at once.
 if (old || seen() || link.has("room")) open();
+pulled.then(() => { greet(); if (old || seen()) open(); });
 let game: Awaited<typeof loading> | undefined;
 loading.then((g) => { game = g; document.body.classList.add("ready"); diary?.write({ stage: "loaded" }); }, (e) => { console.error(e); diary?.write({ error: `load: ${String(e).slice(0, 180)}` }); $("#progress").textContent = "The game could not load. Reload the page to try again."; });
 
@@ -36,9 +40,11 @@ play.onclick = async () => {
   agree();
   startSound();
   setVolume(loud());
-  const fresh = !old && !seen();
   $("#menu").inert = true;
   await sideways();
+  // Your game may still be on its way from the server.
+  await pulled;
+  const fresh = !old && !seen();
   if (fresh) await tell(loud());
   // The paper has to move first. Then the heavy work may start.
   const wrapped = game ? undefined : await wrapping();

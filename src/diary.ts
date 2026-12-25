@@ -1,4 +1,5 @@
 /** Anonymous play stats, only on Verse8, to see where the game is too slow, too hard or broken. No name and no account is sent. */
+import { pulled } from "./cloud";
 import { ALONE } from "./keys";
 import { Diary } from "./visit";
 
@@ -30,6 +31,8 @@ export function watch() {
   document.querySelector<HTMLElement>("#agree")!.hidden = false;
   document.querySelector<HTMLElement>("#toterms")!.onclick = () => terms.showModal();
   input.checked = d.on;
+  // Your choice may come back from the server.
+  pulled.then(() => { if (!allowed()) (d.stop(), (input.checked = false)); });
   input.onchange = () => {
     try { localStorage.setItem(OFF, input.checked ? "1" : "0"); if (!input.checked) localStorage.removeItem(`${ALONE}-who`); } catch { /* Private windows cannot save. */ }
     // On again counts from the next visit.

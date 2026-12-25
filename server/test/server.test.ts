@@ -55,6 +55,27 @@ describe("rooms", () => {
     await server.at({ done: true });
     expect((await come(server, code, "bob")).done).toBe(true);
   });
+  test("your game is kept, only for you, and an old copy never replaces it", async (server) => {
+    as(server, "ann");
+    expect(await server.kept("")).toBe(null);
+    const one = await server.keep("", kit, "{}", 0);
+    expect(one.ok).toBe(true);
+    const two = await server.keep("", "second", "{}", one.at);
+    expect(two.ok).toBe(true);
+    const late = await server.keep("", "from an old window", "{}", one.at);
+    expect(late.ok).toBe(false);
+    expect(late.text).toBe("second");
+    expect((await server.kept("")).text).toBe("second");
+    const code = await server.openRoom(kit);
+    expect((await server.keep(code, "room game", "{}", 0)).ok).toBe(true);
+    expect((await server.kept("")).text).toBe("second");
+    as(server, "bob");
+    expect(await server.kept("")).toBe(null);
+    expect(await server.kept(code)).toBe(null);
+    let refused = 0;
+    for (const bad of [["AAAAAA", kit, "{}", 0], ["", "x".repeat(70_000), "{}", 0], ["", 5, "{}", 0], ["ann", kit, "{}", 0]]) try { await server.keep(...bad); } catch { refused++; }
+    expect(refused).toBe(4);
+  });
   test("play stats: good rows count, bad rows do not", async (server) => {
     as(server, "ann");
     const row = { who: "abcdefghij12", s: "abcdefghij34", n: 0, text: "{}", sum: "{}" };

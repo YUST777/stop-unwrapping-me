@@ -93,6 +93,7 @@ You cannot skip this with bare hands: 18 minutes of nonstop ripping without buyi
 - **Slow shapes are baked.** `tools/bake.ts` stores sculpted shapes, and a test fails if a stored shape no longer matches its code.
 - **One best thing to buy.** The E key picks what pays for itself first, by the same function that the simulated player uses (`pick` in `src/shop.ts`).
 - **Rooms do not trust messages.** The server cuts everything a player sends to sensible numbers (`server/src/tame.ts`), and a test feeds it bad data.
+- **Your game survives the browser.** On Verse8 the game sits inside another website, and Brave and Safari delete what such a game stores. So `src/cloud.ts` also keeps it on the game server under your account. An old copy never replaces a newer one, and of two different games the one with more progress wins (`keep` in `server/src/server.ts`).
 - **It fits the window.** The menu and the numbers scale with the size of the game, from a small frame on the page to a big screen. Phones have their own controls.
 
 ## Run it

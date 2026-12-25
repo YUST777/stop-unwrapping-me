@@ -40,7 +40,32 @@ const fastest = async (team: boolean, mine?: any) => {
   return rows.slice(0, last ? 51 : 50).map((r, i) => ({ place: i === 50 ? last : i + 1, name: nick(r.name) ?? "Secret Elf", secs: r.secs, me: r.account === me }));
 };
 
+/** Where the game of the caller is kept. Every room has its own. */
+const mySave = async (code: unknown) => {
+  if (code === "") return $sender.account;
+  if (typeof code !== "string" || !CODE.test(code) || !(await find(code))) throw new Error("no such room");
+  return `${$sender.account}-${code}`;
+};
+const readSave = async (id: string): Promise<any> => { try { return await $global.getCollectionItem("saves", id); } catch (e) { if (/not found/i.test(String(e))) return null; throw e; } };
+
 export class Server {
+  /** Your own game, or null. Nobody can ask for the game of somebody else. */
+  async kept(code: string): Promise<object | null> {
+    const it = await readSave(await mySave(code));
+    return it && { at: it.at, text: it.text, rest: it.rest };
+  }
+  /** Keeps your game. `base` is the version it comes from. When another one was saved in between, nothing changes and you get that one. */
+  async keep(code: string, text: string, rest: string, base: number): Promise<object> {
+    if (typeof text !== "string" || text.length > KIT || typeof rest !== "string" || rest.length > 8000) throw new Error("too big");
+    const id = await mySave(code);
+    return $lock(`save:${id}`, async () => {
+      const old = await readSave(id);
+      if (old && old.at !== base) return { ok: false, at: old.at, text: old.text };
+      const at = Math.max(Date.now(), (old?.at ?? 0) + 1);
+      await $global.addCollectionItem("saves", { text, rest, at }, { id });
+      return { ok: true, at };
+    });
+  }
   /** Opens a room with a copy of your save, and gives you its code. Your oldest rooms make space for new ones. */
   async openRoom(kit: string): Promise<string> {
     if (typeof kit !== "string" || kit.length > KIT) throw new Error("too big");

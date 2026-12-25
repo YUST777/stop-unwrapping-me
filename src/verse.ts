@@ -23,6 +23,10 @@ export const kitOf = (code: string): Promise<string | null> => soon(server().the
 /** Anonymous play stats. */
 export const diary = async (row: object) => { if (ended) throw new Error("ended"); return soon(server().then((s) => s.remoteFunction("diary", [row]))); };
 
+/** Your own game, kept under your account. `at` is its version. */
+export const kept = (code: string): Promise<{ at: number; text: string; rest: string } | null> => soon(server().then((s) => s.remoteFunction("kept", [code])));
+export const keep = (code: string, text: string, rest: string, base: number): Promise<{ ok: true; at: number } | { ok: false; at: number; text: string }> => soon(server().then((s) => s.remoteFunction("keep", [code, text, rest, base])));
+
 /** The fastest full unwraps, alone or together. */
 export const ranks = (team: boolean): Promise<Ranks> => soon(server().then((s) => s.remoteFunction("ranks", [team])));
 export const saveRank = (name: string, secs: number, team: boolean): Promise<Ranks> => soon(server().then((s) => s.remoteFunction("saveRank", [name, secs, team])));

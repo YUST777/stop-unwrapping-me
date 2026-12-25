@@ -121,6 +121,7 @@ src/
   sim.ts      plays a full run without pictures, to test the balance
   world.ts    the garden, the snow, the sky
   verse.ts    rooms on Verse8
+  cloud.ts    keeps your game on Verse8, because some browsers forget it
 server/       the game server for Verse8
 cloud/        the same rooms as a Cloudflare Worker
 tools/        builds the icons, pictures and shapes
